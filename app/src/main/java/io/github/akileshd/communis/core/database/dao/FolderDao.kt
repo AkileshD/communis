@@ -1,0 +1,39 @@
+package io.github.akileshd.communis.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
+import io.github.akileshd.communis.core.database.entity.FolderEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FolderDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(folder: FolderEntity)
+
+    @Query("SELECT * FROM folders WHERE id = :id")
+    suspend fun getById(id: String): FolderEntity?
+
+    @Query("SELECT * FROM folders ORDER BY sortOrder, createdAt, id")
+    fun observeAll(): Flow<List<FolderEntity>>
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM folders")
+    suspend fun maxSortOrder(): Int
+
+    @Query("UPDATE folders SET name = :name WHERE id = :id")
+    suspend fun rename(id: String, name: String): Int
+
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCrossRef(ref: EntryFolderCrossRef): Long
+
+    @Query("DELETE FROM entry_folder_cross_ref WHERE entryId = :entryId AND folderId = :folderId")
+    suspend fun deleteCrossRef(entryId: String, folderId: String): Int
+
+    @Query("SELECT folderId FROM entry_folder_cross_ref WHERE entryId = :entryId")
+    fun observeFolderIdsForEntry(entryId: String): Flow<List<String>>
+}

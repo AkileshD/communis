@@ -1,0 +1,54 @@
+package io.github.akileshd.communis.core.database
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import io.github.akileshd.communis.core.database.dao.EntryDao
+import io.github.akileshd.communis.core.database.dao.FolderDao
+import io.github.akileshd.communis.core.database.dao.ImageRefDao
+import io.github.akileshd.communis.core.database.entity.EntryEntity
+import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
+import io.github.akileshd.communis.core.database.entity.EntryFtsEntity
+import io.github.akileshd.communis.core.database.entity.FolderEntity
+import io.github.akileshd.communis.core.database.entity.ImageRefEntity
+
+/**
+ * Schema changes: bump [version], add a Migration to [Migrations.ALL] and a test in
+ * MigrationTest. Schemas are exported to app/schemas/ and committed. Never destructive.
+ */
+@Database(
+    entities = [
+        EntryEntity::class,
+        EntryFtsEntity::class,
+        FolderEntity::class,
+        EntryFolderCrossRef::class,
+        ImageRefEntity::class,
+    ],
+    version = CommunisDatabase.VERSION,
+    exportSchema = true,
+)
+@TypeConverters(Converters::class)
+abstract class CommunisDatabase : RoomDatabase() {
+    abstract fun entryDao(): EntryDao
+    abstract fun folderDao(): FolderDao
+    abstract fun imageRefDao(): ImageRefDao
+
+    companion object {
+        const val VERSION = 1
+        const val NAME = "communis.db"
+
+        /** [openHelperFactory] must be the encrypted factory in production. */
+        fun build(
+            context: Context,
+            openHelperFactory: SupportSQLiteOpenHelper.Factory,
+            name: String = NAME,
+        ): CommunisDatabase =
+            Room.databaseBuilder(context, CommunisDatabase::class.java, name)
+                .openHelperFactory(openHelperFactory)
+                .addMigrations(*Migrations.ALL)
+                .build()
+    }
+}

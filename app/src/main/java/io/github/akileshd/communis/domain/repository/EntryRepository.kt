@@ -1,0 +1,37 @@
+package io.github.akileshd.communis.domain.repository
+
+import io.github.akileshd.communis.domain.model.DeleteEntryResult
+import io.github.akileshd.communis.domain.model.Entry
+import io.github.akileshd.communis.domain.model.EntryContent
+import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.UpdateEntryResult
+import kotlinx.coroutines.flow.Flow
+
+interface EntryRepository {
+    fun observeEntries(sort: EntrySort): Flow<List<Entry>>
+
+    /** Pinned entries, most recently pinned first. */
+    fun observePinned(): Flow<List<Entry>>
+
+    fun observeEntry(id: String): Flow<Entry?>
+
+    fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>>
+
+    /**
+     * Full-text search over title and body (FTS4). Every word must match, as a prefix.
+     * A query with no searchable words yields an empty list.
+     */
+    fun search(query: String): Flow<List<Entry>>
+
+    suspend fun getEntry(id: String): Entry?
+
+    suspend fun create(content: EntryContent): Entry
+
+    suspend fun update(id: String, content: EntryContent): UpdateEntryResult
+
+    /** Returns false if the entry does not exist. */
+    suspend fun setPinned(id: String, pinned: Boolean): Boolean
+
+    /** Hard delete (trash vs undo is open, DECISIONS.md open #2). Folder memberships go with it. */
+    suspend fun delete(id: String): DeleteEntryResult
+}

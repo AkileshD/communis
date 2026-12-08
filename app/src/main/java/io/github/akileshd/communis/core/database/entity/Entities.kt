@@ -1,0 +1,100 @@
+package io.github.akileshd.communis.core.database.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Fts4
+import androidx.room.FtsOptions
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import io.github.akileshd.communis.domain.model.ImageSource
+import java.time.Instant
+import java.time.LocalDate
+
+@Entity(
+    tableName = "image_refs",
+)
+data class ImageRefEntity(
+    @PrimaryKey val id: String,
+    val source: ImageSource,
+    val width: Int,
+    val height: Int,
+    val mimeType: String,
+    val byteSize: Long,
+    val createdAt: Instant,
+)
+
+@Entity(
+    tableName = "entries",
+    foreignKeys = [
+        ForeignKey(
+            entity = ImageRefEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["coverImageId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [
+        Index("coverImageId"),
+        Index("experiencedOn"),
+        Index("createdAt"),
+        Index("pinned", "pinnedAt"),
+    ],
+)
+data class EntryEntity(
+    @PrimaryKey val id: String,
+    val title: String?,
+    val body: String,
+    val bodyPlain: String,
+    val coverImageId: String?,
+    val defaultCoverKey: String?,
+    val accentColor: Int?,
+    val experiencedOn: LocalDate,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val pinned: Boolean,
+    val pinnedAt: Instant?,
+)
+
+/** External-content FTS4 index over entries (DECISIONS.md #30); Room keeps it in sync with triggers. */
+@Fts4(contentEntity = EntryEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "entries_fts")
+data class EntryFtsEntity(
+    val title: String?,
+    val bodyPlain: String,
+)
+
+@Entity(
+    tableName = "folders",
+    indices = [Index("sortOrder")],
+)
+data class FolderEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val createdAt: Instant,
+    val sortOrder: Int,
+)
+
+/** Many-to-many entry <-> folder (DECISIONS.md #28). */
+@Entity(
+    tableName = "entry_folder_cross_ref",
+    primaryKeys = ["entryId", "folderId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = EntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["entryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = FolderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["folderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("folderId")],
+)
+data class EntryFolderCrossRef(
+    val entryId: String,
+    val folderId: String,
+)
