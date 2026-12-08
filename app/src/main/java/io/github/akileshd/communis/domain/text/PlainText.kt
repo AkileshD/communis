@@ -1,0 +1,22 @@
+package io.github.akileshd.communis.domain.text
+
+/**
+ * Strips the provisional Markdown subset (DECISIONS.md #20: bold, italic, block quote, bulleted
+ * list) to plain text for full-text search. Anything else is already plain text and is kept.
+ */
+object PlainText {
+    private val quotePrefix = Regex("""^\s*(>\s?)+""")
+    private val listPrefix = Regex("""^\s*[-*+]\s+""")
+    private val bold = Regex("""(\*\*|__)(?=\S)(.+?)(?<=\S)\1""")
+    private val italicStar = Regex("""(?<![\p{L}\p{N}*])\*(?=\S)(.+?)(?<=\S)\*(?![\p{L}\p{N}*])""")
+    private val italicUnderscore = Regex("""(?<![\p{L}\p{N}_])_(?=\S)(.+?)(?<=\S)_(?![\p{L}\p{N}_])""")
+
+    fun fromMarkdown(markdown: String): String =
+        markdown.lineSequence().joinToString("\n") { line ->
+            var text = line.replace(quotePrefix, "")
+            text = text.replace(listPrefix, "")
+            text = text.replace(bold, "$2")
+            text = text.replace(italicStar, "$1")
+            text.replace(italicUnderscore, "$1")
+        }
+}
