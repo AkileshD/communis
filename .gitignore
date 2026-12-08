@@ -1,0 +1,21 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+/local.properties
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Signing and secrets: never commit (see ARCHITECTURE.md -> Release signing)
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+.env

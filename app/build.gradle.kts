@@ -1,0 +1,292 @@
+import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+// Release signing values come from a git-ignored keystore.properties on the owner's Mac.
+// Without it, release builds are produced unsigned. Never commit the keystore or this file.
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+
+android {
+    namespace = "io.github.akileshd.communis"
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
+
+    defaultConfig {
+        applicationId = "io.github.akileshd.communis"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = "0.0.1"
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = false
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = true
+        checkReleaseBuilds = true
+        // Version-nag checks: upgrades are deliberate and recorded in DECISIONS.md.
+        disable += setOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "OldTargetApi",
+        )
+    }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin")
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.core)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Local checks (no CI). Rules come from CLAUDE.md §5/§6 and ARCHITECTURE.md -> Network.
+// Source rules run before every build; manifest rules run on every assemble; all run on `check`.
+// ---------------------------------------------------------------------------------------------
+
+/** Scans main sources for APIs that are forbidden outright or only allowed in one package. */
+abstract class CheckSourceRulesTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val sourceRoots: ListProperty<String>
+
+    @TaskAction
+    fun run() {
+        // The ONLY package allowed to touch the network (ARCHITECTURE.md -> Network).
+        val networkPackage = "io/github/akileshd/communis/core/network/imagesearch/"
+        val networkApis = Regex(
+            """java\.net\.|javax\.net\.|HttpURLConnection|HttpsURLConnection|openConnection|""" +
+                """\bSocket\b|SocketChannel|okhttp3|io\.ktor|retrofit2|DownloadManager""",
+        )
+        val forbidden = listOf(
+            Regex("""\bWebView\b""") to "WebView is forbidden",
+            Regex("""DexClassLoader|PathClassLoader|InMemoryDexClassLoader""") to "dynamic code loading is forbidden",
+            Regex("""Runtime\.getRuntime\(\)\.exec|ProcessBuilder""") to "process execution is forbidden",
+            Regex("""\bGlobalScope\b""") to "GlobalScope is forbidden",
+            Regex("""!!""") to "'!!' is forbidden in production code",
+        )
+        val roots = sourceRoots.get()
+        val violations = mutableListOf<String>()
+        sources.asFileTree.files.forEach { file ->
+            val path = file.invariantSeparatorsPath
+            val rel = roots.firstNotNullOfOrNull { root ->
+                path.substringAfter("$root/", "").takeIf { it.isNotEmpty() }
+            } ?: path
+            file.readLines().forEachIndexed { i, line ->
+                val code = line.substringBefore("//")
+                if (networkApis.containsMatchIn(code) && !rel.startsWith(networkPackage)) {
+                    violations += "$rel:${i + 1}: network API outside core/network/imagesearch"
+                }
+                forbidden.forEach { (regex, msg) ->
+                    if (regex.containsMatchIn(code)) violations += "$rel:${i + 1}: $msg"
+                }
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException("Source rule violations:\n" + violations.joinToString("\n"))
+        }
+    }
+}
+
+/** Fails on unpinned versions in the catalog or dependency coordinates declared outside it. */
+abstract class CheckDependencyPinsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val catalog: RegularFileProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val buildScripts: ConfigurableFileCollection
+
+    @TaskAction
+    fun run() {
+        val violations = mutableListOf<String>()
+        val versionLine = Regex("""^\s*[\w.-]+\s*=\s*"([^"]*)"""")
+        var inVersions = false
+        catalog.get().asFile.readLines().forEachIndexed { i, line ->
+            val trimmed = line.trim()
+            if (trimmed.startsWith("[")) inVersions = trimmed == "[versions]"
+            val value = if (inVersions) versionLine.find(line)?.groupValues?.get(1) else null
+            val inline = Regex("""version\s*=\s*"([^"]*)"""").find(line)?.groupValues?.get(1)
+            listOfNotNull(value, inline).forEach { v ->
+                if (v.contains('+') || v.contains('[') || v.contains('(') || v.startsWith("latest.")) {
+                    violations += "libs.versions.toml:${i + 1}: unpinned version '$v'"
+                }
+            }
+            if (line.contains("prefer") || line.contains("strictly") || line.contains("require")) {
+                violations += "libs.versions.toml:${i + 1}: use a plain exact version"
+            }
+        }
+        val coordinate = Regex(""""[\w.-]+:[\w.-]+:[^"]+"""")
+        buildScripts.files.forEach { f ->
+            f.readLines().forEachIndexed { i, line ->
+                if (coordinate.containsMatchIn(line.substringBefore("//"))) {
+                    violations += "${f.name}:${i + 1}: declare dependencies in gradle/libs.versions.toml"
+                }
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException("Dependency pin violations:\n" + violations.joinToString("\n"))
+        }
+    }
+}
+
+/** Verifies the merged manifest: no unexpected permissions, backups off, nothing exported but the launcher. */
+abstract class CheckMergedManifestTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:Input
+    abstract val allowedPermissions: SetProperty<String>
+
+    @get:Input
+    abstract val launcherActivity: Property<String>
+
+    @TaskAction
+    fun run() {
+        val ns = "http://schemas.android.com/apk/res/android"
+        val doc = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder().parse(manifest.get().asFile)
+        val violations = mutableListOf<String>()
+
+        val perms = doc.getElementsByTagName("uses-permission")
+        for (i in 0 until perms.length) {
+            val name = (perms.item(i) as Element).getAttributeNS(ns, "name")
+            if (name !in allowedPermissions.get()) violations += "unexpected permission: $name"
+        }
+
+        val app = doc.getElementsByTagName("application").item(0) as Element
+        if (app.getAttributeNS(ns, "allowBackup") != "false") violations += "allowBackup must be false"
+        if (app.getAttributeNS(ns, "dataExtractionRules").isEmpty()) violations += "dataExtractionRules missing"
+        if (app.getAttributeNS(ns, "fullBackupContent").isEmpty()) violations += "fullBackupContent missing"
+        if (app.getAttributeNS(ns, "usesCleartextTraffic") == "true") violations += "cleartext traffic enabled"
+
+        for (tag in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as Element
+                val name = el.getAttributeNS(ns, "name")
+                val exported = el.getAttributeNS(ns, "exported")
+                if (name == launcherActivity.get()) continue
+                if (exported != "false") violations += "$tag $name must set exported=false (is '$exported')"
+            }
+        }
+        if (violations.isNotEmpty()) {
+            throw GradleException("Merged manifest violations (${manifest.get().asFile}):\n" + violations.joinToString("\n"))
+        }
+    }
+}
+
+val checkSourceRules = tasks.register<CheckSourceRulesTask>("checkSourceRules") {
+    group = "verification"
+    description = "Forbidden APIs and network isolation (CLAUDE.md §5)."
+    val roots = listOf("src/main/java", "src/main/kotlin")
+    sources.from(roots.map { fileTree(it) { include("**/*.kt", "**/*.java") } })
+    sourceRoots.set(roots.map { layout.projectDirectory.dir(it).asFile.invariantSeparatorsPath })
+}
+
+val checkDependencyPins = tasks.register<CheckDependencyPinsTask>("checkDependencyPins") {
+    group = "verification"
+    description = "Exact pinned versions, all declared in the version catalog (CLAUDE.md §6)."
+    catalog.set(rootProject.layout.projectDirectory.file("gradle/libs.versions.toml"))
+    buildScripts.from(
+        rootProject.file("build.gradle.kts"),
+        rootProject.file("settings.gradle.kts"),
+        file("build.gradle.kts"),
+    )
+}
+
+tasks.named("preBuild") { dependsOn(checkSourceRules, checkDependencyPins) }
+tasks.named("check") { dependsOn(checkSourceRules, checkDependencyPins) }
+
+androidComponents {
+    onVariants { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val verify = tasks.register<CheckMergedManifestTask>("check${cap}ManifestHardening") {
+            group = "verification"
+            description = "Merged manifest hardening for ${variant.name} (CLAUDE.md §5)."
+            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            // INTERNET is added only in Phase 7 together with core/network/imagesearch.
+            allowedPermissions.set(
+                variant.applicationId.map { setOf("$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") },
+            )
+            launcherActivity.set("io.github.akileshd.communis.app.MainActivity")
+        }
+        tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(verify) }
+        tasks.named("check") { dependsOn(verify) }
+    }
+}
