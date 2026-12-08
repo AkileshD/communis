@@ -2,9 +2,19 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-08 · **Phase:** 0 done; next: Phase 1
+**Last updated:** 2026-12-08 · **Phase:** 1 done; next: Phase 2
 
 ## Done
+- **Phase 1 storage core** (`DECISIONS.md` #39–51):
+  - Libraries (owner-approved, exact pins): Room 2.8.5 + Room Gradle plugin, SQLCipher 4.21.0, DataStore 1.3.0, coroutines 1.11.0, test libs.
+  - `core/crypto`: `KeystoreKeyWrapper` (AES-256-GCM, StrongBox→TEE), `WrappedKeyCodec` (strict `CMK` v1 file format), `DatabaseKeyManager` (random 256-bit key, wrapped, atomic write to `noBackupFilesDir`, typed `DatabaseKeyException`, never deletes data).
+  - `core/database`: `CommunisDatabase` v1 (entries, `entries_fts` FTS4/unicode61, folders, entry↔folder cross-ref with CASCADE, image_refs with SET NULL), converters, DAOs, `EncryptedOpenHelperFactory` (SQLCipher raw key, lazy key fetch, zeroed on close), `FtsQuery` sanitiser, `Migrations.ALL` (empty, no destructive fallback). Schema exported to `app/schemas/…/1.json`.
+  - `domain`: `Entry`/`Folder`/`ImageRef` models, sealed result types, repository interfaces, `PlainText` (Markdown subset → plain text for FTS).
+  - Repositories: `RoomEntryRepository` (CRUD, pin, sort by either order, folder listing, search, orphaned-cover reporting), `RoomFolderRepository`, `RoomImageRefRepository`; Hilt modules. Nothing in the UI uses them yet (Phase 2).
+  - `core/datastore`: `AppPreferencesRepository` (app lock off, image search off by default).
+  - `core/common`: `@IoDispatcher`, `@ApplicationScope`, `Clock`, `IdGenerator` via Hilt.
+  - Tests: 40 JVM unit tests (codec, key manager with a software wrapper, FTS query, plain text, converters, raw-key format, DataStore) + 28 instrumented (real Keystore, encrypted file has no plaintext and no SQLite header, wrong key fails without touching the file, `cipher_version`, FTS4 incl. diacritics on the encrypted file, entry/folder repositories, FK enforcement, migrations 1→current on SQLCipher). All pass.
+- Verified 2026-12-08: `./gradlew check assembleDebug assembleRelease` ✅ (lint clean), `testDebugUnitTest` ✅ 40/40, `connectedDebugAndroidTest` ✅ 28/28 on emulator `Medium_Phone_API_37.0`; debug app launches without crash. Release APK now ≈ 8.9 MB unsigned (SQLCipher native libs for 4 ABIs, open #29).
 - **Phase 0 scaffold** (`DECISIONS.md` #32–38):
   - Gradle 9.9.3 wrapper (distribution checksum pinned), Kotlin DSL, version catalog with exact pins (`gradle/libs.versions.toml`), repository content filters, `FAIL_ON_PROJECT_REPOS`, configuration cache on.
   - Single `:app` module, applicationId/namespace `io.github.akileshd.communis` (debug: `.debug` suffix). minSdk 26, targetSdk 37, compileSdk 37.2.
@@ -23,10 +33,14 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. Phase 1 (storage core): Room on SQLCipher with Keystore-wrapped key, Entry/Folder/ImageRef/cross-ref model, FTS4 test on the encrypted DB, repositories, schema export to `app/schemas/`, migrations setup, tests. New libraries (Room, SQLCipher, DataStore, test libs) need the owner's OK and `DECISIONS.md` entries before adding.
-2. Open questions tagged **[P1]**: none currently; decide #27 (dependency verification timing).
+1. Owner decisions that unblock or tidy up: #27 (turn on Gradle dependency verification now that the set is stable), #29 (ABI filter / APK size), #31 (ARCHITECTURE.md wording for key zeroing), #22 (vulnerability scan tool; none run yet).
+2. Phase 2 (write & read): editor, save flow with image pick + default cover, entry view, home storyboard. Needs #24 (image loader) and answers to #1 (home sort), #11 (default covers), #12 (image size cap); UI for key-loss errors (#30) is needed as soon as the UI opens the DB.
+3. Run Phase 1 instrumented tests on the owner's phone too (`./gradlew connectedDebugAndroidTest` with the phone attached); real StrongBox path is only exercised there.
 
 ## Blockers / notes
+- R8 + SQLCipher in release is unverified at runtime: the UI doesn't open the DB yet. SQLCipher's AAR ships its own keep rules; check a release build once Phase 2 touches the DB.
+- Nothing has run on API 26 (minSdk) yet; only API 37.
+- Emulator can run headless: `emulator -avd Medium_Phone_API_37.0 -no-window -no-snapshot-save -no-audio`.
 - USB debugging on the phone needed enabling (Developer options → USB debugging, approve the Mac). Emulator fallback: AVD `Medium_Phone_API_37.0` exists on the Mac.
 - Kotlin is held at 2.4.21 until Hilt supports Kotlin 2.5 metadata (#34).
 - Building from a terminal needs `local.properties` with `sdk.dir` (git-ignored; Android Studio writes it).
@@ -35,6 +49,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-08 | Phase 1 storage core: encrypted Room/SQLCipher DB with Keystore-wrapped key, FTS4, repositories, DataStore, schema export + migration test setup. 40 unit + 28 instrumented tests pass (emulator). |
 | 2026-12-08 | Phase 0 run on the owner's phone over USB: installs, starts, navigates, no crashes. |
 | 2026-12-08 | Phase 0 scaffold: Gradle/catalog, hardened manifest, package layout, themed empty Compose shell with Hilt + type-safe nav, R8 release config, local checks. Builds; not yet run on the phone. |
 | 2026-12-08 | Docs drafted. No code. |
