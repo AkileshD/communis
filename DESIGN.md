@@ -26,7 +26,7 @@ Reject a screen if it has any of these:
 
 ## Key screens (direction only)
 - **Home** (decided layout, sorted by "experienced on", newest first), top to bottom:
-  1. Header: app wordmark on the left, profile avatar on the right (opens Profile).
+  1. Header: the wide logo centred (see Logo), profile avatar on the right (opens Profile).
   2. **Recent:** horizontal row of large cards, about 35–40% of screen height, the last 10 entries, ending in a "See all" card that opens the full list.
   3. **Pinned:** small horizontal row; the section is absent (not empty) when nothing is pinned.
   4. **All entries:** horizontally scrollable strip of tiny cover thumbnails; tap opens the entry.
@@ -41,6 +41,19 @@ Reject a screen if it has any of these:
 - **Long press:** a sheet or menu with Pin, Add to folder, Delete.
 - **Search:** search field first, filter chips below, results as compact rows or small tiles.
 
+## Logo
+The owner's hand-drawn "communis" (white C, i and S; purple o; orange, green m's; red u; blue n) inside a clean white ring on black. Source: `design/logo/sketch.png` (the owner's drawing, kept unchanged). Everything is generated from it by `design/logo/make_logo.py` (Pillow + numpy on the dev machine; not an app dependency; ≈ 3 min):
+1. **Ring out:** the sketch's own wobbly ring is removed; the letters stay.
+2. **Letters thick and clean:** each stroke keeps its exact path from the sketch and its pen hue, brightened (brightest channel 236), and is redrawn ≈ 17 px wide on the 971 px sketch (the pen was ≈ 4–5 px) with round ends, at 4× and downsampled, so edges are smooth, not pixelated.
+3. **Round logo** (launcher icon): letters in their two-line layout inside a white oval, 7% wider than tall and tilted 130° like the sketch's ring, on a #111111 disc.
+4. **Wide logo** (in the app): the same strokes with "com" and "munis" on one line, inside a white pill.
+
+Use:
+- **Launcher icon:** adaptive icon, #111111 background, round logo as the foreground (disc = 72/108 of the layer, ring inside the 66 dp safe zone), a monochrome layer for themed icons. Also the splash screen icon.
+- **In the app:** the wide logo replaces any text wordmark. Home header: centred, up to 96 dp tall, filling the width between the side controls.
+- **Contrast in both themes, naturally:** the logo must always stand apart from the background without glowing or neon. Light theme: the pill is the logo black on paper. Dark theme: the pill is a lifted warm grey (#262421), a step above Night, so it separates softly (`drawable-night-nodpi`).
+- Don't hand-edit the generated images; change the script and rerun it.
+
 ## Design tokens (to be defined in Phase 0)
 `core/designsystem` holds: colour roles (light/dark), type scale, spacing scale, shapes, elevation, motion durations. Composables use tokens only.
 
@@ -54,5 +67,4 @@ Reject a screen if it has any of these:
 - Formatting controls: visible toolbar vs selection menu vs keyboard-attached bar (set is provisional: bold, italic, quote, list).
 - Icon set (Material Symbols customised vs a different family).
 - Profile avatar: what it shows before profile contents are decided (initial/monogram vs a plain mark).
-- App icon and name/wordmark.
 - Light, dark, or both at launch; default theme.
