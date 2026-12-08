@@ -22,8 +22,11 @@ interface FolderDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM folders")
     suspend fun maxSortOrder(): Int
 
-    @Query("UPDATE folders SET name = :name WHERE id = :id")
-    suspend fun rename(id: String, name: String): Int
+    @Query("SELECT * FROM folders WHERE nameKey = :nameKey")
+    suspend fun getByNameKey(nameKey: String): FolderEntity?
+
+    @Query("UPDATE folders SET name = :name, nameKey = :nameKey WHERE id = :id")
+    suspend fun rename(id: String, name: String, nameKey: String): Int
 
     @Query("DELETE FROM folders WHERE id = :id")
     suspend fun deleteById(id: String): Int
