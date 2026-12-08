@@ -15,6 +15,10 @@ sealed interface DeleteEntryResult {
 sealed interface FolderNameResult {
     data class Success(val folder: Folder) : FolderNameResult
     data object BlankName : FolderNameResult
+    data object TooLong : FolderNameResult
+
+    /** Another folder already has this name (ignoring case). */
+    data object DuplicateName : FolderNameResult
     data object NotFound : FolderNameResult
 }
 

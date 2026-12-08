@@ -11,7 +11,7 @@ interface FolderRepository {
 
     fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>>
 
-    /** Name is trimmed; blank names are rejected. Never returns [FolderNameResult.NotFound]. */
+    /** Rules in [io.github.akileshd.communis.domain.model.FolderName]. Never returns [FolderNameResult.NotFound]. */
     suspend fun create(name: String): FolderNameResult
 
     suspend fun rename(id: String, name: String): FolderNameResult

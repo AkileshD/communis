@@ -65,11 +65,13 @@ data class EntryFtsEntity(
 
 @Entity(
     tableName = "folders",
-    indices = [Index("sortOrder")],
+    indices = [Index("sortOrder"), Index("nameKey", unique = true)],
 )
 data class FolderEntity(
     @PrimaryKey val id: String,
     val name: String,
+    /** NFC-normalised, lower-cased [name]; unique so names can't repeat ignoring case. */
+    val nameKey: String,
     val createdAt: Instant,
     val sortOrder: Int,
 )

@@ -46,6 +46,26 @@ class FolderRepositoryTest {
         assertEquals(FolderNameResult.BlankName, folders.rename(f.id, ""))
     }
 
+    @Test fun duplicateNamesRejectedIgnoringCase() = runTest {
+        folder("Films")
+        assertEquals(FolderNameResult.DuplicateName, folders.create("films"))
+        assertEquals(FolderNameResult.DuplicateName, folders.create("  FILMS "))
+        val other = folder("Books")
+        assertEquals(FolderNameResult.DuplicateName, folders.rename(other.id, "fILMs"))
+        assertEquals(2, folders.observeFolders().first().size)
+    }
+
+    @Test fun renameToOwnNameInOtherCaseAllowed() = runTest {
+        val f = folder("films")
+        assertEquals(FolderNameResult.Success(f.copy(name = "Films")), folders.rename(f.id, "Films"))
+    }
+
+    @Test fun tooLongRejected() = runTest {
+        assertEquals(FolderNameResult.TooLong, folders.create("x".repeat(51)))
+        val f = folder("x".repeat(50))
+        assertEquals(FolderNameResult.TooLong, folders.rename(f.id, "y".repeat(51)))
+    }
+
     @Test fun rename() = runTest {
         val f = folder("Old")
         assertEquals(FolderNameResult.Success(f.copy(name = "New")), folders.rename(f.id, " New "))

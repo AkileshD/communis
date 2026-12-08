@@ -7,6 +7,7 @@ import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.toDomain
 import io.github.akileshd.communis.domain.model.Folder
+import io.github.akileshd.communis.domain.model.FolderName
 import io.github.akileshd.communis.domain.model.FolderMembershipResult
 import io.github.akileshd.communis.domain.model.FolderNameResult
 import io.github.akileshd.communis.domain.repository.FolderRepository
@@ -29,12 +30,17 @@ class RoomFolderRepository @Inject constructor(
         folders.observeFolderIdsForEntry(entryId).map { it.toSet() }
 
     override suspend fun create(name: String): FolderNameResult {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return FolderNameResult.BlankName
+        val valid = when (val v = FolderName.validate(name)) {
+            FolderName.Validation.Blank -> return FolderNameResult.BlankName
+            FolderName.Validation.TooLong -> return FolderNameResult.TooLong
+            is FolderName.Validation.Valid -> v
+        }
         return db.withTransaction {
+            if (folders.getByNameKey(valid.key) != null) return@withTransaction FolderNameResult.DuplicateName
             val entity = FolderEntity(
                 id = ids.newId(),
-                name = trimmed,
+                name = valid.name,
+                nameKey = valid.key,
                 createdAt = clock.instant(),
                 sortOrder = folders.maxSortOrder() + 1,
             )
@@ -44,10 +50,15 @@ class RoomFolderRepository @Inject constructor(
     }
 
     override suspend fun rename(id: String, name: String): FolderNameResult {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return FolderNameResult.BlankName
+        val valid = when (val v = FolderName.validate(name)) {
+            FolderName.Validation.Blank -> return FolderNameResult.BlankName
+            FolderName.Validation.TooLong -> return FolderNameResult.TooLong
+            is FolderName.Validation.Valid -> v
+        }
         return db.withTransaction {
-            if (folders.rename(id, trimmed) == 0) return@withTransaction FolderNameResult.NotFound
+            val holder = folders.getByNameKey(valid.key)
+            if (holder != null && holder.id != id) return@withTransaction FolderNameResult.DuplicateName
+            if (folders.rename(id, valid.name, valid.key) == 0) return@withTransaction FolderNameResult.NotFound
             val folder = folders.getById(id) ?: return@withTransaction FolderNameResult.NotFound
             FolderNameResult.Success(folder.toDomain())
         }
