@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Window-level colours only (shown before Compose draws, and the launcher icon).
-  Must match the light tokens in core/designsystem/Color.kt. Placeholder palette, see DECISIONS.md.
+  window_background must match the light tokens in core/designsystem/Color.kt.
+  launcher_background is the logo's disc black (design/logo/make_logo.py).
 -->
 <resources>
     <color name="window_background">#FFF4F1EA</color>
-    <color name="launcher_background">#FF1C1B19</color>
-    <color name="launcher_foreground">#FFF4F1EA</color>
+    <color name="launcher_background">#FF111111</color>
 </resources>

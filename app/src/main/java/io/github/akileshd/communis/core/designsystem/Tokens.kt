@@ -36,6 +36,8 @@ data class Sizes(
     /** "All entries" strip thumbnails; also a touch target. */
     val thumbnail: Dp = 48.dp,
     val avatar: Dp = 40.dp,
+    /** Home header logo (design/logo, wide pill): max height; it is centred and fills the width between the side controls. */
+    val logoMaxHeight: Dp = 96.dp,
     /** Entry view header height as a fraction of the screen. */
     val entryHeaderFraction: Float = 0.56f,
     /** Minimum card width in the "See all" grid. */
