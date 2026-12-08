@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug only. compose-ui-tooling adds an exported PreviewActivity (used to launch @Preview on a
+  device). Forced to exported=false so the "only the launcher is exported" rule holds in debug too.
+  IDE previews still render; "Run preview on device" won't launch.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">communis</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_new_entry">New entry</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_back">Back</string>
+
+    <!-- Placeholder screen titles (Phase 0 shell) -->
+    <string name="screen_home">Home</string>
+    <string name="screen_search">Search</string>
+    <string name="screen_editor">New entry</string>
+    <string name="screen_entry">Entry</string>
+    <string name="screen_profile">Profile</string>
+    <string name="screen_placeholder">Nothing here yet.</string>
+</resources>

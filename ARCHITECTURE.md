@@ -1,0 +1,138 @@
+# ARCHITECTURE.md — structure, data, storage, security
+
+## Modules
+**Single `:app` module** with clear packages (decided). Split into Gradle modules only if build time or boundaries clearly need it, and record why.
+
+```
+io.github.akileshd.communis     // applicationId + root package
+├─ app/            MainActivity, Application, navigation graph, lock gate
+├─ core/
+│  ├─ designsystem/  theme, tokens, typography, shared components
+│  ├─ database/      Room DB, DAOs, entities, migrations, SQLCipher factory
+│  ├─ crypto/        Keystore wrapper, DB key manager, backup cipher
+│  ├─ storage/       image file store (app-private), default covers
+│  ├─ datastore/     preferences (lock enabled, image search enabled, theme, etc.)
+│  ├─ network/
+│  │  └─ imagesearch/  the ONLY code allowed to touch the network
+│  └─ common/        result types, dispatchers, time utils
+├─ feature/
+│  ├─ home/          storyboard, pinned row, folders entry point
+│  ├─ editor/        create/edit entry, save flow, image choice
+│  ├─ entry/         entry detail view
+│  ├─ search/        FTS search + filters
+│  ├─ folders/       folder list/detail, add-to-folder sheet
+│  ├─ profile/       profile + settings
+│  ├─ backup/        export/import UI and use cases
+│  └─ lock/          app lock (biometric/PIN)
+└─ domain/          models + use cases shared across features
+```
+Each feature: `ui/` (screens, ViewModel, UiState), `domain/` only if logic is feature-specific, `data/` via shared repositories.
+
+## Data model (draft)
+```
+Entry
+  id: String (PK, UUID v4)          // decided: safe backup import/merge
+  title: String?                    // optional (provisional); UI falls back to first line of body
+  body: String                      // Markdown subset (provisional), see Editor below
+  bodyPlain: String                 // markup stripped, for FTS
+  coverImageId: String?             // null = default cover
+  defaultCoverKey: String?          // which default cover was assigned, so it stays stable
+  accentColor: Int?                 // for entry view gradient; source open question
+  experiencedOn: LocalDate          // editable by user; defaults to today
+  createdAt: Instant                // set once, not editable
+  updatedAt: Instant
+  pinned: Boolean
+  pinnedAt: Instant?                // order of pinned items
+
+Folder
+  id: String (UUID), name (unique, case-insensitive?), createdAt, sortOrder
+
+EntryFolderCrossRef (entryId, folderId)   // many-to-many (decided); composite PK, FKs with CASCADE delete, index on folderId
+
+ImageRef
+  id: String (UUID; also the file name)
+  source: DEVICE | IN_APP | SEARCH
+  width, height: Int                // original aspect ratio for entry view
+  mimeType, byteSize
+  createdAt
+
+EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room-native
+```
+- "Experienced on" (`experiencedOn`) is what the user sees and sorts by by default; `createdAt` is audit-only. Sort order on Home: open question.
+- Delete: hard delete vs soft delete with undo/trash is open. Deleting an entry must also delete its unreferenced image files.
+- Dates stored as epoch values via TypeConverters; time zone handling: `experiencedOn` is a local date, no zone.
+
+## Editor (provisional)
+- Optional title, body, "experienced on" date chip.
+- Formatting: bold, italic, block quote, bulleted list. Stored as a small Markdown subset; anything else is plain text.
+- FTS indexes a plain-text copy with markup stripped (`bodyPlain` column or strip at index time).
+- Built on `BasicTextField` + `AnnotatedString`/`TextFieldState`; no editor library unless approved.
+
+## Storage
+- **DB:** Room over SQLCipher (`net.zetetic:sqlcipher-android` + its `SupportOpenHelperFactory`). Phase 1 includes a test proving FTS4 queries work on the encrypted DB.
+- **Preferences:** DataStore (Preferences). Nothing sensitive in plain DataStore; PIN material stored only as a salted slow hash (or Keystore-backed), never plaintext.
+- **Images:** copied into `filesDir/images/<uuid>` on pick. Re-encode on import to strip EXIF/location metadata and cap dimensions (max size: open question). Thumbnails cached in `cacheDir` or generated on the fly (open).
+- Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
+- **Default covers:** bundled resources (designed art, not generated placeholders). Chosen deterministically per entry and stored in `defaultCoverKey`.
+
+## Encryption
+### Database key
+1. First launch: generate a random 256-bit DB passphrase (`SecureRandom`).
+2. Generate an AES-256-GCM key in **Android Keystore** (StrongBox if available, fall back to TEE). Non-exportable.
+3. Encrypt the DB passphrase with the Keystore key; store ciphertext + IV in app-private storage.
+4. On open: decrypt passphrase in memory, open DB, zero the byte array.
+- Should the Keystore key require user authentication when app lock is on (`setUserAuthenticationRequired`)? Stronger, but adds failure modes (biometric enrolment changes invalidate the key). Open question.
+- If the Keystore key is lost/invalidated, the DB is unrecoverable; the only recovery is a backup. The UI must say this clearly.
+
+### App lock
+- BiometricPrompt (`BIOMETRIC_STRONG` or device credential) and/or an app PIN. Exact combination open.
+- Lock on cold start and after N seconds in background (N open).
+- `FLAG_SECURE` while lock is enabled.
+
+## Backup file format (draft)
+- Extension: `.communis` (name open). Created via SAF `ACTION_CREATE_DOCUMENT`; imported via `ACTION_OPEN_DOCUMENT`. No storage permission.
+- Outer layer: header + encrypted payload.
+  ```
+  magic "COMMUNIS" | formatVersion u16 | kdf id | kdf params | salt | nonce | ciphertext+tag
+  ```
+- Encryption: AES-256-GCM, key derived from a **user backup password** (decided; Keystore keys are device-bound and can't restore on another phone). A lost password means the backup is unrecoverable; the export screen says so plainly and asks for the password twice.
+- KDF: PBKDF2-HMAC-SHA256 (built into the platform, ≥ 600k iterations, 16-byte random salt) is the default; Argon2id only if a vetted library is approved. Params are stored in the header so they can be raised later.
+- Inner payload: a zip with
+  ```
+  manifest.json   // formatVersion, appVersion, createdAt, counts, sha256 per file
+  entries.json    // entries, folders, cross refs, image refs
+  images/<uuid>   // image files
+  ```
+- Import validation (all mandatory):
+  - Check magic, version, and decrypt/authenticate before parsing anything.
+  - Max total size, max file count, max single file size, max decompressed size (zip bomb).
+  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>`.
+  - Verify sha256 per file against manifest.
+  - Strict JSON schema; unknown versions rejected with a clear message.
+  - Decode each image with bounds checks before accepting it.
+  - Import into a temp location, then commit in one DB transaction; on failure, roll back and delete temp files.
+- Import mode: replace all vs merge (duplicates?) is open.
+
+## Network (image search only)
+`INTERNET` is declared because image search needs it. Isolation rules:
+- **One door.** All network code lives in `core/network/imagesearch`. One client class performs every request. No other package may use `HttpURLConnection`, `URL.openConnection`, sockets, OkHttp, Ktor, or a network-capable image loader. Add a lint/detekt rule or a Gradle check (`grep` in CI script) that fails the build if network APIs appear elsewhere.
+- **Off by default.** The client checks the DataStore `imageSearchEnabled` flag on every call and refuses when off. The toggle lives in Settings with a one-line explanation of what is sent.
+- **Only the query leaves the device.** Requests carry the search text and required API params, nothing else: no entry text, IDs, device info, or custom headers. Generic User-Agent.
+- **Allowlisted hosts, HTTPS only.** The client rejects any host not in a hard-coded allowlist (the provider's API + image CDN). `network_security_config.xml` sets `cleartextTrafficPermitted="false"` and trusts system CAs only (no user CAs).
+- **Downloads are hostile input.** Max response size, timeouts, MIME + magic-byte check, bounded decode, then re-encode into app-private storage like any other image. Stored with `ImageRef.source = SEARCH`.
+- **No background traffic.** No prefetch, no WorkManager, no retries in the background; requests happen only while the user is on the search sheet.
+- **Extra route:** "Find in browser" opens the browser with the query; the user then shares the image back to communis (share-target intent) or picks it via Photo Picker. This path needs no network code in the app.
+- Provider and API-key handling: open (a key shipped in an APK can be extracted).
+
+## Release signing
+- Release keystore generated once on the owner's Mac and kept outside the repo (plus an offline backup: losing it means users can't update the app in place).
+- Gradle reads signing values from a git-ignored `keystore.properties` (or env vars). `.gitignore` includes `*.jks`, `*.keystore`, `keystore.properties`.
+- GitHub Releases get a signed, R8-minified release APK plus its SHA-256 checksum. Building releases in GitHub Actions would require putting the keystore in repo secrets; not planned for now (open).
+
+## Open questions
+- Entry view accent colour: extracted (Palette API) vs user-chosen vs both.
+- Encrypt image files at rest (e.g. Jetpack Security is deprecated; would need own AES-GCM streams)?
+- Image size cap and thumbnail strategy.
+- Keystore key bound to user authentication when lock is on?
+- Backup import replace vs merge; minimum backup password rules.
+- Soft delete / trash.
