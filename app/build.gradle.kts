@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.room)
 }
 
 // Release signing values come from a git-ignored keystore.properties on the owner's Mac.
@@ -32,6 +33,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -84,6 +86,11 @@ android {
         )
     }
 
+    testOptions {
+        // JVM unit tests never touch android.* for real; fail loudly if they try.
+        unitTests.isReturnDefaultValues = false
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin")
     }
@@ -95,6 +102,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.core)
+    implementation(libs.kotlinx.coroutines.android)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -105,6 +113,28 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // Storage core (Phase 1, DECISIONS.md #39)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.datastore.preferences)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.room.testing)
+}
+
+// Room schemas are exported here, committed, and used by migration tests (CLAUDE.md §8).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -184,7 +214,7 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
                     violations += "libs.versions.toml:${i + 1}: unpinned version '$v'"
                 }
             }
-            if (line.contains("prefer") || line.contains("strictly") || line.contains("require")) {
+            if (Regex("""\b(prefer|strictly|require|reject)\s*=""").containsMatchIn(line)) {
                 violations += "libs.versions.toml:${i + 1}: use a plain exact version"
             }
         }
