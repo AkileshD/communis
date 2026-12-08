@@ -5,6 +5,7 @@ _Update at the end of every session. Newest information at the top of each secti
 **Last updated:** 2026-12-08 · **Phase:** 1 done; next: Phase 2
 
 ## Done
+- **Phase 1 follow-ups** (owner's answers, `DECISIONS.md` #52–56): folder names unique ignoring case, 1–50 chars (`FolderName`, `nameKey` unique index; schema v1 amended in place, never shipped); release APK arm64-only (≈ 3.2 MB); Gradle dependency verification on (`gradle/verification-metadata.xml`, SHA-256, tamper test fails the build as intended); ARCHITECTURE.md updated (key zeroing, key-loss UI = restore from backup only, folder names). Tests now 45 unit + 31 instrumented, all passing on the emulator; `clean check assembleDebug assembleRelease` ✅.
 - **Phase 1 storage core** (`DECISIONS.md` #39–51):
   - Libraries (owner-approved, exact pins): Room 2.8.5 + Room Gradle plugin, SQLCipher 4.21.0, DataStore 1.3.0, coroutines 1.11.0, test libs.
   - `core/crypto`: `KeystoreKeyWrapper` (AES-256-GCM, StrongBox→TEE), `WrappedKeyCodec` (strict `CMK` v1 file format), `DatabaseKeyManager` (random 256-bit key, wrapped, atomic write to `noBackupFilesDir`, typed `DatabaseKeyException`, never deletes data).
@@ -33,11 +34,12 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. Owner decisions that unblock or tidy up: #27 (turn on Gradle dependency verification now that the set is stable), #29 (ABI filter / APK size), #31 (ARCHITECTURE.md wording for key zeroing), #22 (vulnerability scan tool; none run yet).
-2. Phase 2 (write & read): editor, save flow with image pick + default cover, entry view, home storyboard. Needs #24 (image loader) and answers to #1 (home sort), #11 (default covers), #12 (image size cap); UI for key-loss errors (#30) is needed as soon as the UI opens the DB.
+1. Open #22: pick a vulnerability scan tool (none run yet).
+2. Phase 2 (write & read): editor, save flow with image pick + default cover, entry view, home storyboard. Needs #24 (image loader) and answers to #1 (home sort), #11 (default covers), #12 (image size cap); Key-loss screen (#55: explain + restore from backup only) is needed as soon as the UI opens the DB.
 3. Run Phase 1 instrumented tests on the owner's phone too (`./gradlew connectedDebugAndroidTest` with the phone attached); real StrongBox path is only exercised there.
 
 ## Blockers / notes
+- Dependency changes now need the verification metadata regenerated (command in `DECISIONS.md` #54) or the build fails.
 - R8 + SQLCipher in release is unverified at runtime: the UI doesn't open the DB yet. SQLCipher's AAR ships its own keep rules; check a release build once Phase 2 touches the DB.
 - Nothing has run on API 26 (minSdk) yet; only API 37.
 - Emulator can run headless: `emulator -avd Medium_Phone_API_37.0 -no-window -no-snapshot-save -no-audio`.
@@ -49,6 +51,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-08 | Owner answered #27–31: folder name rules, arm64-only release, dependency verification, ARCHITECTURE.md wording, key-loss = restore only. 45 unit + 31 instrumented tests pass. |
 | 2026-12-08 | Phase 1 storage core: encrypted Room/SQLCipher DB with Keystore-wrapped key, FTS4, repositories, DataStore, schema export + migration test setup. 40 unit + 28 instrumented tests pass (emulator). |
 | 2026-12-08 | Phase 0 run on the owner's phone over USB: installs, starts, navigates, no crashes. |
 | 2026-12-08 | Phase 0 scaffold: Gradle/catalog, hardened manifest, package layout, themed empty Compose shell with Hilt + type-safe nav, R8 release config, local checks. Builds; not yet run on the phone. |

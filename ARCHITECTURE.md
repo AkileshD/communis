@@ -45,7 +45,7 @@ Entry
   pinnedAt: Instant?                // order of pinned items
 
 Folder
-  id: String (UUID), name (unique, case-insensitive?), createdAt, sortOrder
+  id: String (UUID), name (trimmed, 1–50 characters), nameKey (NFC + lower-case name, unique: names can't repeat ignoring case), createdAt, sortOrder
 
 EntryFolderCrossRef (entryId, folderId)   // many-to-many (decided); composite PK, FKs with CASCADE delete, index on folderId
 
@@ -80,9 +80,9 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 1. First launch: generate a random 256-bit DB passphrase (`SecureRandom`).
 2. Generate an AES-256-GCM key in **Android Keystore** (StrongBox if available, fall back to TEE). Non-exportable.
 3. Encrypt the DB passphrase with the Keystore key; store ciphertext + IV in app-private storage.
-4. On open: decrypt passphrase in memory, open DB, zero the byte array.
+4. On first open (lazily, off the main thread): decrypt the key in memory and hand it to SQLCipher as a raw key; zero every copy of our own straight away. SQLCipher keeps its copy while the DB is open (its connection pool opens connections later); that copy is zeroed when the DB is closed. (`DECISIONS.md` #42)
 - Should the Keystore key require user authentication when app lock is on (`setUserAuthenticationRequired`)? Stronger, but adds failure modes (biometric enrolment changes invalidate the key). Open question.
-- If the Keystore key is lost/invalidated, the DB is unrecoverable; the only recovery is a backup. The UI must say this clearly.
+- If the Keystore key is lost/invalidated, the DB is unrecoverable; the only recovery is a backup. The UI must say this clearly and offer **restore from a backup file** as the only action; the app never deletes or replaces the unreadable DB (`DECISIONS.md` #55).
 
 ### App lock
 - BiometricPrompt (`BIOMETRIC_STRONG` or device credential) and/or an app PIN. Exact combination open.
