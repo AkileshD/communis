@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.feature.search.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -13,7 +14,7 @@ import io.github.akileshd.communis.core.designsystem.component.PlaceholderScreen
 fun SearchScreen(
     modifier: Modifier = Modifier,
 ) {
-    PlaceholderScreen(title = stringResource(R.string.screen_search), modifier = modifier)
+    PlaceholderScreen(title = stringResource(R.string.screen_search), modifier = modifier.statusBarsPadding())
 }
 
 @Preview(showBackground = true)

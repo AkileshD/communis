@@ -51,4 +51,36 @@ class MigrationTest {
         db.close()
         appContext.deleteDatabase(name)
     }
+
+    /** 1 -> 2 adds `drafts`: existing entries survive and drafts work, incl. the FK cascade. */
+    @Test fun migrate1To2KeepsEntriesAndAddsDrafts() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 1).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'T', 'b', 'b', NULL, NULL, NULL, 20000, 1000, 1000, 1, 1000)",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 2, true, Migrations.MIGRATION_1_2)
+        db.query("SELECT id, pinned FROM entries").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("e1", c.getString(0))
+            assertEquals(1, c.getInt(1))
+        }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt) " +
+                "VALUES ('d1', 'e1', NULL, 'x', 20000, 2000, 2000)",
+        )
+        db.execSQL("DELETE FROM entries WHERE id = 'e1'")
+        db.query("SELECT COUNT(*) FROM drafts").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
 }

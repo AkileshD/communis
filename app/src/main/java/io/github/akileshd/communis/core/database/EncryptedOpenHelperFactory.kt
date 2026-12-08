@@ -59,12 +59,41 @@ class EncryptedOpenHelperFactory(
                 key.fill(0)
             }
             passphrase = pass
-            val helper = SupportOpenHelperFactory(pass, null, false).create(configuration)
+            val helper = SupportOpenHelperFactory(pass, null, false).create(configuration.withoutDeleteOnCorruption())
             writeAheadLogging?.let(helper::setWriteAheadLoggingEnabled)
             delegate = helper
             return helper
         }
     }
+}
+
+/**
+ * The default [SupportSQLiteOpenHelper.Callback.onCorruption] deletes the database file, and the
+ * SQLite open path calls it on SQLITE_NOTADB, which is also what a wrong key looks like. The app
+ * must never delete the journal (DECISIONS.md #44, #55), so corruption is reported, never "fixed".
+ */
+internal fun SupportSQLiteOpenHelper.Configuration.withoutDeleteOnCorruption(): SupportSQLiteOpenHelper.Configuration =
+    SupportSQLiteOpenHelper.Configuration(
+        context = context,
+        name = name,
+        callback = NoDeleteCallback(callback),
+        useNoBackupDirectory = useNoBackupDirectory,
+        allowDataLossOnRecovery = false,
+    )
+
+private class NoDeleteCallback(
+    private val delegate: SupportSQLiteOpenHelper.Callback,
+) : SupportSQLiteOpenHelper.Callback(delegate.version) {
+    override fun onConfigure(db: SupportSQLiteDatabase) = delegate.onConfigure(db)
+    override fun onCreate(db: SupportSQLiteDatabase) = delegate.onCreate(db)
+    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        delegate.onUpgrade(db, oldVersion, newVersion)
+    override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+        delegate.onDowngrade(db, oldVersion, newVersion)
+    override fun onOpen(db: SupportSQLiteDatabase) = delegate.onOpen(db)
+
+    /** Deliberately keeps the file. The open then fails and the UI explains it (key-loss screen). */
+    override fun onCorruption(db: SupportSQLiteDatabase) = Unit
 }
 
 /** SQLCipher raw-key passphrase: ASCII `x'<64 hex digits>'`, which skips SQLCipher's PBKDF2. */

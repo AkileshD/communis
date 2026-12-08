@@ -1,0 +1,137 @@
+package io.github.akileshd.communis.testing
+
+import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.ImportImageResult
+import io.github.akileshd.communis.domain.model.DefaultCoverKeys
+import io.github.akileshd.communis.domain.model.DeleteEntryResult
+import io.github.akileshd.communis.domain.model.Draft
+import io.github.akileshd.communis.domain.model.DraftContent
+import io.github.akileshd.communis.domain.model.Entry
+import io.github.akileshd.communis.domain.model.EntryContent
+import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.ImageRef
+import io.github.akileshd.communis.domain.model.ImageSource
+import io.github.akileshd.communis.domain.model.NewImageRef
+import io.github.akileshd.communis.domain.model.SaveDraftResult
+import io.github.akileshd.communis.domain.model.UpdateEntryResult
+import io.github.akileshd.communis.domain.repository.DraftRepository
+import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.repository.ImageRefRepository
+import io.github.akileshd.communis.domain.text.PlainText
+import java.io.File
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+val T0: Instant = Instant.parse("2026-12-08T10:00:00Z")
+
+class FakeEntryRepository : EntryRepository {
+    val entries = MutableStateFlow<Map<String, Entry>>(emptyMap())
+    var drafts: FakeDraftRepository? = null
+    var failWrites = false
+    private var next = 0
+
+    fun put(e: Entry) = entries.update { it + (e.id to e) }
+
+    override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = entries.map { m ->
+        when (sort) {
+            EntrySort.EXPERIENCED_ON -> m.values.sortedWith(compareByDescending<Entry> { it.experiencedOn }.thenByDescending { it.createdAt })
+            EntrySort.CREATED_AT -> m.values.sortedByDescending { it.createdAt }
+        }
+    }
+
+    override fun observePinned(): Flow<List<Entry>> = entries.map { m -> m.values.filter { it.pinned }.sortedByDescending { it.pinnedAt } }
+    override fun observeEntry(id: String): Flow<Entry?> = entries.map { it[id] }
+    override fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>> = entries.map { emptyList() }
+    override fun search(query: String): Flow<List<Entry>> = entries.map { emptyList() }
+    override suspend fun getEntry(id: String): Entry? = entries.value[id]
+
+    override suspend fun create(content: EntryContent, draftId: String?): Entry {
+        if (failWrites) throw IllegalStateException("disk full")
+        val id = "entry-${next++}"
+        val e = entry(id, content)
+        put(e)
+        draftId?.let { drafts?.discard(it) }
+        return e
+    }
+
+    override suspend fun update(id: String, content: EntryContent, draftId: String?): UpdateEntryResult {
+        if (failWrites) throw IllegalStateException("disk full")
+        val old = entries.value[id] ?: return UpdateEntryResult.NotFound
+        val e = entry(id, content).copy(createdAt = old.createdAt, defaultCoverKey = content.defaultCoverKey ?: old.defaultCoverKey)
+        put(e)
+        draftId?.let { drafts?.discard(it) }
+        val orphan = old.coverImageId?.takeIf { it != e.coverImageId }
+        return UpdateEntryResult.Updated(e, listOfNotNull(orphan))
+    }
+
+    override suspend fun setPinned(id: String, pinned: Boolean): Boolean = false
+    override suspend fun delete(id: String): DeleteEntryResult = DeleteEntryResult.NotFound
+
+    private fun entry(id: String, c: EntryContent) = Entry(
+        id = id, title = c.title, body = c.body, bodyPlain = PlainText.fromMarkdown(c.body),
+        coverImageId = c.coverImageId, defaultCoverKey = c.defaultCoverKey ?: DefaultCoverKeys.forId(id),
+        accentColor = c.accentColor, experiencedOn = c.experiencedOn, createdAt = T0, updatedAt = T0,
+        pinned = false, pinnedAt = null,
+    )
+
+    private inline fun <T> MutableStateFlow<T>.update(f: (T) -> T) { value = f(value) }
+}
+
+class FakeDraftRepository : DraftRepository {
+    val drafts = MutableStateFlow<Map<String, Draft>>(emptyMap())
+    var saves = 0
+    private var next = 0
+    private var clock = 0L
+
+    override fun observeLatest(): Flow<Draft?> = drafts.map { m -> m.values.maxByOrNull { it.updatedAt } }
+    override suspend fun get(id: String): Draft? = drafts.value[id]
+    override suspend fun getForEntry(entryId: String): Draft? = drafts.value.values.firstOrNull { it.entryId == entryId }
+
+    override suspend fun save(id: String?, content: DraftContent): SaveDraftResult {
+        saves++
+        if (content.isBlank) {
+            id?.let { discard(it) }
+            return SaveDraftResult.Blank
+        }
+        val existing = id?.let { drafts.value[it] } ?: content.entryId?.let { getForEntry(it) }
+        val now = T0.plusSeconds(++clock)
+        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now)
+        drafts.value = drafts.value + (d.id to d)
+        return SaveDraftResult.Saved(d)
+    }
+
+    override suspend fun discard(id: String): Boolean {
+        val had = id in drafts.value
+        drafts.value = drafts.value - id
+        return had
+    }
+}
+
+class FakeImageRefRepository : ImageRefRepository {
+    val refs = mutableMapOf<String, ImageRef>()
+    var referenced: (String) -> Boolean = { false }
+    override suspend fun add(image: NewImageRef): ImageRef = error("not used")
+    override suspend fun get(id: String): ImageRef? = refs[id]
+    override suspend fun deleteIfUnreferenced(id: String): Boolean =
+        if (!referenced(id) && refs.remove(id) != null) true else false
+}
+
+class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepository()) : ImageStore {
+    var nextResult: () -> ImportImageResult = { ImportImageResult.Unsupported }
+    val deleted = mutableListOf<String>()
+    private var next = 0
+
+    fun succeedWith(accent: Int) {
+        nextResult = {
+            val ref = ImageRef("00000000-0000-4000-8000-00000000000${next++}", ImageSource.DEVICE, 10, 10, "image/jpeg", 1, T0)
+            refs.refs[ref.id] = ref
+            ImportImageResult.Success(ref, accent)
+        }
+    }
+
+    override suspend fun import(uri: String, source: ImageSource): ImportImageResult = nextResult()
+    override suspend fun delete(ids: Collection<String>) { deleted += ids }
+    override fun fileFor(id: String): File = File("/nonexistent/images", id)
+}

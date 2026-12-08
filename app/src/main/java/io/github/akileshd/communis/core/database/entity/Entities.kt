@@ -76,6 +76,33 @@ data class FolderEntity(
     val sortOrder: Int,
 )
 
+/**
+ * An unfinished entry, autosaved by the editor (DECISIONS.md #61). [entryId] null = a new entry;
+ * otherwise unsaved edits to that entry (at most one draft per entry; deleted with the entry).
+ * Kept out of `entries` so lists, FTS and search never see drafts.
+ */
+@Entity(
+    tableName = "drafts",
+    foreignKeys = [
+        ForeignKey(
+            entity = EntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["entryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("entryId", unique = true), Index("updatedAt")],
+)
+data class DraftEntity(
+    @PrimaryKey val id: String,
+    val entryId: String?,
+    val title: String?,
+    val body: String,
+    val experiencedOn: LocalDate,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
 /** Many-to-many entry <-> folder (DECISIONS.md #28). */
 @Entity(
     tableName = "entry_folder_cross_ref",

@@ -27,6 +27,21 @@ data class Sizes(
     val createButton: Dp = 56.dp,
     val bottomBarHeight: Dp = 72.dp,
     val readingColumnMax: Dp = 640.dp,
+    /** Home "Recent" cards: height as a fraction of the screen (DECISIONS.md #58: 35–40%). */
+    val recentCardHeightFraction: Float = 0.38f,
+    /** Recent card width / height. */
+    val recentCardAspect: Float = 0.7f,
+    val pinnedCardWidth: Dp = 104.dp,
+    val pinnedCardHeight: Dp = 140.dp,
+    /** "All entries" strip thumbnails; also a touch target. */
+    val thumbnail: Dp = 48.dp,
+    val avatar: Dp = 40.dp,
+    /** Entry view header height as a fraction of the screen. */
+    val entryHeaderFraction: Float = 0.56f,
+    /** Minimum card width in the "See all" grid. */
+    val gridCardMinWidth: Dp = 156.dp,
+    /** Hairline rules (e.g. the editor toolbar top edge). */
+    val hairline: Dp = 1.dp,
 )
 
 /** Elevation is used sparingly: most separation comes from tone and space, not shadow. */

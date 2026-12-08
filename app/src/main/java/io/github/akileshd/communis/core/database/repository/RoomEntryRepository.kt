@@ -6,6 +6,7 @@ import io.github.akileshd.communis.core.database.CommunisDatabase
 import io.github.akileshd.communis.core.database.FtsQuery
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.toDomain
+import io.github.akileshd.communis.domain.model.DefaultCoverKeys
 import io.github.akileshd.communis.domain.model.DeleteEntryResult
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
@@ -27,6 +28,7 @@ class RoomEntryRepository @Inject constructor(
 ) : EntryRepository {
     private val entries = db.entryDao()
     private val images = db.imageRefDao()
+    private val drafts = db.draftDao()
 
     override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = when (sort) {
         EntrySort.EXPERIENCED_ON -> entries.observeAllByExperiencedOn()
@@ -49,15 +51,17 @@ class RoomEntryRepository @Inject constructor(
 
     override suspend fun getEntry(id: String): Entry? = entries.getById(id)?.toDomain()
 
-    override suspend fun create(content: EntryContent): Entry {
+    override suspend fun create(content: EntryContent, draftId: String?): Entry = db.withTransaction {
         val now = now()
+        val id = ids.newId()
         val entity = EntryEntity(
-            id = ids.newId(),
+            id = id,
             title = content.normalisedTitle(),
             body = content.body,
             bodyPlain = PlainText.fromMarkdown(content.body),
             coverImageId = content.coverImageId,
-            defaultCoverKey = content.defaultCoverKey,
+            // Always assigned, so the cover stays stable if the image is removed later (#63).
+            defaultCoverKey = content.defaultCoverKey ?: DefaultCoverKeys.forId(id),
             accentColor = content.accentColor,
             experiencedOn = content.experiencedOn,
             createdAt = now,
@@ -66,22 +70,24 @@ class RoomEntryRepository @Inject constructor(
             pinnedAt = null,
         )
         entries.insert(entity)
-        return entity.toDomain()
+        draftId?.let { drafts.deleteById(it) }
+        entity.toDomain()
     }
 
-    override suspend fun update(id: String, content: EntryContent): UpdateEntryResult = db.withTransaction {
+    override suspend fun update(id: String, content: EntryContent, draftId: String?): UpdateEntryResult = db.withTransaction {
         val existing = entries.getById(id) ?: return@withTransaction UpdateEntryResult.NotFound
         val updated = existing.copy(
             title = content.normalisedTitle(),
             body = content.body,
             bodyPlain = PlainText.fromMarkdown(content.body),
             coverImageId = content.coverImageId,
-            defaultCoverKey = content.defaultCoverKey,
+            defaultCoverKey = content.defaultCoverKey ?: existing.defaultCoverKey ?: DefaultCoverKeys.forId(id),
             accentColor = content.accentColor,
             experiencedOn = content.experiencedOn,
             updatedAt = now(),
         )
         entries.update(updated)
+        draftId?.let { drafts.deleteById(it) }
         val oldCover = existing.coverImageId?.takeIf { it != updated.coverImageId }
         val orphaned = oldCover?.let { removeIfUnreferenced(it) }
         UpdateEntryResult.Updated(updated.toDomain(), listOfNotNull(orphaned))

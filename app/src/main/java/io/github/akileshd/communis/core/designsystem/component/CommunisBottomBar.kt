@@ -27,11 +27,11 @@ import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 
 /** Top-level tabs shown in the bottom bar. */
-enum class BottomTab { Home, Search }
+enum class BottomTab { Home, Search, Archive, Profile }
 
 /**
- * Light bottom bar (DESIGN.md: minimal chrome). Home and Search are quiet line icons; the centre
- * (+) is the one strong element.
+ * Light bottom bar (DESIGN.md: minimal chrome, DECISIONS.md #57): Home · Search · (+) · Archive ·
+ * Profile. Tabs are quiet line icons; the centre (+) is the one strong element.
  */
 @Composable
 fun CommunisBottomBar(
@@ -49,7 +49,7 @@ fun CommunisBottomBar(
             modifier = Modifier
                 .navigationBarsPadding()
                 .height(CommunisTheme.sizes.bottomBarHeight)
-                .padding(horizontal = CommunisTheme.spacing.xl)
+                .padding(horizontal = CommunisTheme.spacing.md)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -59,6 +59,12 @@ fun CommunisBottomBar(
                 label = stringResource(R.string.nav_home),
                 isSelected = selected == BottomTab.Home,
                 onClick = { onSelect(BottomTab.Home) },
+            )
+            TabButton(
+                iconRes = R.drawable.ic_search,
+                label = stringResource(R.string.nav_search),
+                isSelected = selected == BottomTab.Search,
+                onClick = { onSelect(BottomTab.Search) },
             )
             Box(contentAlignment = Alignment.Center) {
                 Surface(
@@ -80,10 +86,16 @@ fun CommunisBottomBar(
                 }
             }
             TabButton(
-                iconRes = R.drawable.ic_search,
-                label = stringResource(R.string.nav_search),
-                isSelected = selected == BottomTab.Search,
-                onClick = { onSelect(BottomTab.Search) },
+                iconRes = R.drawable.ic_archive,
+                label = stringResource(R.string.nav_archive),
+                isSelected = selected == BottomTab.Archive,
+                onClick = { onSelect(BottomTab.Archive) },
+            )
+            TabButton(
+                iconRes = R.drawable.ic_profile,
+                label = stringResource(R.string.nav_profile),
+                isSelected = selected == BottomTab.Profile,
+                onClick = { onSelect(BottomTab.Profile) },
             )
         }
     }

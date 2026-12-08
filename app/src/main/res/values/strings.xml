@@ -6,14 +6,75 @@
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>
     <string name="nav_new_entry">New entry</string>
+    <string name="nav_archive">Archive</string>
     <string name="nav_profile">Profile</string>
     <string name="nav_back">Back</string>
 
-    <!-- Placeholder screen titles (Phase 0 shell) -->
-    <string name="screen_home">Home</string>
+    <!-- Placeholder screen titles (shells until their phase) -->
     <string name="screen_search">Search</string>
-    <string name="screen_editor">New entry</string>
-    <string name="screen_entry">Entry</string>
+    <string name="screen_archive">Archive</string>
     <string name="screen_profile">Profile</string>
     <string name="screen_placeholder">Nothing here yet.</string>
+    <string name="archive_coming">Pinned entries, folders and On this day will live here.</string>
+    <string name="profile_settings">Settings</string>
+    <string name="profile_settings_empty">Nothing to set yet.</string>
+
+    <!-- Home -->
+    <string name="home_recent">Recent</string>
+    <string name="home_pinned">Pinned</string>
+    <string name="home_all">All entries</string>
+    <string name="home_see_all">See all</string>
+    <plurals name="home_entry_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="home_keep_writing">Keep writing</string>
+    <string name="home_empty_title">Nothing written yet</string>
+    <string name="home_empty_body">Tap + to write about something you watched, read, heard or lived.</string>
+
+    <!-- Entries -->
+    <string name="entry_untitled">Untitled</string>
+    <string name="entry_edit">Edit</string>
+    <string name="entry_missing">This entry no longer exists.</string>
+    <string name="all_entries_title">All entries</string>
+
+    <!-- Editor -->
+    <string name="editor_title_hint">Title</string>
+    <string name="editor_body_hint">Write…</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_close">Close</string>
+    <string name="editor_discard">Discard draft</string>
+    <string name="editor_discard_confirm_title">Discard this draft?</string>
+    <string name="editor_discard_confirm_body">The unsaved text will be deleted. This can\'t be undone.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_keep">Keep</string>
+    <string name="editor_experienced_on">Experienced %1$s</string>
+    <string name="editor_date_ok">Done</string>
+    <string name="editor_date_cancel">Cancel</string>
+    <string name="format_bold">Bold</string>
+    <string name="format_italic">Italic</string>
+    <string name="format_quote">Quote</string>
+    <string name="format_list">List</string>
+
+    <!-- Cover choice on save -->
+    <string name="cover_sheet_title">Choose a cover</string>
+    <string name="cover_from_device">From your photos</string>
+    <string name="cover_keep">Keep the current cover</string>
+    <string name="cover_skip">Use a designed cover</string>
+    <string name="cover_skip_hint">Colour, grain and your title.</string>
+    <string name="cover_saving">Saving…</string>
+    <string name="error_image_unsupported">That file isn\'t an image communis can read.</string>
+    <string name="error_image_too_large">That image is too large to import.</string>
+    <string name="error_image_failed">Couldn\'t import that image.</string>
+    <string name="error_save_failed">Couldn\'t save. Your draft is kept.</string>
+
+    <!-- Key loss (DECISIONS.md #55) -->
+    <string name="keyloss_title">Your journal can\'t be opened</string>
+    <string name="keyloss_body">The key that unlocks your journal on this phone is missing or no longer valid. This can happen after the phone\'s secure storage was reset. Without that key the journal can\'t be read, and nobody can recover it.</string>
+    <string name="keyloss_kept">communis has not deleted anything. Your encrypted journal is still on this phone.</string>
+    <string name="keyloss_restore">Restore from a backup file</string>
+    <string name="keyloss_restore_later">Restoring from a backup file arrives in a later update.</string>
+    <string name="dbfail_title">Couldn\'t open your journal</string>
+    <string name="dbfail_body">Something went wrong while opening it. Nothing was deleted.</string>
+    <string name="dbfail_retry">Try again</string>
 </resources>

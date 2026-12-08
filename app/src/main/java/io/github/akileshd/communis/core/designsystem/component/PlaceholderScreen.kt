@@ -21,7 +21,7 @@ import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 
 /**
- * Phase 0 stand-in for a screen: a left-aligned serif title and a quiet note. Replaced screen by
+ * Stand-in for a screen whose phase hasn't landed yet: a left-aligned serif title and a quiet note. Replaced screen by
  * screen as each phase lands. [onBack] shows a back affordance; [trailing] holds header actions.
  */
 @Composable
@@ -29,6 +29,8 @@ fun PlaceholderScreen(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    note: String = stringResource(R.string.screen_placeholder),
+    noteLabel: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Column(
@@ -60,9 +62,13 @@ fun PlaceholderScreen(
             style = CommunisTheme.typography.displaySmall,
             color = CommunisTheme.colors.onBackground,
         )
-        Spacer(Modifier.height(CommunisTheme.spacing.sm))
+        Spacer(Modifier.height(if (noteLabel != null) CommunisTheme.spacing.xl else CommunisTheme.spacing.sm))
+        noteLabel?.let {
+            it()
+            Spacer(Modifier.height(CommunisTheme.spacing.xs))
+        }
         Text(
-            text = stringResource(R.string.screen_placeholder),
+            text = note,
             style = CommunisTheme.typography.bodyMedium,
             color = CommunisTheme.colors.onSurfaceVariant,
         )
