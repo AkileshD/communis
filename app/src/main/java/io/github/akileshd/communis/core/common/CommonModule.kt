@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,10 @@ object CommonModule {
 
     @Provides
     fun provideClock(): Clock = Clock.systemUTC()
+
+    /** The user's time zone, for local dates such as "experienced on". */
+    @Provides
+    fun provideZone(): ZoneId = ZoneId.systemDefault()
 
     @Provides
     fun provideIdGenerator(): IdGenerator = UuidIdGenerator()

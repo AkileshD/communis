@@ -1,8 +1,10 @@
 package io.github.akileshd.communis.core.database
 
+import io.github.akileshd.communis.core.database.entity.DraftEntity
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.entity.ImageRefEntity
+import io.github.akileshd.communis.domain.model.Draft
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.ImageRef
@@ -32,4 +34,14 @@ internal fun ImageRefEntity.toDomain() = ImageRef(
     mimeType = mimeType,
     byteSize = byteSize,
     createdAt = createdAt,
+)
+
+internal fun DraftEntity.toDomain() = Draft(
+    id = id,
+    entryId = entryId,
+    title = title,
+    body = body,
+    experiencedOn = experiencedOn,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
 )

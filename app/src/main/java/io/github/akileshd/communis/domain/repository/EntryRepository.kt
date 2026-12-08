@@ -25,9 +25,11 @@ interface EntryRepository {
 
     suspend fun getEntry(id: String): Entry?
 
-    suspend fun create(content: EntryContent): Entry
+    /** Creates the entry; deletes draft [draftId] (if any) in the same transaction. */
+    suspend fun create(content: EntryContent, draftId: String? = null): Entry
 
-    suspend fun update(id: String, content: EntryContent): UpdateEntryResult
+    /** Updates the entry; deletes draft [draftId] (if any) in the same transaction. */
+    suspend fun update(id: String, content: EntryContent, draftId: String? = null): UpdateEntryResult
 
     /** Returns false if the entry does not exist. */
     suspend fun setPinned(id: String, pinned: Boolean): Boolean

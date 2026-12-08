@@ -35,4 +35,6 @@ class RoomImageRefRepository @Inject constructor(
     }
 
     override suspend fun get(id: String): ImageRef? = images.getById(id)?.toDomain()
+
+    override suspend fun deleteIfUnreferenced(id: String): Boolean = images.deleteIfUnreferenced(id) > 0
 }

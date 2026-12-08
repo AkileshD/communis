@@ -8,4 +8,7 @@ interface ImageRefRepository {
     suspend fun add(image: NewImageRef): ImageRef
 
     suspend fun get(id: String): ImageRef?
+
+    /** Removes the ref if no entry uses it; returns true if it was removed. */
+    suspend fun deleteIfUnreferenced(id: String): Boolean
 }

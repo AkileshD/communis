@@ -2,7 +2,8 @@ package io.github.akileshd.communis.app.navigation
 
 import kotlinx.serialization.Serializable
 
-// Type-safe Navigation Compose routes (DECISIONS.md #26).
+// Type-safe Navigation Compose routes (DECISIONS.md #26). Property names are read back from
+// SavedStateHandle by the ViewModels (EditorViewModel.ARG_*, EntryViewModel.ARG_ENTRY_ID).
 
 @Serializable
 data object HomeRoute
@@ -10,12 +11,19 @@ data object HomeRoute
 @Serializable
 data object SearchRoute
 
-/** Create a new entry ([entryId] null) or edit an existing one. */
 @Serializable
-data class EditorRoute(val entryId: String? = null)
+data object ArchiveRoute
+
+@Serializable
+data object ProfileRoute
+
+/** New entry (both null), edit [entryId], or resume draft [draftId]. */
+@Serializable
+data class EditorRoute(val entryId: String? = null, val draftId: String? = null)
 
 @Serializable
 data class EntryRoute(val entryId: String)
 
+/** "See all" from Home. */
 @Serializable
-data object ProfileRoute
+data object AllEntriesRoute

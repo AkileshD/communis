@@ -6,9 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import io.github.akileshd.communis.core.database.dao.DraftDao
 import io.github.akileshd.communis.core.database.dao.EntryDao
 import io.github.akileshd.communis.core.database.dao.FolderDao
 import io.github.akileshd.communis.core.database.dao.ImageRefDao
+import io.github.akileshd.communis.core.database.entity.DraftEntity
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.EntryFtsEntity
@@ -26,6 +28,7 @@ import io.github.akileshd.communis.core.database.entity.ImageRefEntity
         FolderEntity::class,
         EntryFolderCrossRef::class,
         ImageRefEntity::class,
+        DraftEntity::class,
     ],
     version = CommunisDatabase.VERSION,
     exportSchema = true,
@@ -35,9 +38,10 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun entryDao(): EntryDao
     abstract fun folderDao(): FolderDao
     abstract fun imageRefDao(): ImageRefDao
+    abstract fun draftDao(): DraftDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */

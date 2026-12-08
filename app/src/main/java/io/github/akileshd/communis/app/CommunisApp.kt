@@ -1,28 +1,51 @@
 package io.github.akileshd.communis.app
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.akileshd.communis.app.navigation.ArchiveRoute
 import io.github.akileshd.communis.app.navigation.CommunisNavHost
 import io.github.akileshd.communis.app.navigation.EditorRoute
 import io.github.akileshd.communis.app.navigation.HomeRoute
+import io.github.akileshd.communis.app.navigation.ProfileRoute
 import io.github.akileshd.communis.app.navigation.SearchRoute
+import io.github.akileshd.communis.app.navigation.navigateToTab
+import io.github.akileshd.communis.core.database.DatabaseOpenResult
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.BottomTab
 import io.github.akileshd.communis.core.designsystem.component.CommunisBottomBar
+import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
+import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
 
-/** App shell: bottom bar on the top-level tabs (Home, Search); other screens are full-screen. */
+/** Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be decrypted. */
 @Composable
 fun CommunisApp(
+    modifier: Modifier = Modifier,
+    gate: AppGateViewModel = hiltViewModel(),
+) {
+    val state by gate.state.collectAsStateWithLifecycle()
+    when (val s = state) {
+        null -> Unit // Opening: the window background shows, as on a cold start.
+        DatabaseOpenResult.Ready -> AppShell(modifier)
+        DatabaseOpenResult.KeyLost -> KeyLossScreen(modifier)
+        is DatabaseOpenResult.Failed -> DatabaseFailedScreen(onRetry = gate::retry, modifier = modifier)
+    }
+}
+
+/** Bottom bar on the top-level tabs (Home · Search · (+) · Archive · Profile); other screens are full-screen. */
+@Composable
+private fun AppShell(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -33,11 +56,13 @@ fun CommunisApp(
         modifier = modifier,
         containerColor = CommunisTheme.colors.background,
         contentColor = CommunisTheme.colors.onBackground,
+        // Screens handle their own insets (full-bleed entry header, editor above the keyboard).
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (currentTab != null) {
                 CommunisBottomBar(
                     selected = currentTab,
-                    onSelect = { tab -> navController.navigateToTab(tab) },
+                    onSelect = { tab -> navController.navigateToTab(tab.route()) },
                     onCreate = { navController.navigate(EditorRoute()) },
                 )
             }
@@ -53,17 +78,14 @@ fun CommunisApp(
 private fun NavDestination.toBottomTab(): BottomTab? = when {
     hierarchy.any { it.hasRoute<HomeRoute>() } -> BottomTab.Home
     hierarchy.any { it.hasRoute<SearchRoute>() } -> BottomTab.Search
+    hierarchy.any { it.hasRoute<ArchiveRoute>() } -> BottomTab.Archive
+    hierarchy.any { it.hasRoute<ProfileRoute>() } -> BottomTab.Profile
     else -> null
 }
 
-private fun NavHostController.navigateToTab(tab: BottomTab) {
-    val route: Any = when (tab) {
-        BottomTab.Home -> HomeRoute
-        BottomTab.Search -> SearchRoute
-    }
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+private fun BottomTab.route(): Any = when (this) {
+    BottomTab.Home -> HomeRoute
+    BottomTab.Search -> SearchRoute
+    BottomTab.Archive -> ArchiveRoute
+    BottomTab.Profile -> ProfileRoute
 }

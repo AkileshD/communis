@@ -11,9 +11,11 @@ import io.github.akileshd.communis.core.crypto.DatabaseKeyManager
 import io.github.akileshd.communis.core.crypto.KeystoreKeyWrapper
 import io.github.akileshd.communis.core.database.CommunisDatabase
 import io.github.akileshd.communis.core.database.EncryptedOpenHelperFactory
+import io.github.akileshd.communis.core.database.repository.RoomDraftRepository
 import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomFolderRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
+import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
@@ -56,4 +58,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindImageRefRepository(impl: RoomImageRefRepository): ImageRefRepository
+
+    @Binds
+    abstract fun bindDraftRepository(impl: RoomDraftRepository): DraftRepository
 }

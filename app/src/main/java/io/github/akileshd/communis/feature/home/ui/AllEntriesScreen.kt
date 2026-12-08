@@ -1,0 +1,120 @@
+package io.github.akileshd.communis.feature.home.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.akileshd.communis.R
+import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
+import io.github.akileshd.communis.core.designsystem.component.GridCard
+import io.github.akileshd.communis.core.designsystem.component.previewCards
+import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.cardFor
+import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.repository.EntryRepository
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+@Immutable
+data class AllEntriesUiState(val loading: Boolean, val entries: List<EntryCardUi>)
+
+/** "See all" from Home: every entry, "experienced on" newest first. */
+@HiltViewModel
+class AllEntriesViewModel @Inject constructor(
+    entries: EntryRepository,
+    images: ImageStore,
+) : ViewModel() {
+    val uiState: StateFlow<AllEntriesUiState> = entries.observeEntries(EntrySort.EXPERIENCED_ON)
+        .map { list -> AllEntriesUiState(loading = false, entries = list.map(images::cardFor)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllEntriesUiState(true, emptyList()))
+}
+
+@Composable
+fun AllEntriesRoute(
+    onBack: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    viewModel: AllEntriesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    AllEntriesScreen(state, onBack, onOpenEntry)
+}
+
+@Composable
+fun AllEntriesScreen(
+    state: AllEntriesUiState,
+    onBack: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = CommunisTheme.spacing
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(CommunisTheme.sizes.touchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_back),
+                    contentDescription = stringResource(R.string.nav_back),
+                    modifier = Modifier.size(CommunisTheme.sizes.icon),
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.all_entries_title),
+            style = CommunisTheme.typography.displaySmall,
+            modifier = Modifier
+                .padding(horizontal = spacing.lg, vertical = spacing.sm)
+                .semantics { heading() },
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(CommunisTheme.sizes.gridCardMinWidth),
+            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.xxl),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+        ) {
+            items(state.entries, key = { it.id }) { entry ->
+                GridCard(entry, onClick = { onOpenEntry(entry.id) })
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 700)
+@Composable
+private fun AllEntriesPreview() {
+    CommunisTheme { AllEntriesScreen(AllEntriesUiState(false, previewCards()), {}, {}) }
+}
