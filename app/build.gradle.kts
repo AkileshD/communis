@@ -55,6 +55,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            // Only 64-bit ARM phones (DECISIONS.md #53): drops ~6 MB of native code for other CPUs.
+            // Debug builds keep every ABI so they run on any emulator.
+            ndk { abiFilters += "arm64-v8a" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -84,6 +87,8 @@ android {
             "AndroidGradlePluginVersion",
             "OldTargetApi",
         )
+        // Release ships arm64-v8a only on purpose (DECISIONS.md #53); ChromeOS is not a target.
+        disable += "ChromeOsAbiSupport"
     }
 
     testOptions {
