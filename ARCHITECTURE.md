@@ -16,14 +16,16 @@ io.github.akileshd.communis     // applicationId + root package
 │  │  └─ imagesearch/  the ONLY code allowed to touch the network
 │  └─ common/        result types, dispatchers, time utils
 ├─ feature/
-│  ├─ home/          storyboard, pinned row, folders entry point
-│  ├─ editor/        create/edit entry, save flow, image choice
+│  ├─ home/          Home (Recent, Pinned, All entries, Keep writing), See all list
+│  ├─ archive/       Archive tab: Pinned, Folders, On this day
+│  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
 │  ├─ entry/         entry detail view
 │  ├─ search/        FTS search + filters
 │  ├─ folders/       folder list/detail, add-to-folder sheet
-│  ├─ profile/       profile + settings
+│  ├─ profile/       profile + settings (Settings lives inside Profile)
 │  ├─ backup/        export/import UI and use cases
-│  └─ lock/          app lock (biometric/PIN)
+│  ├─ lock/          app lock (biometric/PIN)
+│  └─ keyloss/       shown when the DB key can't be recovered (#55)
 └─ domain/          models + use cases shared across features
 ```
 Each feature: `ui/` (screens, ViewModel, UiState), `domain/` only if logic is feature-specific, `data/` via shared repositories.
@@ -41,8 +43,16 @@ Entry
   experiencedOn: LocalDate          // editable by user; defaults to today
   createdAt: Instant                // set once, not editable
   updatedAt: Instant
-  pinned: Boolean
+  pinned: Boolean                   // the only "favourite" concept; no separate flag
   pinnedAt: Instant?                // order of pinned items
+
+Draft                               // schema v2 (migration 1→2, tested)
+  id: String (UUID)
+  entryId: String?                  // null = new entry; else unsaved edits to that entry (FK CASCADE, unique)
+  title: String?
+  body: String
+  experiencedOn: LocalDate
+  createdAt, updatedAt: Instant
 
 Folder
   id: String (UUID), name (trimmed, 1–50 characters), nameKey (NFC + lower-case name, unique: names can't repeat ignoring case), createdAt, sortOrder
@@ -58,7 +68,9 @@ ImageRef
 
 EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room-native
 ```
-- "Experienced on" (`experiencedOn`) is what the user sees and sorts by by default; `createdAt` is audit-only. Sort order on Home: open question.
+- "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
+- **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
+- **On this day** (Archive): entries whose `experiencedOn` has today's day-of-month in an earlier month or year (day 29–31 in shorter months: open #32, proposed "skip").
 - Delete: hard delete vs soft delete with undo/trash is open. Deleting an entry must also delete its unreferenced image files.
 - Dates stored as epoch values via TypeConverters; time zone handling: `experiencedOn` is a local date, no zone.
 
@@ -71,9 +83,10 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 ## Storage
 - **DB:** Room over SQLCipher (`net.zetetic:sqlcipher-android` + its `SupportOpenHelperFactory`). Phase 1 includes a test proving FTS4 queries work on the encrypted DB.
 - **Preferences:** DataStore (Preferences). Nothing sensitive in plain DataStore; PIN material stored only as a salted slow hash (or Keystore-backed), never plaintext.
-- **Images:** copied into `filesDir/images/<uuid>` on pick. Re-encode on import to strip EXIF/location metadata and cap dimensions (max size: open question). Thumbnails cached in `cacheDir` or generated on the fly (open).
+- **Images:** on pick, decoded with bounds (`ImageDecoder` on 28+, `BitmapFactory` with `inSampleSize` on 26–27), **downscaled to at most 2560 px on the long edge**, EXIF orientation applied, then **re-encoded** (JPEG, quality 90; alpha flattened) into `filesDir/images/<uuid>`. Re-encoding drops all metadata (EXIF, GPS, XMP). Inputs over a byte/pixel limit are rejected. Written to a temp file, then renamed.
+- **Image loading:** Coil 3 (`coil-compose`) only, **no Coil network module**. Thumbnails are decoded on the fly at the requested size (Coil memory cache only; nothing written to `cacheDir`).
 - Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
-- **Default covers:** bundled resources (designed art, not generated placeholders). Chosen deterministically per entry and stored in `defaultCoverKey`.
+- **Default covers:** drawn at render time, no image file: a curated palette (from a small set in `core/designsystem`) chosen deterministically from the entry id and stored in `defaultCoverKey`, a multi-stop gradient, a grain texture (a small tiling noise bitmap generated once from a fixed seed), and the title in the display face. Entry view uses the palette for its surround.
 
 ## Encryption
 ### Database key
@@ -115,7 +128,7 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 
 ## Network (image search only)
 `INTERNET` is declared because image search needs it. Isolation rules:
-- **One door.** All network code lives in `core/network/imagesearch`. One client class performs every request. No other package may use `HttpURLConnection`, `URL.openConnection`, sockets, OkHttp, Ktor, or a network-capable image loader. Add a lint/detekt rule or a Gradle check (`grep` in CI script) that fails the build if network APIs appear elsewhere.
+- **One door.** All network code lives in `core/network/imagesearch`. One client class performs every request. No other package may use `HttpURLConnection`, `URL.openConnection`, sockets, OkHttp, Ktor, or a network-capable image loader (Coil's `coil-network-*` artifacts are banned; `checkDependencyPins`/`checkSourceRules` enforce it). Add a lint/detekt rule or a Gradle check (`grep` in CI script) that fails the build if network APIs appear elsewhere.
 - **Off by default.** The client checks the DataStore `imageSearchEnabled` flag on every call and refuses when off. The toggle lives in Settings with a one-line explanation of what is sent.
 - **Only the query leaves the device.** Requests carry the search text and required API params, nothing else: no entry text, IDs, device info, or custom headers. Generic User-Agent.
 - **Allowlisted hosts, HTTPS only.** The client rejects any host not in a hard-coded allowlist (the provider's API + image CDN). `network_security_config.xml` sets `cleartextTrafficPermitted="false"` and trusts system CAs only (no user CAs).
@@ -132,7 +145,6 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 ## Open questions
 - Entry view accent colour: extracted (Palette API) vs user-chosen vs both.
 - Encrypt image files at rest (e.g. Jetpack Security is deprecated; would need own AES-GCM streams)?
-- Image size cap and thumbnail strategy.
 - Keystore key bound to user authentication when lock is on?
 - Backup import replace vs merge; minimum backup password rules.
 - Soft delete / trash.

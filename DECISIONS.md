@@ -61,27 +61,39 @@ Format: one row per decision, newest last. When an open question is answered, mo
 | 54 | 2026-12-08 | Gradle dependency verification on: `gradle/verification-metadata.xml` with SHA-256 for every artifact (478 components); signatures not checked; `-sources`/`-javadoc` jars trusted (IDE only). Regenerate after any dependency change with `./gradlew --write-verification-metadata sha256 check assembleDebug assembleRelease assembleDebugAndroidTest` and review the diff | Owner said yes (answers open #27). Verified: a wrong SQLCipher hash fails the build |
 | 55 | 2026-12-08 | If the DB key can't be recovered, the app explains what happened and offers **restore from a backup file** only. No "start fresh" button; the unreadable DB is never deleted by the app | Owner's choice (answers open #30). Consequence: with no backup, the user can't make a new journal inside the app; they'd have to clear app data in Android settings. Screen is built with backup (Phase 5) or when the UI first opens the DB (Phase 2) |
 | 56 | 2026-12-08 | ARCHITECTURE.md → Encryption step 4 reworded to match #42; key-loss and folder-name rules added there too | Owner said yes (answers open #31) |
+| 57 | 2026-12-08 | Bottom bar: Home · Search · (+) · Archive · Profile. Settings live inside Profile | Owner's decision (answers part of open #3) |
+| 58 | 2026-12-08 | Home layout: wordmark + avatar header; Recent row of large cards (≈35–40% screen height, last 10, ends in "See all"); Pinned row only when something is pinned; All entries strip of tiny thumbnails; Keep writing pop-up only when a draft exists | Owner's decision. Replaces the "storyboard grid/masonry" open question |
+| 59 | 2026-12-08 | Archive tab: Pinned, Folders, On this day (same day-of-month in past months/years) | Owner's decision |
+| 60 | 2026-12-08 | Pinned is the one "favourite" concept; no separate favourite flag | Owner's decision. The existing `pinned`/`pinnedAt` columns cover it; no schema change |
+| 61 | 2026-12-08 | Drafts: unfinished entries autosave to a separate `drafts` table (schema v2, tested migration 1→2), not a flag on `entries` | Owner asked for autosaved drafts (answers open #7). A separate table keeps drafts out of lists, FTS and search with no filtering everywhere, and supports drafts of edits to an existing entry (`entryId`, unique) |
+| 62 | 2026-12-08 | Home sort: "experienced on" desc, then created desc (`EntrySort.EXPERIENCED_ON`) | Owner's decision (answers open #1) |
+| 63 | 2026-12-08 | Default cover: palette-based textured gradient with the title in the display face, drawn at render time from a curated palette chosen deterministically per entry (`defaultCoverKey`). DESIGN.md anti-goal reworded from "generated imagery" to "generic placeholder imagery" | Owner's decision (answers open #11). No bundled art needed; looks designed, not like a placeholder |
+| 64 | 2026-12-08 | Imported images: bounded decode, downscale to ≤ 2560 px long edge, EXIF orientation applied, re-encode JPEG q90 (alpha flattened), all metadata dropped. Thumbnails decoded on the fly by the image loader; no disk thumbnail cache | Owner's size choice (answers open #12). JPEG q90 is visually lossless for covers and decodes everywhere back to API 26 |
+| 65 | 2026-12-08 | Image loader: Coil 3 `io.coil-kt.coil3:coil-compose` **3.7.0** (exact pin), no `coil-network-*` artifact (banned by the build checks). Fallback 3.6.3 if Coil 3.7.0's Kotlin stdlib 2.5.0 conflicts with our Kotlin 2.4.21/Hilt toolchain (#34) | Owner prefers Coil (answers open #24). Latest stable on 2026-12-08; core has no network code; Compose-native, sized decoding and memory cache save writing our own loader |
+| 66 | 2026-12-08 | Vulnerability scan: OSV-Scanner 2.7.1 (Homebrew, on the Mac, not a project dependency) over `gradle/verification-metadata.xml`, which lists every resolved artifact incl. transitive ones. Run before adding/upgrading dependencies and before each release; findings recorded here | Answers open #22. Works offline-first projects with no CI; uses the file we already maintain. Dependabot would need dependency-graph submission from CI to see transitive deps |
+| 67 | 2026-12-08 | Phase split: Phase 2 ships the five-item bar with Archive and Profile as shells (Profile keeps the Settings entry point), the See all list and the key-loss screen; Archive contents (Pinned, Folders, On this day) land in Phase 3 with pinning and folders | Archive's sections depend on Phase 3 features. Home's Pinned row is built in Phase 2 but stays hidden until pinning exists |
+| 68 | 2026-12-08 | Entry view surround (**provisional**): accent colour computed in-house at import from the downscaled bitmap (dominant colour from a small sample, no Palette library) and stored in `accentColor`; default-cover entries use their palette | Phase 2 needs a surround while open #14 (user override) stays open; avoids a new dependency |
 
 ## Open questions
 Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can wait for their phase.
 
 ### Product
-1. Home sort: by "experienced on" or by created date? Show both dates anywhere?
+1. ~~Home sort~~ → #62. Still open: show the created date anywhere?
 2. Delete: immediate with undo snackbar, or a trash with restore?
-3. Profile screen contents (name/avatar, stats, settings only?).
+3. Profile screen contents besides Settings (#57): name/avatar, stats? What the Home avatar shows meanwhile.
 4. Categories/tags: ever? If so, free tags or fixed types?
 5. Inline images inside entry body?
 
 ### Editor
 6. Confirm the provisional formatting set after trying it (add headings? dividers?).
-7. Autosave drafts? Behaviour when leaving the editor without saving.
+7. ~~Autosave drafts~~ → #61. Still open: include drafts in backups (Phase 5)?
 
 ### Images
 8. Image search provider (e.g. Unsplash, Pexels, Openverse, others): ToS, attribution requirements, rate limits. **[Phase 7]**
 9. API key handling: a key inside the APK can be extracted. Use a keyless provider, accept the risk, or let the user paste their own key? **[Phase 7]**
 10. In-app images: curated bundled set vs downloaded pack vs none for v1? Source and licence.
-11. Default covers: how many, what style, who designs them.
-12. Max stored image size/resolution (re-encoding strips EXIF/GPS; proposed: always re-encode).
+11. ~~Default cover style~~ → #63. Still open: final palettes and texture after trying them.
+12. ~~Max image size~~ → #64.
 13. Encrypt image files at rest, or rely on Android file-based encryption + private storage?
 
 ### Entry view
@@ -97,10 +109,11 @@ Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can
 19. Bind the Keystore key to user authentication when lock is on? Stronger, but the key is invalidated if biometrics change.
 20. Backup password rules (minimum length?) and any "remember to back up" reminder.
 21. Import mode: replace everything vs merge (and how to handle duplicates).
-22. Dependency vulnerability check: Dependabot (fits since code is on GitHub) and/or OSV-Scanner locally?
+22. ~~Vulnerability check tool~~ → #66.
 23. Block screenshots always, or only with lock on (current: only with lock on)?
 
 ### Technical
-24. Image loading: Coil (core only, no network module) vs a small in-house loader. **[Phase 2]**
+24. ~~Image loader~~ → #65.
 25. Build release APKs locally only, or in GitHub Actions (needs keystore in repo secrets)?
 26. Instrumented tests on the phone only, or also an emulator? Any CI?
+32. On this day: entries dated the 29th–31st in months without that day: skip (proposed) or show on the month's last day?
