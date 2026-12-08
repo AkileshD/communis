@@ -126,6 +126,11 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.datastore.preferences)
 
+    // Phase 2 (DECISIONS.md #65, #69)
+    implementation(libs.coil.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.exifinterface)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 
@@ -218,6 +223,10 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
                 if (v.contains('+') || v.contains('[') || v.contains('(') || v.startsWith("latest.")) {
                     violations += "libs.versions.toml:${i + 1}: unpinned version '$v'"
                 }
+            }
+            // Coil's network modules would add a second network door (ARCHITECTURE.md -> Network).
+            if (line.substringBefore("#").contains("coil-network")) {
+                violations += "libs.versions.toml:${i + 1}: Coil network artifacts are banned"
             }
             if (Regex("""\b(prefer|strictly|require|reject)\s*=""").containsMatchIn(line)) {
                 violations += "libs.versions.toml:${i + 1}: use a plain exact version"
