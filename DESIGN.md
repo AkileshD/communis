@@ -26,18 +26,18 @@ Reject a screen if it has any of these:
 
 ## Key screens (direction only)
 - **Home** (decided layout, sorted by "experienced on", newest first), top to bottom:
-  1. Header: the wide logo centred (see Logo), profile avatar on the right (opens Profile).
+  1. Header: the wide logo on the left (see Logo), profile avatar on the right (opens Profile).
   2. **Recent:** horizontal row of large cards, about 35–40% of screen height, the last 10 entries, ending in a "See all" card that opens the full list.
   3. **Pinned:** small horizontal row; the section is absent (not empty) when nothing is pinned.
   4. **All entries:** horizontally scrollable strip of tiny cover thumbnails; tap opens the entry.
   5. **Keep writing:** small pop-up anchored near the bottom, above the bar, shown only when a draft exists; tap resumes the most recent draft.
-  Card title/date treatment is decided while building (provisional, logged in `DECISIONS.md`).
+  Card treatment: see Visual system → Cards.
 - **Archive:** sections Pinned, Folders, On this day (entries experienced on today's month/day in past months and years).
 - **Profile:** profile header plus Settings (Settings has no tab of its own).
 - **Default cover:** generated at draw time, never a stock placeholder: one of a small set of curated palettes (chosen deterministically per entry, stored in `defaultCoverKey`), a soft multi-stop gradient with a fine grain texture, and the entry title set in the display serif. Works in light and dark.
 - **Editor:** blank-page feel; formatting controls appear only when needed. Date chip for "experienced on". Autosaves a draft as you type; leaving without saving keeps the draft.
 - **Save → image choice:** a bottom sheet: device photo, in-app image, search online (only if enabled in Settings), or skip (default cover).
-- **Entry view:** tall header with the image centred at its original aspect ratio, surrounded by a gradient/quote/visual; text below in a readable column.
+- **Entry view:** tall header: a flat field in the entry's own colour, the image centred at its original aspect ratio, the user's highlight under it; text below in a readable column. See Visual system → Entry view.
 - **Long press:** a sheet or menu with Pin, Add to folder, Delete.
 - **Search:** search field first, filter chips below, results as compact rows or small tiles.
 
@@ -50,21 +50,47 @@ The owner's hand-drawn "communis" (white C, i and S; purple o; orange, green m's
 
 Use:
 - **Launcher icon:** adaptive icon, #111111 background, round logo as the foreground (disc = 72/108 of the layer, ring inside the 66 dp safe zone), a monochrome layer for themed icons. Also the splash screen icon.
-- **In the app:** the wide logo replaces any text wordmark. Home header: centred, up to 96 dp tall, filling the width between the side controls.
+- **In the app:** the wide logo replaces any text wordmark. Home header: left-aligned at 20 dp from the edge, up to 96 dp tall (never taller than the header allows), the avatar on the right; it never overlaps the avatar's 48 dp target.
 - **Contrast in both themes, naturally:** the logo must always stand apart from the background without glowing or neon. Light theme: the pill is the logo black on paper. Dark theme: the pill is a lifted warm grey (#262421), a step above Night, so it separates softly (`drawable-night-nodpi`).
 - Don't hand-edit the generated images; change the script and rerun it.
+
+## Visual system ("Projector" Home with a gentler entry view; `DECISIONS.md` #79–86)
+Dark is the reference theme; light follows the same roles (provisional). Dynamic colour stays off.
+
+**Palette (dark):** Night `#0B0D10` (background) · Raised `#15181E` (chips, sheets, avatar) · Hairline `#1C2027` (rules, bar edge) · Chip stroke `#232831` · Ink `#F2F4F7` (titles, 17.7:1) · Reading `#DADDE2` (entry body, 14.3:1) · Muted `#A3ABB7` (section labels, 8.4:1) · Faint `#7F8794` (meta; the lowest colour allowed for text, 5.4:1) · Marigold `#F4C34F` (the only accent, 11.8:1) · On-accent `#0B0D10`.
+**Palette (light, provisional):** Paper `#F6F5F2` · Raised `#FFFFFF` · Hairline `#E4E2DC` · Chip stroke `#D9D6CF` · Ink `#0B0D10` · Reading `#1F242B` · Muted `#4A515C` · Faint `#5E6672` · accent as text `#7A5800`; the (+) button and the tab tick stay Marigold `#F4C34F` with `#0B0D10`. Keep writing uses Ink as its surface in both themes.
+Marigold is used for: the (+), the active tab tick, "See all", dates on the entry view, a pinned Pin. Everything else is greyscale so covers carry the colour. Hairlines replace shadows. Every text/background pair is checked ≥ 4.5:1 by a unit test.
+
+**Type:** Inter Tight (400/500/600/700) for all UI; Literata (400/500) for the entry title, body and highlight. Both SIL OFL 1.1, bundled in `res/font`; no downloadable fonts. **Roman only**: no italic styles anywhere in the UI (italic only where the user wrote `_italic_`).
+| Role | Face | Size/line | Colour |
+|---|---|---|---|
+| Section label | Inter Tight 600, caps, +12% tracking | 11/16 | Muted |
+| Card title | Inter Tight 600 | 15/20 | Ink |
+| Meta | Inter Tight 500 | 12–13 | Faint |
+| Entry date | Inter Tight 600, caps | 11/16 | Marigold |
+| Entry title | Literata 500, −1% | 32/38 | Ink |
+| Body | Literata 400 | 17/29 | Reading |
+| Highlight | Literata 400, centred | 18/28 | Ink |
+Layouts must hold at 200% font scale.
+
+**Icons:** one custom set (`core/designsystem/icon`), 24 viewport, 20 live area, 1.5 stroke, square caps, miter joins, no fills (except the "more" dots). Drawn at 22 dp in 48 dp targets, labels from `strings.xml`. Set: Home, Search, Archive, Profile, Plus (2.25 stroke in the (+)), Back, Pin, More, Pencil, Calendar, plus Close and Arrow in the same style. No Material icons.
+
+**Bottom bar:** Night, 1 dp Hairline on top, no labels. Inactive Faint; active Ink with a 12×2 dp Marigold tick 5 dp below the icon (no pill, no ripple blob). The (+) is a 56×40 dp Marigold rounded rectangle (12 dp corners) with an On-accent plus.
+
+**Cards (Home):** image only, 6 dp corners, a 1 dp white hairline inside at 9% so dark covers still have an edge, no shadows on Home. Title and meta ("Tue 8 Dec · 412 words") sit below the cover, never on it; default covers keep their serif title on the cover. Recent covers 214×272 dp, scaled so the card is ≈ 38% of the screen height; the next card peeks in. Pinned: 56 dp Raised chips (8 dp corners, Chip stroke), 34×44 cover, title Inter Tight 600 14. All entries: 40×56 thumbnails, 3 dp corners, 6 dp gap. Keep writing: 52 dp, 10 dp corners, Ink surface, Night text, pencil + "Keep writing" + "· draft title", relative time right, 16 dp above the bar.
+
+**Entry view:** hero 430 dp with a highlight, ≈ 320 dp without. The hero is a **flat field** in the entry's own colour (no blur, no gradient): the cover accent computed on import (default covers: the palette's darkest stop), darkened in lightness (hue kept) until Ink on it is ≥ 7:1. Back, Pin and More sit on it as 44 dp circles (Night at 35%), 16 dp from the edges. The image is centred at its original ratio (max width screen − 72 dp, max height ≈ 220 dp, 6 dp corners, 1 dp white hairline at 10%, soft shadow); default covers are drawn at the card ratio. Under it, the highlight: the body's first `>` quote, Literata 18/28 centred, with a caps "YOUR HIGHLIGHT" label in a lighter tint of the field (≥ 4.5:1). No quote → no highlight and the short hero. Below on Night with 24 dp sides: Marigold caps date, Literata title (not repeated under a default cover, #76), meta "1,086 words · edited 11:02 pm" in Faint, a 1 dp Hairline, then the body. Body quotes: roman, Ink, 22 dp indent, no bar.
+
+**Motion:** card → entry: shared bounds from cover to hero image, 320 ms emphasized decelerate; the colour field fades in over 180 ms, the highlight 60 ms later. Tab switch: 120 ms crossfade, no slide. Press: scale 0.97 over 90 ms. With animations off (system animator scale 0): crossfades only.
 
 ## Design tokens (to be defined in Phase 0)
 `core/designsystem` holds: colour roles (light/dark), type scale, spacing scale, shapes, elevation, motion durations. Composables use tokens only.
 
 ## Open questions
-- Typefaces (licence must allow bundling; OFL fonts preferred).
-- Accent colour and overall palette; dynamic colour (Material You) on or off? (On risks the generic look.)
-- Card content on Home: image only, or image + title/date (overlay or below)?
-- Entry view surround: auto-extracted gradient, user-chosen colour, quote, texture, or a mix? Where do quotes come from (user's own highlights from the entry)?
+- ~~Typefaces~~ → Inter Tight + Literata (#80). ~~Accent and palette; dynamic colour~~ → Marigold on Night, dynamic colour off (#81). ~~Card content on Home~~ → image only, title + meta below (#84). ~~Entry view surround~~ → flat field in the entry's colour + the user's first quote as highlight (#85). ~~Icon set~~ → custom (#82).
+- Entry view: let the user override the field colour or pick the highlight (still open, `DECISIONS.md` open #14/#15).
 - Default covers: exact palettes and texture (style decided: palette-based textured gradient + title type).
 - In-app image library: source and licence.
 - Formatting controls: visible toolbar vs selection menu vs keyboard-attached bar (set is provisional: bold, italic, quote, list).
-- Icon set (Material Symbols customised vs a different family).
 - Profile avatar: what it shows before profile contents are decided (initial/monogram vs a plain mark).
-- Light, dark, or both at launch; default theme.
+- Light, dark, or both at launch; default theme (dark is the reference; light is provisional, #86).
