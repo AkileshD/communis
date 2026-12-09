@@ -1,7 +1,6 @@
 package io.github.akileshd.communis.feature.home.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -58,6 +56,7 @@ import io.github.akileshd.communis.core.designsystem.component.PinnedChip
 import io.github.akileshd.communis.core.designsystem.component.RecentCard
 import io.github.akileshd.communis.core.designsystem.component.SectionRow
 import io.github.akileshd.communis.core.designsystem.component.SeeAllCard
+import io.github.akileshd.communis.core.designsystem.component.ThemeSwitchButton
 import io.github.akileshd.communis.core.designsystem.component.agoText
 import io.github.akileshd.communis.core.designsystem.component.previewCards
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
@@ -69,17 +68,16 @@ import java.time.Instant
 fun HomeRoute(
     onOpenEntry: (String) -> Unit,
     onSeeAll: () -> Unit,
-    onOpenProfile: () -> Unit,
     onResumeDraft: (DraftUi) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state, onOpenEntry, onSeeAll, onOpenProfile, onResumeDraft, modifier)
+    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier)
 }
 
 /**
- * Home (DECISIONS.md #58, #79, #84): header (logo left, avatar right), Recent, Pinned (only if
+ * Home (DECISIONS.md #58, #79, #84): header (logo left, light/dark switch right, #103), Recent, Pinned (only if
  * any), All entries, Keep writing. "Projector" treatment: covers carry the colour, UI is greyscale.
  */
 @Composable
@@ -87,7 +85,6 @@ fun HomeScreen(
     state: HomeUiState,
     onOpenEntry: (String) -> Unit,
     onSeeAll: () -> Unit,
-    onOpenProfile: () -> Unit,
     onResumeDraft: (DraftUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -100,7 +97,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            Header(onOpenProfile)
+            Header()
             when {
                 state is HomeUiState.Error -> Message(stringResource(R.string.dbfail_title), stringResource(R.string.dbfail_body))
                 ready == null -> Unit
@@ -191,7 +188,7 @@ private fun recentCoverSize(): Pair<Dp, Dp> {
 }
 
 @Composable
-private fun Header(onOpenProfile: () -> Unit) {
+private fun Header() {
     val sizes = CommunisTheme.sizes
     val spacing = CommunisTheme.spacing
     Row(
@@ -215,39 +212,10 @@ private fun Header(onOpenProfile: () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.width(spacing.sm))
-        Avatar(onOpenProfile)
+        ThemeSwitchButton()
     }
 }
 
-/** 40 dp Raised circle with a chip stroke, inside a 48 dp target. Shows the Profile icon (#88). */
-@Composable
-private fun Avatar(onClick: () -> Unit) {
-    val sizes = CommunisTheme.sizes
-    val label = stringResource(R.string.nav_profile)
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(sizes.touchTarget)
-            .pressScale(interaction)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = CommunisTheme.palette.raised,
-            contentColor = CommunisTheme.palette.muted,
-            border = BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke),
-            modifier = Modifier.size(sizes.avatar),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(CommunisIcons.Profile, contentDescription = null, modifier = Modifier.size(sizes.icon - CommunisTheme.spacing.xxs))
-            }
-        }
-    }
-}
-
-/** Caps label on the left, optional trailing content (See all, a count) on the right. */
 @Composable
 private fun SeeAllLink(onClick: () -> Unit) {
     Box(
@@ -326,19 +294,19 @@ private fun previewState(cards: List<EntryCardUi> = previewCards()) = HomeUiStat
 @Preview(showBackground = true, heightDp = 812, widthDp = 375)
 @Composable
 private fun HomeScreenPreview() {
-    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
+    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 812, widthDp = 375, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun HomeScreenDarkPreview() {
-    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 812, widthDp = 375, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun HomeScreenLargeTextPreview() {
-    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 600)
@@ -346,7 +314,7 @@ private fun HomeScreenLargeTextPreview() {
 private fun HomeScreenEmptyPreview() {
     CommunisTheme(darkTheme = false) {
         Surface(color = CommunisTheme.palette.background) {
-            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), emptyList(), null), {}, {}, {}, {})
+            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), emptyList(), null), {}, {}, {})
         }
     }
 }

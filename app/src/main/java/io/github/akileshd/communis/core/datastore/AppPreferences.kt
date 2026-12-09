@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -16,7 +17,11 @@ import kotlinx.coroutines.flow.map
 data class AppPreferences(
     val appLockEnabled: Boolean = false,
     val imageSearchEnabled: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
+
+/** Light/dark choice from the Home header switch (DECISIONS.md #103). SYSTEM until first switched. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
  * Read errors are not swallowed into defaults: falling back to "lock off" on a read failure
@@ -30,6 +35,8 @@ class AppPreferencesRepository @Inject constructor(
             AppPreferences(
                 appLockEnabled = prefs[APP_LOCK_ENABLED] ?: false,
                 imageSearchEnabled = prefs[IMAGE_SEARCH_ENABLED] ?: false,
+                // Unknown stored values fall back to following the system (harmless, unlike app lock).
+                themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[THEME_MODE] } ?: ThemeMode.SYSTEM,
             )
         }
         .distinctUntilChanged()
@@ -42,9 +49,14 @@ class AppPreferencesRepository @Inject constructor(
         dataStore.edit { it[IMAGE_SEARCH_ENABLED] = enabled }
     }
 
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[THEME_MODE] = mode.name }
+    }
+
     private companion object {
         // Keys are persisted: never rename.
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val IMAGE_SEARCH_ENABLED = booleanPreferencesKey("image_search_enabled")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 }
