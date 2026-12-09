@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.MarkdownBody
 import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
@@ -120,7 +120,7 @@ fun EntryScreen(
         ) {
             RoundButton(onClick = onBack) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_back),
+                    imageVector = CommunisIcons.Back,
                     contentDescription = stringResource(R.string.nav_back),
                     modifier = Modifier.size(CommunisTheme.sizes.icon),
                 )

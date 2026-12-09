@@ -14,11 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 
 /**
  * Stand-in for a screen whose phase hasn't landed yet: a left-aligned serif title and a quiet note. Replaced screen by
@@ -47,7 +47,7 @@ fun PlaceholderScreen(
             if (onBack != null) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_back),
+                        imageVector = CommunisIcons.Back,
                         contentDescription = stringResource(R.string.nav_back),
                         modifier = Modifier.size(CommunisTheme.sizes.icon),
                     )
