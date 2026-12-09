@@ -1,15 +1,23 @@
 package io.github.akileshd.communis.feature.entry.ui
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.akileshd.communis.core.designsystem.CommunisColors
+import io.github.akileshd.communis.core.designsystem.color.ColorMath
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.coverFor
+import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.repository.ImageRefRepository
+import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.Markdown
+import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +26,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface EntryUiState {
     data object Loading : EntryUiState
@@ -29,33 +38,81 @@ sealed interface EntryUiState {
         /** The user's own title; null when the entry has none (the body is shown as is). */
         val title: String?,
         val experiencedOn: LocalDate,
+        val updatedAt: Instant,
+        val wordCount: Int,
+        val pinned: Boolean,
         val cover: CoverUi,
+        /** Width / height of the cover as shown in the hero (stored image, or the card ratio for default covers). */
+        val coverAspect: Float?,
+        /** The body's first quote (DECISIONS.md #85); null → short hero, no highlight. */
+        val highlight: String?,
+        val field: EntryField,
         val blocks: List<Markdown.Block>,
     ) : EntryUiState
+}
+
+/** The hero's flat colour field and the label tint on it (DECISIONS.md #83). */
+@Immutable
+data class EntryField(val color: Color, val label: Color) {
+    companion object {
+        /** Darkens [base] (hue kept) until the field ink reaches 7:1; label tint ≥ 4.5:1. */
+        fun from(base: Color): EntryField {
+            val ink = CommunisColors.FieldInk.toArgb()
+            val field = ColorMath.fieldColor(base.toArgb(), ink)
+            return EntryField(Color(field), Color(ColorMath.labelTint(field, ink)))
+        }
+
+        /** Field source: the stored accent, else (default covers, or no accent) the palette's darkest stop. */
+        fun baseFor(cover: CoverUi): Color = when (cover) {
+            is CoverUi.Image -> cover.accent ?: cover.palette.deep
+            is CoverUi.Default -> cover.palette.deep
+        }
+    }
 }
 
 @HiltViewModel
 class EntryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    entries: EntryRepository,
-    images: ImageStore,
+    private val entries: EntryRepository,
+    private val imageRefs: ImageRefRepository,
+    private val images: ImageStore,
 ) : ViewModel() {
     private val entryId: String? = savedStateHandle[ARG_ENTRY_ID]
 
     val uiState: StateFlow<EntryUiState> = (entryId?.let(entries::observeEntry) ?: flowOf(null))
-        .map { entry ->
-            entry?.let {
-                EntryUiState.Ready(
-                    id = it.id,
-                    title = it.title,
-                    experiencedOn = it.experiencedOn,
-                    cover = images.coverFor(it),
-                    blocks = Markdown.parse(it.body),
-                )
-            } ?: EntryUiState.Missing
-        }
+        .map { entry -> entry?.let { toUi(it) } ?: EntryUiState.Missing }
         .catch { emit(EntryUiState.Missing) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntryUiState.Loading)
+
+    /** Pin or unpin (DECISIONS.md #87). */
+    fun togglePin() {
+        val ready = uiState.value as? EntryUiState.Ready ?: return
+        viewModelScope.launch { entries.setPinned(ready.id, !ready.pinned) }
+    }
+
+    private suspend fun toUi(entry: Entry): EntryUiState.Ready {
+        val cover = images.coverFor(entry)
+        val aspect = when (cover) {
+            is CoverUi.Default -> null
+            is CoverUi.Image -> entry.coverImageId
+                ?.let { imageRefs.get(it) }
+                ?.takeIf { it.width > 0 && it.height > 0 }
+                ?.let { it.width.toFloat() / it.height }
+        }
+        return EntryUiState.Ready(
+            id = entry.id,
+            title = entry.title,
+            experiencedOn = entry.experiencedOn,
+            updatedAt = entry.updatedAt,
+            wordCount = EntryText.wordCount(entry.bodyPlain),
+            pinned = entry.pinned,
+            cover = cover,
+            coverAspect = aspect,
+            highlight = EntryText.highlight(entry.body),
+            field = EntryField.from(EntryField.baseFor(cover)),
+            blocks = Markdown.parse(entry.body),
+        )
+    }
 
     companion object {
         /** Matches EntryRoute.entryId. */

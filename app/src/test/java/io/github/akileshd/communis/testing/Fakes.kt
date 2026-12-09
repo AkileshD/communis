@@ -66,7 +66,11 @@ class FakeEntryRepository : EntryRepository {
         return UpdateEntryResult.Updated(e, listOfNotNull(orphan))
     }
 
-    override suspend fun setPinned(id: String, pinned: Boolean): Boolean = false
+    override suspend fun setPinned(id: String, pinned: Boolean): Boolean {
+        val e = entries.value[id] ?: return false
+        entries.value = entries.value + (id to e.copy(pinned = pinned, pinnedAt = if (pinned) T0 else null))
+        return true
+    }
     override suspend fun delete(id: String): DeleteEntryResult = DeleteEntryResult.NotFound
 
     private fun entry(id: String, c: EntryContent) = Entry(

@@ -18,7 +18,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
-private fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+private fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 @Composable
 private fun rememberSkeletonFormatter(skeleton: String): DateTimeFormatter {

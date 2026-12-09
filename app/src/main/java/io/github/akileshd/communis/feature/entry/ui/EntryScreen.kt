@@ -1,5 +1,16 @@
 package io.github.akileshd.communis.feature.entry.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,33 +28,60 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.akileshd.communis.R
+import io.github.akileshd.communis.core.designsystem.CommunisColors
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
-import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.MarkdownBody
-import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
+import io.github.akileshd.communis.core.designsystem.component.editedText
+import io.github.akileshd.communis.core.designsystem.component.rememberLongDateFormatter
+import io.github.akileshd.communis.core.designsystem.component.wordCountText
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.designsystem.cover.DefaultCover
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
+import io.github.akileshd.communis.core.designsystem.motion.coverKey
+import io.github.akileshd.communis.core.designsystem.motion.sharedCover
+import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.Markdown
+import java.time.Instant
 import java.time.LocalDate
 
 @Composable
@@ -52,29 +91,51 @@ fun EntryRoute(
     viewModel: EntryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    EntryScreen(state, onBack, onEdit)
+    LightStatusBarIcons()
+    EntryScreen(state, onBack, onEdit, onTogglePin = viewModel::togglePin)
+}
+
+/** The hero field is dark in both themes, so status bar icons are light while the entry is shown. */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /**
- * Entry view (DESIGN.md): a tall header with the image centred at its original aspect ratio on a
- * surround drawn from its accent colour (#68), or the full default cover; the text below in a
- * readable column.
+ * Entry view (DESIGN.md → Visual system → Entry view): a flat field in the entry's own colour with
+ * the image centred at its original ratio and the user's highlight under it; then date, title, meta
+ * and the body in a Literata reading column.
  */
 @Composable
 fun EntryScreen(
     state: EntryUiState,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = CommunisTheme.spacing
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val headerHeight = maxHeight * CommunisTheme.sizes.entryHeaderFraction
+    Box(modifier.fillMaxSize()) {
         when (state) {
             EntryUiState.Loading -> Unit
             EntryUiState.Missing -> Text(
                 text = stringResource(R.string.entry_missing),
                 style = CommunisTheme.typography.bodyLarge,
+                color = CommunisTheme.palette.ink,
                 modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 2, start = spacing.lg),
             )
             is EntryUiState.Ready -> Column(
@@ -82,61 +143,183 @@ fun EntryScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
             ) {
-                Header(state.cover, Modifier.fillMaxWidth().height(headerHeight))
-                Column(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .widthIn(max = CommunisTheme.sizes.readingColumnMax)
-                        .fillMaxWidth()
-                        .padding(horizontal = spacing.lg)
-                        .padding(top = spacing.lg, bottom = spacing.xxl)
-                        .navigationBarsPadding(),
-                ) {
-                    Text(
-                        text = rememberDateFormatter().format(state.experiencedOn),
-                        style = CommunisTheme.typography.labelMedium,
-                        color = CommunisTheme.colors.onSurfaceVariant,
-                    )
-                    // A default cover already sets the title large; image covers get it here.
-                    state.title?.takeIf { state.cover is CoverUi.Image }?.let { title ->
-                        Spacer(Modifier.height(spacing.xs))
-                        Text(
-                            text = title,
-                            style = CommunisTheme.typography.headlineLarge,
-                            color = CommunisTheme.colors.onBackground,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    }
-                    Spacer(Modifier.height(spacing.lg))
-                    MarkdownBody(state.blocks)
-                }
+                Hero(state)
+                Body(state)
             }
         }
-        Row(
+        Controls(state, onBack, onEdit, onTogglePin)
+    }
+}
+
+/** Field fades in over 180 ms, the highlight 60 ms later (DESIGN.md → Motion). */
+@Composable
+private fun Hero(state: EntryUiState.Ready) {
+    val sizes = CommunisTheme.sizes
+    val motion = CommunisTheme.motion
+    val fieldAlpha = remember { Animatable(0f) }
+    val highlightAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { fieldAlpha.animateTo(1f, tween(motion.fieldFade)) }
+    LaunchedEffect(Unit) { highlightAlpha.animateTo(1f, tween(motion.fieldFade, delayMillis = motion.highlightDelay)) }
+    val field = state.field
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (state.highlight != null) sizes.heroWithHighlight else sizes.heroPlain)
+            .drawBehind { drawRect(field.color.copy(alpha = fieldAlpha.value)) },
+    ) {
+        val imageMaxWidth = maxWidth - sizes.heroImageInset
+        Column(
             Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                .padding(top = sizes.heroControl + CommunisTheme.spacing.md, bottom = CommunisTheme.spacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            RoundButton(onClick = onBack) {
-                Icon(
-                    imageVector = CommunisIcons.Back,
-                    contentDescription = stringResource(R.string.nav_back),
-                    modifier = Modifier.size(CommunisTheme.sizes.icon),
+            HeroImage(state, imageMaxWidth)
+            state.highlight?.let { highlight ->
+                Column(
+                    Modifier
+                        .graphicsLayer { alpha = highlightAlpha.value }
+                        .padding(top = CommunisTheme.spacing.lg, start = CommunisTheme.spacing.xl, end = CommunisTheme.spacing.xl)
+                        .widthIn(max = CommunisTheme.sizes.readingColumnMax),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(text = highlight, style = CommunisTheme.type.highlight, color = CommunisColors.FieldInk)
+                    Spacer(Modifier.height(CommunisTheme.spacing.sm))
+                    Text(
+                        text = stringResource(R.string.entry_highlight_label).uppercase(),
+                        style = CommunisTheme.type.sectionLabel,
+                        color = field.label,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Image at its original ratio (max width screen − 72 dp, max height 220 dp), hairline + soft shadow. */
+@Composable
+private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp) {
+    val sizes = CommunisTheme.sizes
+    val shape = CommunisTheme.shapeTokens.cover
+    val aspect = state.coverAspect ?: if (state.cover is CoverUi.Default) sizes.defaultCoverAspect else FALLBACK_ASPECT
+    val width = minOf(maxWidth, sizes.heroImageMaxHeight * aspect)
+    val height = width / aspect
+    val origin = LocalCoverOrigin.current
+    val frame = Modifier
+        .sharedCover(origin.section?.let { coverKey(it, state.id) })
+        .size(width, height)
+        .shadow(sizes.heroImageShadow, shape, clip = false)
+        .clip(shape)
+        .border(BorderStroke(sizes.hairline, CommunisColors.CoverEdge.copy(alpha = HERO_EDGE_ALPHA)), shape)
+    when (val cover = state.cover) {
+        is CoverUi.Default -> DefaultCover(cover.palette, cover.title, CoverTitle.Large, frame)
+        is CoverUi.Image -> Box(frame.background(state.field.color)) {
+            AsyncImage(
+                model = cover.file,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** Below the field, on the page background with 24 dp sides: date, title, meta, hairline, body. */
+@Composable
+private fun Body(state: EntryUiState.Ready) {
+    val spacing = CommunisTheme.spacing
+    val palette = CommunisTheme.palette
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = CommunisTheme.sizes.readingColumnMax)
+                .fillMaxWidth()
+                .padding(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.xxl),
+        ) {
+            Text(
+                text = rememberLongDateFormatter().format(state.experiencedOn).uppercase(),
+                style = CommunisTheme.type.entryDate,
+                color = palette.accentText,
+            )
+            // A default cover already sets the title (#76); image covers get it here.
+            state.title?.takeIf { state.cover is CoverUi.Image }?.let { title ->
+                Spacer(Modifier.height(spacing.xs))
+                Text(
+                    text = title,
+                    style = CommunisTheme.type.entryTitle,
+                    color = palette.ink,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            if (state is EntryUiState.Ready) {
-                Surface(
-                    onClick = { onEdit(state.id) },
-                    shape = CircleShape,
-                    color = CommunisTheme.colors.background.copy(alpha = SCRIM_ALPHA),
-                    contentColor = CommunisTheme.colors.onBackground,
-                    modifier = Modifier.height(CommunisTheme.sizes.touchTarget),
+            Spacer(Modifier.height(spacing.xs))
+            Text(
+                text = stringResource(
+                    R.string.meta_separator,
+                    wordCountText(state.wordCount),
+                    stringResource(R.string.entry_edited, editedText(state.updatedAt)),
+                ),
+                style = CommunisTheme.type.metaLarge,
+                color = palette.faint,
+            )
+            Spacer(Modifier.height(spacing.md))
+            HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            Spacer(Modifier.height(spacing.lg))
+            MarkdownBody(state.blocks)
+        }
+    }
+}
+
+/** Back · Pin · More as 44 dp circles (Night at 35%) 16 dp from the edges, each in a 48 dp target. */
+@Composable
+private fun Controls(state: EntryUiState, onBack: () -> Unit, onEdit: (String) -> Unit, onTogglePin: () -> Unit) {
+    val sizes = CommunisTheme.sizes
+    val edge = CommunisTheme.spacing.md - (sizes.touchTarget - sizes.heroControl) / 2
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = edge, vertical = CommunisTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundButton(CommunisIcons.Back, stringResource(R.string.nav_back), onClick = onBack)
+        Spacer(Modifier.weight(1f))
+        if (state is EntryUiState.Ready) {
+            val pinLabel = stringResource(if (state.pinned) R.string.entry_unpin else R.string.entry_pin)
+            RoundButton(
+                icon = CommunisIcons.Pin,
+                label = pinLabel,
+                tint = if (state.pinned) CommunisTheme.palette.accent else CommunisColors.FieldInk,
+                onClick = onTogglePin,
+            )
+            var menuOpen by rememberSaveable { mutableStateOf(false) }
+            Box {
+                RoundButton(CommunisIcons.More, stringResource(R.string.entry_more), onClick = { menuOpen = true })
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = CommunisTheme.shapeTokens.chip,
+                    containerColor = CommunisTheme.palette.raised,
+                    border = BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke),
                 ) {
-                    Box(Modifier.padding(horizontal = spacing.md), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.entry_edit), style = CommunisTheme.typography.labelLarge)
-                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.entry_edit), style = CommunisTheme.typography.bodyLarge) },
+                        leadingIcon = { Icon(CommunisIcons.Pencil, contentDescription = null, modifier = Modifier.size(sizes.icon)) },
+                        colors = MenuDefaults.itemColors(
+                            textColor = CommunisTheme.palette.ink,
+                            leadingIconColor = CommunisTheme.palette.muted,
+                        ),
+                        onClick = {
+                            menuOpen = false
+                            onEdit(state.id)
+                        },
+                    )
                 }
             }
         }
@@ -144,74 +327,83 @@ fun EntryScreen(
 }
 
 @Composable
-private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = CommunisTheme.colors.background.copy(alpha = SCRIM_ALPHA),
-        contentColor = CommunisTheme.colors.onBackground,
-        modifier = Modifier.size(CommunisTheme.sizes.touchTarget),
+private fun RoundButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = CommunisColors.FieldInk,
+) {
+    val sizes = CommunisTheme.sizes
+    Box(
+        modifier = Modifier
+            .size(sizes.touchTarget)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-@Composable
-private fun Header(cover: CoverUi, modifier: Modifier) {
-    when (cover) {
-        is CoverUi.Default -> DefaultCover(cover.palette, cover.title, CoverTitle.Large, modifier)
-        is CoverUi.Image -> {
-            val accent = cover.accent ?: cover.palette.mid
-            val background = CommunisTheme.colors.background
-            Box(
-                modifier = modifier.drawWithCache {
-                    val surround = Brush.verticalGradient(
-                        0f to accent,
-                        0.7f to accent.copy(alpha = 0.55f),
-                        1f to background,
-                    )
-                    onDrawBehind {
-                        drawRect(background)
-                        drawRect(surround)
-                    }
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = cover.file,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(
-                            start = CommunisTheme.spacing.xl,
-                            end = CommunisTheme.spacing.xl,
-                            top = CommunisTheme.sizes.touchTarget,
-                            bottom = CommunisTheme.spacing.lg,
-                        ),
-                )
+        Surface(shape = CircleShape, color = CommunisColors.FieldControl, contentColor = tint, modifier = Modifier.size(sizes.heroControl)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(sizes.icon - CommunisTheme.spacing.xxs))
             }
         }
     }
 }
 
-private const val SCRIM_ALPHA = 0.72f
+private const val HERO_EDGE_ALPHA = 0.10f
+private const val FALLBACK_ASPECT = 1.5f
 
-@Preview(showBackground = true, heightDp = 800)
+private fun previewState(title: String, key: String, body: String, words: Int, pinned: Boolean): EntryUiState.Ready {
+    val cover = CoverUi.Default(CoverPalettes.forEntry(key, title), title)
+    return EntryUiState.Ready(
+        id = title,
+        title = title,
+        experiencedOn = LocalDate.of(2026, 12, 6),
+        updatedAt = Instant.now(),
+        wordCount = words,
+        pinned = pinned,
+        cover = cover,
+        coverAspect = null,
+        highlight = EntryText.highlight(body),
+        field = EntryField.from(EntryField.baseFor(cover)),
+        blocks = Markdown.parse(body),
+    )
+}
+
+private val perfectDays = previewState(
+    "Perfect Days", "dusk",
+    "> \"Next time is next time. Now is now.\" He says it like a rule he made for himself.\n\n" +
+        "I watched it on the train home, which feels like cheating, or like exactly the right way. " +
+        "Hirayama's mornings are the same shot every day and somehow never the same scene.\n\nThe cassette tapes do half the work.",
+    1086, pinned = true,
+)
+
+private val frieren = previewState(
+    "Frieren, episode 10", "moss",
+    "What gets me is how little the episode raises its voice. The whole fight is staged like a held breath, " +
+        "and the payoff is **one line** about patience.\n\n> Time isn't the enemy in this show.\n\nThe score drops out right before.",
+    412, pinned = false,
+)
+
+@Preview(showBackground = true, heightDp = 812, widthDp = 375, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun EntryScreenPreview() {
-    CommunisTheme {
-        EntryScreen(
-            state = EntryUiState.Ready(
-                id = "e",
-                title = "Perfect Days",
-                experiencedOn = LocalDate.of(2026, 11, 2),
-                cover = CoverUi.Default(CoverPalettes.forEntry("tide", "e"), "Perfect Days"),
-                blocks = Markdown.parse("Toilets, trees and **Lou Reed**.\n\n> Next time is next time. Now is now."),
-            ),
-            onBack = {},
-            onEdit = {},
-        )
-    }
+private fun EntryFilmDarkPreview() {
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { EntryScreen(perfectDays, {}, {}, {}) } }
+}
+
+@Preview(showBackground = true, heightDp = 812, widthDp = 375, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EntryAnimeDarkPreview() {
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { EntryScreen(frieren, {}, {}, {}) } }
+}
+
+@Preview(showBackground = true, heightDp = 812, widthDp = 375)
+@Composable
+private fun EntryFilmLightPreview() {
+    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { EntryScreen(perfectDays, {}, {}, {}) } }
+}
+
+@Preview(showBackground = true, heightDp = 812, widthDp = 375, fontScale = 2f)
+@Composable
+private fun EntryLargeTextPreview() {
+    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { EntryScreen(frieren.copy(highlight = null), {}, {}, {}) } }
 }
