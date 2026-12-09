@@ -20,4 +20,5 @@ fun ImageStore.cardFor(entry: Entry): EntryCardUi = EntryCardUi(
     title = EntryText.displayTitle(entry.title, entry.bodyPlain),
     experiencedOn = entry.experiencedOn,
     cover = coverFor(entry),
+    wordCount = EntryText.wordCount(entry.bodyPlain),
 )

@@ -1,9 +1,12 @@
 package io.github.akileshd.communis.feature.home.ui
 
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,27 +31,39 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
-import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
-import io.github.akileshd.communis.core.designsystem.component.PinnedCard
+import io.github.akileshd.communis.core.designsystem.component.PinnedChip
 import io.github.akileshd.communis.core.designsystem.component.RecentCard
-import io.github.akileshd.communis.core.designsystem.component.SeeAllCard
 import io.github.akileshd.communis.core.designsystem.component.SectionLabel
+import io.github.akileshd.communis.core.designsystem.component.SeeAllCard
+import io.github.akileshd.communis.core.designsystem.component.agoText
 import io.github.akileshd.communis.core.designsystem.component.previewCards
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.CoverSection
+import io.github.akileshd.communis.core.designsystem.motion.pressScale
+import java.time.Instant
 
 @Composable
 fun HomeRoute(
@@ -62,7 +78,10 @@ fun HomeRoute(
     HomeScreen(state, onOpenEntry, onSeeAll, onOpenProfile, onResumeDraft, modifier)
 }
 
-/** Home (DECISIONS.md #58): header, Recent, Pinned (only if any), All entries, Keep writing. */
+/**
+ * Home (DECISIONS.md #58, #79, #84): header (logo left, avatar right), Recent, Pinned (only if
+ * any), All entries, Keep writing. "Projector" treatment: covers carry the colour, UI is greyscale.
+ */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -73,10 +92,9 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val spacing = CommunisTheme.spacing
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val cardHeight = maxHeight * CommunisTheme.sizes.recentCardHeightFraction
-        val cardWidth = cardHeight * CommunisTheme.sizes.recentCardAspect
-        val ready = state as? HomeUiState.Ready
+    val ready = state as? HomeUiState.Ready
+    val (coverWidth, coverHeight) = recentCoverSize()
+    Box(modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -97,42 +115,53 @@ fun HomeScreen(
                         recentState.scrollToItem(0)
                         allState.scrollToItem(0)
                     }
-                    Section(stringResource(R.string.home_recent))
+                    SectionRow(stringResource(R.string.home_recent)) {
+                        SeeAllLink(onSeeAll)
+                    }
                     LazyRow(
                         state = recentState,
-                        contentPadding = PaddingValues(horizontal = spacing.lg),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        contentPadding = PaddingValues(horizontal = spacing.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
                         items(ready.recent, key = { it.id }) { entry ->
-                            RecentCard(entry, cardWidth, cardHeight, onClick = { onOpenEntry(entry.id) })
+                            RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) })
                         }
-                        item(key = "see-all") { SeeAllCard(ready.all.size, cardWidth, cardHeight, onSeeAll) }
+                        item(key = "see-all") { SeeAllCard(ready.all.size, coverWidth, coverHeight, onSeeAll) }
                     }
                     if (ready.pinned.isNotEmpty()) {
-                        Section(stringResource(R.string.home_pinned))
+                        SectionRow(stringResource(R.string.home_pinned))
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = spacing.lg),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            contentPadding = PaddingValues(horizontal = spacing.gutter),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                         ) {
                             items(ready.pinned, key = { it.id }) { entry ->
-                                PinnedCard(entry, onClick = { onOpenEntry(entry.id) })
+                                PinnedChip(entry, CoverSection.PINNED, onClick = { onOpenEntry(entry.id) })
                             }
                         }
                     }
-                    Section(stringResource(R.string.home_all))
+                    SectionRow(stringResource(R.string.home_all)) {
+                        val countLabel = pluralStringResource(R.plurals.home_entry_count, ready.all.size, ready.all.size)
+                        Text(
+                            text = ready.all.size.toString(),
+                            style = CommunisTheme.type.metaLarge,
+                            color = CommunisTheme.palette.faint,
+                            modifier = Modifier.semantics { contentDescription = countLabel },
+                        )
+                    }
                     LazyRow(
                         state = allState,
-                        contentPadding = PaddingValues(horizontal = spacing.lg),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+                        // Each thumbnail carries half the 6 dp gap on each side.
+                        contentPadding = PaddingValues(horizontal = spacing.gutter - spacing.thumbGap / 2),
                     ) {
                         items(ready.all, key = { it.id }) { entry ->
-                            EntryThumbnail(entry, onClick = { onOpenEntry(entry.id) })
+                            EntryThumbnail(entry, CoverSection.ALL, onClick = { onOpenEntry(entry.id) })
                         }
                     }
                 }
             }
-            // Room for the Keep writing pop-up so it never covers the last row.
-            Spacer(Modifier.height(if (ready?.draft != null) spacing.xxl * 2 else spacing.xl))
+            // Room for the Keep writing pill so it never covers the last row.
+            val bottomRoom = if (ready?.draft != null) CommunisTheme.sizes.keepWritingHeight + spacing.md + spacing.lg else spacing.xl
+            Spacer(Modifier.height(bottomRoom))
         }
         ready?.draft?.let { draft ->
             KeepWriting(
@@ -140,125 +169,199 @@ fun HomeScreen(
                 onClick = { onResumeDraft(draft) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
+                    .padding(start = spacing.gutter, end = spacing.gutter, bottom = spacing.md),
             )
         }
     }
+}
+
+/**
+ * Recent cover size: 214×272 dp at the reference screen, scaled so cover + title + meta is ≈ 38% of
+ * the window height. Larger text shrinks the cover rather than the text.
+ */
+@Composable
+private fun recentCoverSize(): Pair<Dp, Dp> {
+    val sizes = CommunisTheme.sizes
+    val type = CommunisTheme.type
+    val density = LocalDensity.current
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val text = with(density) { type.cardTitle.lineHeight.toDp() + type.meta.lineHeight.toDp() } + CommunisTheme.spacing.xs
+    val height = (windowHeight * sizes.recentCardHeightFraction - text).coerceAtLeast(sizes.recentCoverHeight / 2)
+    return height * (sizes.recentCoverWidth / sizes.recentCoverHeight) to height
 }
 
 @Composable
 private fun Header(onOpenProfile: () -> Unit) {
-    Box(
+    val sizes = CommunisTheme.sizes
+    val spacing = CommunisTheme.spacing
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = CommunisTheme.spacing.md, end = CommunisTheme.spacing.md, top = CommunisTheme.spacing.sm),
-        contentAlignment = Alignment.Center,
+            .heightIn(min = sizes.headerHeight)
+            .padding(start = spacing.gutter, end = spacing.md - (sizes.touchTarget - sizes.avatar) / 2),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The owner's wide logo, unchanged (design/logo); left-aligned, height set by the header.
         Image(
             painter = painterResource(R.drawable.communis_logo),
             contentDescription = stringResource(R.string.app_name),
             contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterStart,
             modifier = Modifier
-                .fillMaxWidth()
-                // keep clear of the profile button on the right, and centred on screen
-                .padding(horizontal = CommunisTheme.sizes.touchTarget + CommunisTheme.spacing.sm)
-                .heightIn(max = CommunisTheme.sizes.logoMaxHeight)
+                .weight(1f, fill = false)
+                .heightIn(max = minOf(sizes.logoMaxHeight, sizes.headerHeight - spacing.md))
                 .semantics { heading() },
         )
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(spacing.sm))
+        Avatar(onOpenProfile)
+    }
+}
+
+/** 40 dp Raised circle with a chip stroke, inside a 48 dp target. Shows the Profile icon (#88). */
+@Composable
+private fun Avatar(onClick: () -> Unit) {
+    val sizes = CommunisTheme.sizes
+    val label = stringResource(R.string.nav_profile)
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(sizes.touchTarget)
+            .pressScale(interaction)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
         Surface(
-            onClick = onOpenProfile,
             shape = CircleShape,
-            color = CommunisTheme.colors.surfaceVariant,
-            contentColor = CommunisTheme.colors.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .size(CommunisTheme.sizes.touchTarget),
+            color = CommunisTheme.palette.raised,
+            contentColor = CommunisTheme.palette.muted,
+            border = BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke),
+            modifier = Modifier.size(sizes.avatar),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = CommunisIcons.Profile,
-                    contentDescription = stringResource(R.string.nav_profile),
-                    modifier = Modifier.size(CommunisTheme.sizes.icon),
-                )
+                Icon(CommunisIcons.Profile, contentDescription = null, modifier = Modifier.size(sizes.icon - CommunisTheme.spacing.xxs))
             }
         }
     }
 }
 
+/** Caps label on the left, optional trailing content (See all, a count) on the right. */
 @Composable
-private fun Section(title: String) {
-    SectionLabel(
-        text = title,
+private fun SectionRow(title: String, trailing: @Composable () -> Unit = {}) {
+    val spacing = CommunisTheme.spacing
+    Row(
         modifier = Modifier
-            .padding(start = CommunisTheme.spacing.lg, top = CommunisTheme.spacing.xl, bottom = CommunisTheme.spacing.sm)
-            .semantics { heading() },
-    )
+            .fillMaxWidth()
+            .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.lg, bottom = spacing.xs)
+            .heightIn(min = spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionLabel(text = title, modifier = Modifier.weight(1f).semantics { heading() })
+        trailing()
+    }
+}
+
+@Composable
+private fun SeeAllLink(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = CommunisTheme.sizes.touchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CommunisTheme.spacing.xs),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Text(
+            text = stringResource(R.string.home_see_all),
+            style = CommunisTheme.type.link,
+            color = CommunisTheme.palette.accentText,
+        )
+    }
 }
 
 @Composable
 private fun Message(title: String, body: String) {
-    Column(Modifier.padding(horizontal = CommunisTheme.spacing.lg, vertical = CommunisTheme.spacing.xxl)) {
-        Text(title, style = CommunisTheme.typography.headlineSmall, color = CommunisTheme.colors.onBackground)
+    Column(Modifier.padding(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.xxl)) {
+        Text(title, style = CommunisTheme.typography.headlineSmall, color = CommunisTheme.palette.ink)
         Spacer(Modifier.height(CommunisTheme.spacing.xs))
-        Text(body, style = CommunisTheme.typography.bodyMedium, color = CommunisTheme.colors.onSurfaceVariant)
+        Text(body, style = CommunisTheme.typography.bodyMedium, color = CommunisTheme.palette.muted)
     }
 }
 
-/** Small pop-up shown only while a draft exists (DECISIONS.md #58). */
+/** Keep writing pill (DECISIONS.md #58): Ink surface, pencil, label + draft title, time on the right. */
 @Composable
-private fun KeepWriting(draft: DraftUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun KeepWriting(draft: DraftUi, onClick: () -> Unit, modifier: Modifier = Modifier, now: Instant = remember(draft.updatedAt) { Instant.now() }) {
+    val palette = CommunisTheme.palette
+    val type = CommunisTheme.type
+    val spacing = CommunisTheme.spacing
+    val title = draft.title ?: stringResource(R.string.entry_untitled)
+    val ago = agoText(draft.updatedAt, now)
+    val spoken = stringResource(R.string.home_resume_draft, title, ago)
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        shape = CommunisTheme.shapes.large,
-        color = CommunisTheme.colors.inverseSurface,
-        contentColor = CommunisTheme.colors.inverseOnSurface,
-        shadowElevation = CommunisTheme.elevation.raised,
-        modifier = modifier.fillMaxWidth(),
+        shape = CommunisTheme.shapeTokens.keepWriting,
+        color = palette.inverseSurface,
+        contentColor = palette.onInverseSurface,
+        interactionSource = interaction,
+        modifier = modifier
+            .pressScale(interaction)
+            .fillMaxWidth()
+            .heightIn(min = CommunisTheme.sizes.keepWritingHeight)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = CommunisTheme.spacing.md, vertical = CommunisTheme.spacing.sm),
+            modifier = Modifier.padding(horizontal = spacing.md, vertical = spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.home_keep_writing), style = CommunisTheme.typography.labelMedium)
-                Text(
-                    text = draft.title ?: stringResource(R.string.entry_untitled),
-                    style = CommunisTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(
-                imageVector = CommunisIcons.Arrow,
-                contentDescription = null,
-                modifier = Modifier.size(CommunisTheme.sizes.icon),
+            Icon(CommunisIcons.Pencil, contentDescription = null, modifier = Modifier.size(CommunisTheme.sizes.icon - spacing.xxs))
+            Spacer(Modifier.width(spacing.sm))
+            Text(stringResource(R.string.home_keep_writing), style = type.action)
+            Text(
+                text = stringResource(R.string.home_keep_writing_title, title),
+                style = type.actionDetail,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(spacing.xs))
+            Text(ago, style = type.meta, color = palette.inverseMeta, maxLines = 1)
         }
     }
 }
 
 private fun previewState(cards: List<EntryCardUi> = previewCards()) = HomeUiState.Ready(
     recent = cards,
-    pinned = cards.take(2),
+    pinned = cards.drop(2).take(2),
     all = cards + cards.map { it.copy(id = it.id + "b") },
-    draft = DraftUi("d", null, "Notes on Stalker"),
+    draft = DraftUi("d", null, "Severance, S2 finale", Instant.now().minusSeconds(2 * 3600)),
 )
 
-@Preview(showBackground = true, heightDp = 800)
+@Preview(showBackground = true, heightDp = 812, widthDp = 375)
 @Composable
 private fun HomeScreenPreview() {
-    CommunisTheme { HomeScreen(previewState(), {}, {}, {}, {}) }
+    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
 }
 
-@Preview(showBackground = true, heightDp = 800, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(showBackground = true, heightDp = 812, widthDp = 375, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun HomeScreenDarkPreview() {
-    CommunisTheme(darkTheme = true) { HomeScreen(previewState(), {}, {}, {}, {}) }
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
+}
+
+@Preview(showBackground = true, heightDp = 812, widthDp = 375, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeScreenLargeTextPreview() {
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { HomeScreen(previewState(), {}, {}, {}, {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 600)
 @Composable
 private fun HomeScreenEmptyPreview() {
-    CommunisTheme { HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), emptyList(), null), {}, {}, {}, {}) }
+    CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) {
+            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), emptyList(), null), {}, {}, {}, {})
+        }
+    }
 }

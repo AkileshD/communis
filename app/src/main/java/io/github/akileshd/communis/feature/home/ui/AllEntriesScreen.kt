@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -34,6 +35,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.GridCard
 import io.github.akileshd.communis.core.designsystem.component.previewCards
@@ -95,19 +97,20 @@ fun AllEntriesScreen(
         Text(
             text = stringResource(R.string.all_entries_title),
             style = CommunisTheme.typography.displaySmall,
+            color = CommunisTheme.palette.ink,
             modifier = Modifier
-                .padding(horizontal = spacing.lg, vertical = spacing.sm)
+                .padding(horizontal = spacing.gutter, vertical = spacing.sm)
                 .semantics { heading() },
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(CommunisTheme.sizes.gridCardMinWidth),
-            contentPadding = PaddingValues(start = spacing.lg, end = spacing.lg, top = spacing.md, bottom = spacing.xxl),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            contentPadding = PaddingValues(start = spacing.gutter, end = spacing.gutter, top = spacing.md, bottom = spacing.xxl),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
         ) {
             items(state.entries, key = { it.id }) { entry ->
-                GridCard(entry, onClick = { onOpenEntry(entry.id) })
+                GridCard(entry, CoverSection.GRID, onClick = { onOpenEntry(entry.id) })
             }
         }
     }
@@ -116,5 +119,15 @@ fun AllEntriesScreen(
 @Preview(showBackground = true, heightDp = 700)
 @Composable
 private fun AllEntriesPreview() {
-    CommunisTheme { AllEntriesScreen(AllEntriesUiState(false, previewCards()), {}, {}) }
+    CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) { AllEntriesScreen(AllEntriesUiState(false, previewCards()), {}, {}) }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 700, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AllEntriesDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        Surface(color = CommunisTheme.palette.background) { AllEntriesScreen(AllEntriesUiState(false, previewCards()), {}, {}) }
+    }
 }

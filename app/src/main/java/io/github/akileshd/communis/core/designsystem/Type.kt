@@ -58,15 +58,15 @@ data class CommunisType(
 
 internal val LocalCommunisType = staticCompositionLocalOf { CommunisType() }
 
-// Material roles, for stock components and the screens not yet given named roles. Display and
-// headline roles are Literata (writing, titles); everything else is Inter Tight.
+// Material roles, for stock components and screen chrome: all Inter Tight (UI). Reading text uses
+// the named Literata roles above (entry title, body, highlight, cover titles, the editor).
 internal val CommunisTypography = Typography(
-    displayLarge = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 52.sp, lineHeight = 60.sp, letterSpacing = (-0.01).em),
-    displayMedium = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 42.sp, lineHeight = 50.sp, letterSpacing = (-0.01).em),
-    displaySmall = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = (-0.01).em),
-    headlineLarge = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.01).em),
-    headlineMedium = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 34.sp),
-    headlineSmall = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 30.sp),
+    displayLarge = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 60.sp, letterSpacing = (-0.01).em),
+    displayMedium = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 42.sp, lineHeight = 50.sp, letterSpacing = (-0.01).em),
+    displaySmall = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.02).em),
+    headlineLarge = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.01).em),
+    headlineMedium = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 34.sp),
+    headlineSmall = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 30.sp),
     titleLarge = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
     titleMedium = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
