@@ -2,9 +2,18 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-09 · **Phase:** 2 done + Part A visual restyle; waiting for the owner's phone check before Part B (Phase 3)
+**Last updated:** 2026-12-09 · **Phase:** 3 (Organise) done; next is Phase 4 (Find)
 
 ## Done
+- **Phase 3 Organise** (`DECISIONS.md` #93–102; owner answers #2, #32, #33, #69 logged first):
+  - Long press on any card → sheet: Pin/Unpin · Add to folder · Remove from ‹folder› (inside a folder) · Delete. Add-to-folder sheet: multi-select ticks + inline New folder. Entry view More: Edit · Add to folder · Delete.
+  - Delete = immediate + undo snackbar, no trash (`EntryDeletion`, 8 s window on the app scope, lists hide the entry at once; snackbar tied to the window; DB failure brings it back with a message).
+  - Archive tab: Pinned chips, Folders with counts + New folder, On this day (same day of month, earlier months/years, 29th–31st skipped in shorter months). Folder screen with grid, Rename, Delete folder (entries stay).
+  - Startup orphan sweep for image refs/files and stale import temp files (1 h grace). New DAO queries only, **no schema change**.
+  - New: `CommunisIcons` Check/Folder/Trash, `inverseAccentText` role, shared `CommunisMenu`, `SectionRow`.
+  - Tests: 115 unit (On this day, delete/undo/failure, orphan sweep, palette contrast incl. the new role) + 50 instrumented (folder counts/observe, orphan-ref query) — **all passing on the Galaxy S25**. `./gradlew clean check assembleDebug assembleRelease assembleDebugAndroidTest` ✅. OSV-Scanner: same 10 build-tool-only findings as #75, no dependency changes this session.
+  - On the S25 (debug build installed): created a folder in Archive, long-pressed a card, added it to the folder (count updated), folder screen shows "Remove from Anime", pin, delete → snackbar → Undo restores it; snackbar leaves when the delete commits; folder delete with confirmation; no crashes. Test data removed afterwards.
+- **Release build on the S25** (#97): R8 release APK test-signed with the debug key opens the encrypted DB via the real StrongBox path, saves, survives cold restart (126–139 ms), no crashes. It is installed as `io.github.akileshd.communis` (holds one test entry): **uninstall it before installing a properly signed release.**
 - **Part A: visual restyle** (`DECISIONS.md` #79–92, DESIGN.md → Visual system; owner-approved mockup). No data model, schema or route changes.
   - Tokens: Projector palette (dark reference, light provisional) as `CommunisTheme.palette`, named type roles `CommunisTheme.type`, shape tokens; Material scheme mapped onto them. `ColorMath` (WCAG, OKLCh, entry field colour, label tint).
   - Fonts: Inter Tight 400–700 + Literata 400/500 static TTFs (OFL, `third_party/fonts/`), roman only. Release APK +1.05 MiB (≈ 5.4 MB).
@@ -54,14 +63,14 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. **Owner tests Part A on the S25** (debug build installed) and replies OK or a fix list. Check especially: header logo size (#91), card sizes, entry field colours, light theme (#86), motion.
-2. After the OK, **Part B**: test-signed release build on the S25 (real StrongBox path); log owner answers (#69 libraries approved, #2 delete = immediate + undo snackbar, #32 skip 29th–31st, #33 startup orphan sweep); Phase 3 (pin/unpin, folders, long-press menu, Archive contents) in the new visual system; OSV-Scanner.
+1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Open questions #36 (undo window with TalkBack) and #37 (empty Pinned note in Archive).
+2. **Phase 4 Find**: FTS search + filters. Needs open #16 (which filters for v1) answered first.
 
 ## Blockers / notes
 - Release APKs build unsigned: no `keystore.properties` on the Mac yet (open #34).
 - The headless emulator's System UI sometimes shows "isn't responding" on boot; tap Wait. adb `input text` can drop the last characters if the next tap comes too fast.
 - Dependency changes now need the verification metadata regenerated (command in `DECISIONS.md` #54) or the build fails.
-- R8 + SQLCipher release verified on the arm64 emulator (Phase 2); still to confirm on the phone (Part B step 1).
+- A debug-signed release build (`io.github.akileshd.communis`) is on the S25 from the #97 check; uninstall it before a real-signed release.
 - The phone dropped off USB once mid-session; re-plugging fixed it.
 - Nothing has run on API 26 (minSdk) yet; only API 37.
 - The Pixel launcher draws a coloured ring around apps it suggests in the dock; that isn't part of our icon.
@@ -75,6 +84,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-09 | Part B: release build verified on the S25 (StrongBox); owner answers logged (#93–96); Phase 3 Organise (long-press sheet, folders, delete + undo, Archive, orphan sweep). 115 unit + 50 instrumented tests pass on the S25; OSV unchanged. |
 | 2026-12-09 | Part A visual restyle (Projector Home, custom icons, gentler entry view, bundled fonts, motion). Docs first (#79–92). 116 unit + 48 instrumented tests pass on the S25; debug installed. Logo assets untouched. |
 | 2026-12-08 | Logo from the owner's sketch: launcher icon + wide header logo with light/dark contrast; generator script in `design/logo/`. |
 | 2026-12-08 | Phase 2: docs updated with owner's decisions, then editor + drafts (schema v2), image import, default covers, Home/See all/entry view, 5-tab bar, key-loss gate. 87 unit + 96 instrumented tests pass; release build verified on emulator, phone pending. |
