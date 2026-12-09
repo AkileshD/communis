@@ -18,6 +18,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -110,9 +111,10 @@ private fun UndoSnackbars(viewModel: OrganiseViewModel, snackbars: SnackbarHostS
         // Indefinite: EntryDeletion's window is the only clock. When it commits, lastRequest goes
         // null, this effect is cancelled and the snackbar leaves with it, so Undo is never shown
         // for a delete that already happened.
-        when (snackbars.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Indefinite)) {
+        // withDismissAction: the close (X) button; it means "no undo", so the delete happens now.
+        when (snackbars.showSnackbar(message, actionLabel = undo, withDismissAction = true, duration = SnackbarDuration.Indefinite)) {
             SnackbarResult.ActionPerformed -> viewModel.undoDelete(r.entryId)
-            SnackbarResult.Dismissed -> viewModel.dismissUndo(r.entryId)
+            SnackbarResult.Dismissed -> viewModel.deleteNow(r.entryId)
         }
     }
     val failedText = stringResource(R.string.delete_failed)
@@ -128,15 +130,38 @@ private fun UndoSnackbars(viewModel: OrganiseViewModel, snackbars: SnackbarHostS
 @Composable
 fun CommunisSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     val palette = CommunisTheme.palette
+    val closeLabel = stringResource(R.string.undo_close)
     SnackbarHost(state, modifier) { data ->
+        val visuals = data.visuals
         Snackbar(
-            snackbarData = data,
             shape = CommunisTheme.shapeTokens.keepWriting,
             containerColor = palette.inverseSurface,
             contentColor = palette.onInverseSurface,
-            actionColor = palette.inverseAccentText,
             modifier = Modifier.padding(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.xs),
-        )
+            action = visuals.actionLabel?.let { label ->
+                {
+                    TextButton(onClick = data::performAction) {
+                        Text(label, style = CommunisTheme.typography.labelLarge, color = palette.inverseAccentText)
+                    }
+                }
+            },
+            dismissAction = if (visuals.withDismissAction) {
+                {
+                    IconButton(onClick = data::dismiss) {
+                        Icon(
+                            CommunisIcons.Close,
+                            contentDescription = closeLabel,
+                            tint = palette.onInverseSurface,
+                            modifier = Modifier.size(CommunisTheme.sizes.icon),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        ) {
+            Text(visuals.message)
+        }
     }
 }
 

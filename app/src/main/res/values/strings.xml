@@ -108,6 +108,7 @@
     <string name="deleted_message">Deleted %1$s</string>
     <string name="deleted_untitled">Entry deleted</string>
     <string name="undo">Undo</string>
+    <string name="undo_close">Close and delete now</string>
     <string name="delete_failed">Couldn\'t delete that entry. It\'s still in your journal.</string>
     <string name="folders_sheet_title">Add to folder</string>
     <string name="folders_new">New folder</string>
