@@ -5,6 +5,6 @@
   launcher_background is the logo's disc black (design/logo/make_logo.py).
 -->
 <resources>
-    <color name="window_background">#FFF4F1EA</color>
+    <color name="window_background">#FFF6F5F2</color>
     <color name="launcher_background">#FF111111</color>
 </resources>
