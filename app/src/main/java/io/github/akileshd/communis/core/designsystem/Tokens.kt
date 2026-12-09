@@ -52,6 +52,13 @@ data class Sizes(
     val pinnedCoverWidth: Dp = 34.dp,
     val pinnedCoverHeight: Dp = 44.dp,
     val pinnedChipMaxWidth: Dp = 220.dp,
+    /** Archive's larger pinned chips and folder rows (#104). */
+    val pinnedChipLargeHeight: Dp = 72.dp,
+    val pinnedCoverLargeWidth: Dp = 46.dp,
+    val pinnedCoverLargeHeight: Dp = 60.dp,
+    val pinnedChipLargeMaxWidth: Dp = 260.dp,
+    val folderRowHeight: Dp = 64.dp,
+    val folderIcon: Dp = 26.dp,
     val thumbWidth: Dp = 40.dp,
     val thumbHeight: Dp = 56.dp,
     val keepWritingHeight: Dp = 52.dp,
