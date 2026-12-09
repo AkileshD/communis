@@ -10,22 +10,26 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 
 /**
- * The only entry point for styling. Light and dark are both first-class; dynamic colour is off
- * on purpose (it would bring back the generic Material look). Theme choice/default is open.
+ * The only entry point for styling (DESIGN.md → Visual system). Dark is the reference theme, light
+ * is provisional (#86); dynamic colour is off on purpose. Follows the system setting.
  */
 @Composable
 fun CommunisTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
+    val palette = if (darkTheme) DarkPalette else LightPalette
     CompositionLocalProvider(
+        LocalCommunisColors provides palette,
+        LocalCommunisType provides CommunisType(),
+        LocalShapeTokens provides CommunisShapeTokens(),
         LocalSpacing provides Spacing(),
         LocalSizes provides Sizes(),
         LocalElevation provides Elevation(),
         LocalMotion provides Motion(),
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = palette.toMaterial(),
             typography = CommunisTypography,
             shapes = CommunisShapes,
             content = content,
@@ -33,8 +37,14 @@ fun CommunisTheme(
     }
 }
 
-/** Token accessors: `CommunisTheme.spacing.lg`, `CommunisTheme.colors.primary`, … */
+/** Token accessors: `CommunisTheme.palette.ink`, `CommunisTheme.type.cardTitle`, `CommunisTheme.spacing.lg`, … */
 object CommunisTheme {
+    val palette: CommunisColors
+        @Composable @ReadOnlyComposable get() = LocalCommunisColors.current
+    val type: CommunisType
+        @Composable @ReadOnlyComposable get() = LocalCommunisType.current
+    val shapeTokens: CommunisShapeTokens
+        @Composable @ReadOnlyComposable get() = LocalShapeTokens.current
     val colors: ColorScheme
         @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme
     val typography: Typography

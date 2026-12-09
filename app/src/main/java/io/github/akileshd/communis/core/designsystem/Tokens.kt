@@ -1,9 +1,12 @@
 package io.github.akileshd.communis.core.designsystem
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -17,36 +20,66 @@ data class Spacing(
     val lg: Dp = 24.dp,
     val xl: Dp = 32.dp,
     val xxl: Dp = 48.dp,
+    /** Home's side margin (header logo, section rows, card rows). */
+    val gutter: Dp = 20.dp,
+    /** Gap between All entries thumbnails. */
+    val thumbGap: Dp = 6.dp,
 )
 
-/** Fixed component sizes. Touch targets never go below [touchTarget] (DESIGN.md: ≥ 48dp). */
+/** Fixed component sizes (DESIGN.md → Visual system). Touch targets never go below [touchTarget]. */
 @Immutable
 data class Sizes(
     val touchTarget: Dp = 48.dp,
-    val icon: Dp = 24.dp,
-    val createButton: Dp = 56.dp,
-    val bottomBarHeight: Dp = 72.dp,
+    /** Line icons are drawn at 22 dp inside a 48 dp target. */
+    val icon: Dp = 22.dp,
+    val createButtonWidth: Dp = 56.dp,
+    val createButtonHeight: Dp = 40.dp,
+    val bottomBarHeight: Dp = 64.dp,
+    val tabTickWidth: Dp = 12.dp,
+    val tabTickHeight: Dp = 2.dp,
+    /** Gap between a tab icon and its tick. */
+    val tabTickGap: Dp = 5.dp,
     val readingColumnMax: Dp = 640.dp,
-    /** Home "Recent" cards: height as a fraction of the screen (DECISIONS.md #58: 35–40%). */
+    val headerHeight: Dp = 64.dp,
+    /** Home header logo (design/logo, wide pill): max height; left-aligned. */
+    val logoMaxHeight: Dp = 96.dp,
+    val avatar: Dp = 40.dp,
+    /** Home "Recent" cover at its reference size; scaled so the card is ≈ [recentCardHeightFraction] of the screen. */
+    val recentCoverWidth: Dp = 214.dp,
+    val recentCoverHeight: Dp = 272.dp,
     val recentCardHeightFraction: Float = 0.38f,
-    /** Recent card width / height. */
+    val pinnedChipHeight: Dp = 56.dp,
+    val pinnedCoverWidth: Dp = 34.dp,
+    val pinnedCoverHeight: Dp = 44.dp,
+    val pinnedChipMaxWidth: Dp = 220.dp,
+    val thumbWidth: Dp = 40.dp,
+    val thumbHeight: Dp = 56.dp,
+    val keepWritingHeight: Dp = 52.dp,
+    /** Entry hero (colour field) height with and without a highlight. */
+    val heroWithHighlight: Dp = 430.dp,
+    val heroPlain: Dp = 320.dp,
+    val heroControl: Dp = 44.dp,
+    /** Hero image: max width is the screen minus this, max height [heroImageMaxHeight]. */
+    val heroImageInset: Dp = 72.dp,
+    val heroImageMaxHeight: Dp = 220.dp,
+    val heroImageShadow: Dp = 16.dp,
+    /** Default covers in the hero are drawn at the Recent card's ratio. */
+    val defaultCoverAspect: Float = 214f / 272f,
+    /** Body quote blocks. */
+    val quoteIndent: Dp = 22.dp,
+    /** Minimum card width in the "See all" grid. */
+    val gridCardMinWidth: Dp = 156.dp,
+    val hairline: Dp = 1.dp,
+    // Phase 2 sizes still used by screens not yet restyled; removed as each screen moves over.
+    val createButton: Dp = 56.dp,
     val recentCardAspect: Float = 0.7f,
     val pinnedCardWidth: Dp = 104.dp,
     val pinnedCardHeight: Dp = 140.dp,
-    /** "All entries" strip thumbnails; also a touch target. */
     val thumbnail: Dp = 48.dp,
-    val avatar: Dp = 40.dp,
-    /** Home header logo (design/logo, wide pill): max height; it is centred and fills the width between the side controls. */
-    val logoMaxHeight: Dp = 96.dp,
-    /** Entry view header height as a fraction of the screen. */
     val entryHeaderFraction: Float = 0.56f,
-    /** Minimum card width in the "See all" grid. */
-    val gridCardMinWidth: Dp = 156.dp,
-    /** Hairline rules (e.g. the editor toolbar top edge). */
-    val hairline: Dp = 1.dp,
 )
 
-/** Elevation is used sparingly: most separation comes from tone and space, not shadow. */
+/** Elevation is used sparingly: Home has no shadows; only the entry hero image and menus lift. */
 @Immutable
 data class Elevation(
     val none: Dp = 0.dp,
@@ -54,19 +87,37 @@ data class Elevation(
     val raised: Dp = 4.dp,
 )
 
-/** Motion durations in ms. Short and quiet; honour "remove animations" settings when animating. */
+/** Motion (DESIGN.md → Motion). Durations in ms. With animations off, only crossfades run. */
 @Immutable
 data class Motion(
+    val tabSwitch: Int = 120,
+    val sharedBounds: Int = 320,
+    val fieldFade: Int = 180,
+    val highlightDelay: Int = 60,
+    val press: Int = 90,
+    val pressScale: Float = 0.97f,
     val short: Int = 120,
     val medium: Int = 220,
-    val long: Int = 320,
+    /** Material "emphasized decelerate". */
+    val emphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f),
+)
+
+/** Corner radii per component (DESIGN.md → Visual system). */
+@Immutable
+data class CommunisShapeTokens(
+    val cover: Shape = RoundedCornerShape(6.dp),
+    val chip: Shape = RoundedCornerShape(8.dp),
+    val chipCover: Shape = RoundedCornerShape(3.dp),
+    val thumb: Shape = RoundedCornerShape(3.dp),
+    val keepWriting: Shape = RoundedCornerShape(10.dp),
+    val createButton: Shape = RoundedCornerShape(12.dp),
 )
 
 /** Small radii: editorial, printed-matter feel rather than pill-shaped cards. */
 internal val CommunisShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(6.dp),
+    extraSmall = RoundedCornerShape(3.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(10.dp),
     extraLarge = RoundedCornerShape(16.dp),
 )
@@ -75,3 +126,4 @@ internal val LocalSpacing = staticCompositionLocalOf { Spacing() }
 internal val LocalSizes = staticCompositionLocalOf { Sizes() }
 internal val LocalElevation = staticCompositionLocalOf { Elevation() }
 internal val LocalMotion = staticCompositionLocalOf { Motion() }
+internal val LocalShapeTokens = staticCompositionLocalOf { CommunisShapeTokens() }
