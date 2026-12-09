@@ -107,6 +107,8 @@ Format: one row per decision, newest last. When an open question is answered, mo
 | 100 | 2026-12-09 | Delete with undo (#94): `EntryDeletion` (singleton) hides the entry from every list at once and commits the hard delete (+ orphaned cover files) **8 s** later on the application scope, so leaving the screen doesn't cancel it. The snackbar is *indefinite* and tied to that window: it disappears exactly when the delete commits, so Undo is never offered for a delete that already happened. Process death inside the window → the entry survives. DB failure → entry reappears + "Couldn't delete" snackbar; file-cleanup failure → left for the sweep | Found on the S25 that Material's 10 s "long" snackbar outlived a 6 s window; one clock fixes that. Erring towards keeping data |
 | 101 | 2026-12-09 | Archive tab: title, then **Pinned** (pinned chips; a one-line note when empty, unlike Home where the row is absent, so the tab explains itself), **Folders** (folder rows with entry count, *New folder* link; counts from one `GROUP BY` query), **On this day** (thumbnail + title + "N years/months ago · date", newest first; today itself excluded). Folder screen (`FolderRoute(folderId)`): grid of its entries, More → Rename (same name rules, dialog) / Delete folder (confirmation; entries stay) | #59, #95 |
 | 102 | 2026-12-09 | Visual additions in the existing system: icons **Check, Folder, Trash** in the same 1.5 px line style; palette role `inverseAccentText` (Marigold text on the Ink snackbar, in both themes' contrast test); snackbar = Ink pill with the Keep-writing shape; sheets on `raised`, no tonal elevation; shared `CommunisMenu` / `CommunisMenuItem` and `SectionRow` | No new visual patterns beyond DESIGN.md's sheet/menu; reuses tokens |
+| 103 | 2026-12-09 | Home header: the Profile avatar is **removed** (Profile stays in the bottom bar) and replaced by a **light/dark switch** in the same 40 dp Raised circle: sun icon in dark (tap → light), moon in light (tap → dark). The choice is saved in DataStore (`theme_mode`: SYSTEM / LIGHT / DARK); the app follows the system until the first tap, then keeps the chosen theme across restarts. Status and navigation bar icons follow the app's theme. Supersedes #88 | Owner's request |
+| 104 | 2026-12-09 | Archive: **On this day is hidden when nothing matches** (no empty note). Pinned chips there are a size up (72 dp chip, 46×60 cover, card-title text, up to 260 dp wide) and folder rows are 64 dp tall with a 26 dp icon and 16 sp names; Home keeps its compact chips | Owner's request |
 
 ## Open questions
 Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can wait for their phase.
@@ -114,7 +116,7 @@ Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can
 ### Product
 1. ~~Home sort~~ → #62. Still open: show the created date anywhere?
 2. ~~Delete~~ → immediate + undo snackbar (#94).
-3. Profile screen contents besides Settings (#57): name/avatar, stats? What the Home avatar shows meanwhile.
+3. Profile screen contents besides Settings (#57): name/avatar, stats? (The Home avatar is gone, #103.)
 4. Categories/tags: ever? If so, free tags or fixed types?
 5. Inline images inside entry body?
 
@@ -153,6 +155,6 @@ Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can
 32. ~~On this day 29th–31st~~ → skip (#95).
 33. ~~Orphaned images~~ → startup sweep (#96, #99).
 34. Release signing: no `keystore.properties` on the Mac yet, so release APKs build unsigned. Create the release keystore now or before the first GitHub Release?
-35. Light theme: keep as provisional (#86) or tune after the owner tries it; which theme is the default (currently: follows the system)?
+35. Light theme: keep as provisional (#86) or tune after the owner tries it; which theme is the default? (Now: follows the system until the Home switch is used, #103.)
 36. Undo window is a fixed 8 s (#100). Lengthen it when TalkBack or a longer accessibility timeout is on (Android's recommended-timeout API)?
 37. Archive → Pinned when nothing is pinned: keep the one-line note (#101) or hide the section as on Home?
