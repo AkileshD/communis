@@ -7,6 +7,7 @@ import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.toDomain
 import io.github.akileshd.communis.domain.model.Folder
+import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.FolderName
 import io.github.akileshd.communis.domain.model.FolderMembershipResult
 import io.github.akileshd.communis.domain.model.FolderNameResult
@@ -14,6 +15,7 @@ import io.github.akileshd.communis.domain.repository.FolderRepository
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class RoomFolderRepository @Inject constructor(
@@ -25,6 +27,14 @@ class RoomFolderRepository @Inject constructor(
     private val entries = db.entryDao()
 
     override fun observeFolders(): Flow<List<Folder>> = folders.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override fun observeFolderSummaries(): Flow<List<FolderSummary>> =
+        combine(folders.observeAll(), folders.observeCounts()) { list, counts ->
+            val byId = counts.associate { it.folderId to it.count }
+            list.map { FolderSummary(it.toDomain(), byId[it.id] ?: 0) }
+        }
+
+    override fun observeFolder(id: String): Flow<Folder?> = folders.observeById(id).map { it?.toDomain() }
 
     override fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>> =
         folders.observeFolderIdsForEntry(entryId).map { it.toSet() }

@@ -1,6 +1,7 @@
 package io.github.akileshd.communis.domain.repository
 
 import io.github.akileshd.communis.domain.model.Folder
+import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.FolderMembershipResult
 import io.github.akileshd.communis.domain.model.FolderNameResult
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +9,11 @@ import kotlinx.coroutines.flow.Flow
 interface FolderRepository {
     /** Folders by sort order (new folders go last). */
     fun observeFolders(): Flow<List<Folder>>
+
+    /** Folders with their entry counts, same order as [observeFolders]. */
+    fun observeFolderSummaries(): Flow<List<FolderSummary>>
+
+    fun observeFolder(id: String): Flow<Folder?>
 
     fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>>
 

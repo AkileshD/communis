@@ -9,3 +9,6 @@ data class Folder(
     val createdAt: Instant,
     val sortOrder: Int,
 )
+
+/** A folder with how many entries it holds, for the Archive list. */
+data class FolderSummary(val folder: Folder, val entryCount: Int)

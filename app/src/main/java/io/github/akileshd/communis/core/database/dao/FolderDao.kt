@@ -19,6 +19,13 @@ interface FolderDao {
     @Query("SELECT * FROM folders ORDER BY sortOrder, createdAt, id")
     fun observeAll(): Flow<List<FolderEntity>>
 
+    @Query("SELECT * FROM folders WHERE id = :id")
+    fun observeById(id: String): Flow<FolderEntity?>
+
+    /** Entries per folder; folders with none are absent. */
+    @Query("SELECT folderId, COUNT(*) AS count FROM entry_folder_cross_ref GROUP BY folderId")
+    fun observeCounts(): Flow<List<FolderCount>>
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM folders")
     suspend fun maxSortOrder(): Int
 
@@ -40,3 +47,6 @@ interface FolderDao {
     @Query("SELECT folderId FROM entry_folder_cross_ref WHERE entryId = :entryId")
     fun observeFolderIdsForEntry(entryId: String): Flow<List<String>>
 }
+
+/** Row of [FolderDao.observeCounts]. */
+data class FolderCount(val folderId: String, val count: Int)

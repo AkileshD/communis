@@ -3,6 +3,7 @@ package io.github.akileshd.communis.core.storage
 import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.ImageSource
 import java.io.File
+import java.time.Instant
 
 /** App-private image files (`filesDir/images/<uuid>`) and the import pipeline (ARCHITECTURE.md -> Storage). */
 interface ImageStore {
@@ -15,6 +16,13 @@ interface ImageStore {
 
     /** Deletes image files (e.g. orphaned covers). Missing files are ignored. */
     suspend fun delete(ids: Collection<String>)
+
+    /**
+     * Deletes files in the image folder whose name is not in [knownIds], and leftover import temp
+     * files, but only those last modified before [before] (an import may be in progress). Returns
+     * how many files were deleted.
+     */
+    suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int
 
     /** Location of a stored image, for the image loader. */
     fun fileFor(id: String): File

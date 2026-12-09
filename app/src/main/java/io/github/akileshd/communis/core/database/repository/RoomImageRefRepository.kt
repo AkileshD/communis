@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.core.database.repository
 
+import androidx.room.withTransaction
 import io.github.akileshd.communis.core.common.IdGenerator
 import io.github.akileshd.communis.core.database.CommunisDatabase
 import io.github.akileshd.communis.core.database.entity.ImageRefEntity
@@ -8,10 +9,11 @@ import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.NewImageRef
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 
 class RoomImageRefRepository @Inject constructor(
-    db: CommunisDatabase,
+    private val db: CommunisDatabase,
     private val clock: Clock,
     private val ids: IdGenerator,
 ) : ImageRefRepository {
@@ -37,4 +39,10 @@ class RoomImageRefRepository @Inject constructor(
     override suspend fun get(id: String): ImageRef? = images.getById(id)?.toDomain()
 
     override suspend fun deleteIfUnreferenced(id: String): Boolean = images.deleteIfUnreferenced(id) > 0
+
+    override suspend fun allIds(): Set<String> = images.allIds().toSet()
+
+    override suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String> = db.withTransaction {
+        images.unreferencedIdsCreatedBefore(before.toEpochMilli()).filter { images.deleteIfUnreferenced(it) > 0 }
+    }
 }

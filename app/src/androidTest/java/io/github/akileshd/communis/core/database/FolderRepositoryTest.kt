@@ -103,4 +103,20 @@ class FolderRepositoryTest {
         assertNotNull(entries.getEntry(e.id))
         assertTrue(folders.observeFolderIdsForEntry(e.id).first().isEmpty())
     }
+
+    @Test fun summariesCountEntriesAndIncludeEmptyFolders() = runTest {
+        val a = folder("A")
+        val b = folder("B")
+        val e1 = entry("one")
+        val e2 = entry("two")
+        folders.addEntry(e1.id, a.id)
+        folders.addEntry(e2.id, a.id)
+        folders.addEntry(e1.id, b.id)
+        folders.removeEntry(e1.id, b.id)
+        val summaries = folders.observeFolderSummaries().first()
+        assertEquals(listOf(a.id to 2, b.id to 0), summaries.map { it.folder.id to it.entryCount })
+        assertEquals(a, folders.observeFolder(a.id).first())
+        folders.delete(a.id)
+        assertEquals(null, folders.observeFolder(a.id).first())
+    }
 }
