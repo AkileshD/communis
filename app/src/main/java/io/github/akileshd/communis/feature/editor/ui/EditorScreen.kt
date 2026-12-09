@@ -47,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
 import io.github.akileshd.communis.feature.editor.domain.CoverChoice
 import java.time.LocalDate
@@ -158,7 +158,7 @@ fun EditorScreen(
             ) {
                 IconButton(onClick = onClose) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_close),
+                        imageVector = CommunisIcons.Close,
                         contentDescription = stringResource(R.string.editor_close),
                         modifier = Modifier.size(CommunisTheme.sizes.icon),
                     )

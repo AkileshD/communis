@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
@@ -112,7 +112,7 @@ fun SeeAllCard(count: Int, width: Dp, height: Dp, onClick: () -> Unit, modifier:
             verticalArrangement = Arrangement.Bottom,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_arrow_forward),
+                imageVector = CommunisIcons.Arrow,
                 contentDescription = null,
                 modifier = Modifier.size(CommunisTheme.sizes.icon),
             )

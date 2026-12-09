@@ -40,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
 import io.github.akileshd.communis.core.designsystem.component.PinnedCard
@@ -176,7 +177,7 @@ private fun Header(onOpenProfile: () -> Unit) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_profile),
+                    imageVector = CommunisIcons.Profile,
                     contentDescription = stringResource(R.string.nav_profile),
                     modifier = Modifier.size(CommunisTheme.sizes.icon),
                 )
@@ -229,7 +230,7 @@ private fun KeepWriting(draft: DraftUi, onClick: () -> Unit, modifier: Modifier 
                 )
             }
             Icon(
-                painter = painterResource(R.drawable.ic_arrow_forward),
+                imageVector = CommunisIcons.Arrow,
                 contentDescription = null,
                 modifier = Modifier.size(CommunisTheme.sizes.icon),
             )

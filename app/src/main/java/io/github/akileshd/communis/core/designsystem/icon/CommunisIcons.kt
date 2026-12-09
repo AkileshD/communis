@@ -1,0 +1,104 @@
+package io.github.akileshd.communis.core.designsystem.icon
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import io.github.akileshd.communis.core.designsystem.CommunisTheme
+
+/**
+ * The app's one icon set (DECISIONS.md #82, DESIGN.md → Icons): 24-unit viewport, 20-unit live
+ * area, 1.5 stroke, square caps, miter joins, no fills (except the "more" dots). Drawn at 22 dp in
+ * 48 dp targets and tinted by `Icon`. No Material icons anywhere.
+ */
+object CommunisIcons {
+    val Home: ImageVector = lineIcon("Home", "M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z")
+    val Search: ImageVector = lineIcon("Search", circle(11f, 11f, 6.25f) + "m15.5 15.5 4.5 4.5")
+    val Archive: ImageVector = lineIcon("Archive", "M3.75 4.75h16.5v4.5H3.75zM5.25 9.25v10h13.5v-10M10 13h4")
+    val Profile: ImageVector = lineIcon("Profile", circle(12f, 8.5f, 3.75f) + "M4.75 20c.9-3.6 3.8-5.5 7.25-5.5s6.35 1.9 7.25 5.5")
+    val Plus: ImageVector = lineIcon("Plus", PLUS)
+
+    /** The (+) create button's plus: heavier stroke. */
+    val PlusBold: ImageVector = lineIcon("PlusBold", PLUS, stroke = BOLD_STROKE)
+    val Back: ImageVector = lineIcon("Back", "M15 5l-7 7 7 7")
+    val Pin: ImageVector = lineIcon("Pin", "M9 4h6l-1 5 3 3v1.5H7V12l3-3zM12 13.5V20")
+    val More: ImageVector = ImageVector.Builder("More", SIZE.dp, SIZE.dp, SIZE, SIZE).apply {
+        addPath(
+            pathData = addPathNodes(circle(6f, 12f, DOT) + circle(12f, 12f, DOT) + circle(18f, 12f, DOT)),
+            fill = SolidColor(Color.Black),
+        )
+    }.build()
+    val Pencil: ImageVector = lineIcon("Pencil", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4")
+    val Calendar: ImageVector = lineIcon("Calendar", "M4.75 6.25h14.5v13H4.75zM4.75 10.25h14.5M8.5 4v3.5M15.5 4v3.5")
+
+    /** Added in the same style for the editor and See all (DECISIONS.md #82). */
+    val Close: ImageVector = lineIcon("Close", "M6 6l12 12M18 6 6 18")
+    val Arrow: ImageVector = lineIcon("Arrow", "M5 12h14M13 6l6 6-6 6")
+
+    internal val all: List<ImageVector>
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow)
+
+    private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
+        ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {
+            addPath(
+                pathData = addPathNodes(path),
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = stroke,
+                strokeLineCap = StrokeCap.Square,
+                strokeLineJoin = StrokeJoin.Miter,
+                strokeLineMiter = MITER_LIMIT,
+            )
+        }.build()
+
+    /** A closed circle as two arcs, starting at its right edge. */
+    private fun circle(cx: Float, cy: Float, r: Float): String =
+        "M${cx + r} ${cy}a$r $r 0 1 1 ${-2 * r} 0a$r $r 0 1 1 ${2 * r} 0z"
+
+    private const val SIZE = 24f
+    private const val STROKE = 1.5f
+    private const val BOLD_STROKE = 2.25f
+    private const val DOT = 1.5f
+    private const val MITER_LIMIT = 4f
+    private const val PLUS = "M12 5v14M5 12h14"
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun CommunisIconsPreview() {
+    CommunisTheme {
+        Row(Modifier.padding(CommunisTheme.spacing.xs)) {
+            CommunisIcons.all.forEach { icon ->
+                Box(Modifier.size(CommunisTheme.sizes.touchTarget), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = CommunisTheme.palette.ink, modifier = Modifier.size(CommunisTheme.sizes.icon))
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CommunisIconsDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        Row(Modifier.padding(CommunisTheme.spacing.xs)) {
+            CommunisIcons.all.forEach { icon ->
+                Box(Modifier.size(CommunisTheme.sizes.touchTarget), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = CommunisTheme.palette.ink, modifier = Modifier.size(CommunisTheme.sizes.icon))
+                }
+            }
+        }
+    }
+}
