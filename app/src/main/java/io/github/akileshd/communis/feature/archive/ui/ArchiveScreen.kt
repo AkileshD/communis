@@ -186,7 +186,7 @@ fun ArchiveScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         items(state.pinned, key = { it.id }) { entry ->
-                            PinnedChip(entry, CoverSection.ARCHIVE, onClick = { onOpenEntry(entry.id) })
+                            PinnedChip(entry, CoverSection.ARCHIVE, onClick = { onOpenEntry(entry.id) }, large = true)
                         }
                     }
                 }
@@ -198,10 +198,9 @@ fun ArchiveScreen(
                     state.folders.forEach { folder -> FolderRow(folder, onClick = { onOpenFolder(folder.id) }) }
                 }
 
-                SectionRow(stringResource(R.string.archive_on_this_day))
-                if (state.onThisDay.isEmpty()) {
-                    Note(stringResource(R.string.archive_on_this_day_empty))
-                } else {
+                // Only shown when something happened on this day (#104).
+                if (state.onThisDay.isNotEmpty()) {
+                    SectionRow(stringResource(R.string.archive_on_this_day))
                     state.onThisDay.forEach { item -> OnThisDayRow(item, onClick = { onOpenEntry(item.entry.id) }) }
                 }
             }
@@ -240,17 +239,17 @@ private fun FolderRow(folder: FolderRowUi, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = CommunisTheme.sizes.touchTarget + CommunisTheme.spacing.xs)
+            .heightIn(min = CommunisTheme.sizes.folderRowHeight)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = "${folder.name}, $countLabel" }
             .padding(horizontal = CommunisTheme.spacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.icon))
+        Icon(CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.folderIcon))
         Spacer(Modifier.width(CommunisTheme.spacing.md))
         Text(
             folder.name,
-            style = CommunisTheme.type.cardTitle,
+            style = CommunisTheme.typography.titleMedium,
             color = palette.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

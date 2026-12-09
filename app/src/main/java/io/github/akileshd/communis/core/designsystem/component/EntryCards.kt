@@ -196,15 +196,22 @@ fun SeeAllCard(count: Int, coverWidth: Dp, coverHeight: Dp, onClick: () -> Unit,
 
 /** Pinned row chip (DESIGN.md → Cards): Raised, 8 dp corners, chip stroke, small cover, title. */
 @Composable
-fun PinnedChip(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PinnedChip(
+    entry: EntryCardUi,
+    section: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Archive's bigger chip (#104); Home keeps the compact one. */
+    large: Boolean = false,
+) {
     val label = entry.label()
     val sizes = CommunisTheme.sizes
     val shape = CommunisTheme.shapeTokens.chip
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .heightIn(min = sizes.pinnedChipHeight)
-            .widthIn(max = sizes.pinnedChipMaxWidth)
+            .heightIn(min = if (large) sizes.pinnedChipLargeHeight else sizes.pinnedChipHeight)
+            .widthIn(max = if (large) sizes.pinnedChipLargeMaxWidth else sizes.pinnedChipMaxWidth)
             .openEntry(entry.id, section, label, interaction, onClick)
             .clip(shape)
             .border(BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke), shape)
@@ -218,13 +225,19 @@ fun PinnedChip(entry: EntryCardUi, section: String, onClick: () -> Unit, modifie
             titleSize = CoverTitle.None,
             modifier = Modifier
                 .sharedCover(coverKey(section, entry.id))
-                .size(sizes.pinnedCoverWidth, sizes.pinnedCoverHeight)
+                .then(
+                    if (large) {
+                        Modifier.size(sizes.pinnedCoverLargeWidth, sizes.pinnedCoverLargeHeight)
+                    } else {
+                        Modifier.size(sizes.pinnedCoverWidth, sizes.pinnedCoverHeight)
+                    },
+                )
                 .coverFrame(CommunisTheme.shapeTokens.chipCover),
         )
-        Spacer(Modifier.width(CommunisTheme.spacing.sm))
+        Spacer(Modifier.width(if (large) CommunisTheme.spacing.md else CommunisTheme.spacing.sm))
         Text(
             text = label,
-            style = CommunisTheme.type.chipTitle,
+            style = if (large) CommunisTheme.type.cardTitle else CommunisTheme.type.chipTitle,
             color = CommunisTheme.palette.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
