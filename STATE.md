@@ -64,7 +64,7 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Open questions #36 (undo window with TalkBack) and #37 (empty Pinned note in Archive).
+1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Open question #36 (undo window with TalkBack).
 2. **Phase 4 Find**: FTS search + filters. Needs open #16 (which filters for v1) answered first.
 
 ## Blockers / notes
