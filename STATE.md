@@ -5,7 +5,7 @@ _Update at the end of every session. Newest information at the top of each secti
 **Last updated:** 2026-12-09 · **Phase:** 3 (Organise) done; next is Phase 4 (Find)
 
 ## Done
-- **Undo bar** (#106): undo time follows accessibility settings (longer for TalkBack / "Time to take action"); close (X) button deletes at once. 118 unit tests, `check assembleDebug assembleRelease` ✅. **Not yet checked on the S25** (phone dropped off USB).
+- **Undo bar** (#106): undo time follows accessibility settings (longer for TalkBack / "Time to take action"); close (X) button deletes at once. 118 unit tests, `check assembleDebug assembleRelease` ✅. Checked on the S25: bar shows Deleted ‹title› · Undo · X; tapping X removes the entry at once; no crashes.
 - **Owner tweaks after Phase 3** (`DECISIONS.md` #103–104): Home avatar replaced by a light/dark switch (saved in DataStore, follows the system until first used, bar icons follow); Archive hides On this day when empty; bigger pinned chips and folder rows in Archive. 116 unit tests, `check assembleDebug assembleRelease` ✅; checked on the S25 in both themes (switch, restart keeps the choice, Archive); test data removed, phone left in dark.
 - **Phase 3 Organise** (`DECISIONS.md` #93–102; owner answers #2, #32, #33, #69 logged first):
   - Long press on any card → sheet: Pin/Unpin · Add to folder · Remove from ‹folder› (inside a folder) · Delete. Add-to-folder sheet: multi-select ticks + inline New folder. Entry view More: Edit · Add to folder · Delete.
@@ -65,7 +65,7 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Check the undo bar's close button on the phone (#106).
+1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. No open questions from Phase 3.
 2. **Phase 4 Find**: FTS search + filters. Needs open #16 (which filters for v1) answered first.
 
 ## Blockers / notes
