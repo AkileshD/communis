@@ -5,6 +5,7 @@ _Update at the end of every session. Newest information at the top of each secti
 **Last updated:** 2026-12-09 · **Phase:** 3 (Organise) done; next is Phase 4 (Find)
 
 ## Done
+- **Undo bar** (#106): undo time follows accessibility settings (longer for TalkBack / "Time to take action"); close (X) button deletes at once. 118 unit tests, `check assembleDebug assembleRelease` ✅. **Not yet checked on the S25** (phone dropped off USB).
 - **Owner tweaks after Phase 3** (`DECISIONS.md` #103–104): Home avatar replaced by a light/dark switch (saved in DataStore, follows the system until first used, bar icons follow); Archive hides On this day when empty; bigger pinned chips and folder rows in Archive. 116 unit tests, `check assembleDebug assembleRelease` ✅; checked on the S25 in both themes (switch, restart keeps the choice, Archive); test data removed, phone left in dark.
 - **Phase 3 Organise** (`DECISIONS.md` #93–102; owner answers #2, #32, #33, #69 logged first):
   - Long press on any card → sheet: Pin/Unpin · Add to folder · Remove from ‹folder› (inside a folder) · Delete. Add-to-folder sheet: multi-select ticks + inline New folder. Entry view More: Edit · Add to folder · Delete.
@@ -64,7 +65,7 @@ _Update at the end of every session. Newest information at the top of each secti
 - Nothing.
 
 ## Next
-1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Open question #36 (undo window with TalkBack).
+1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. Check the undo bar's close button on the phone (#106).
 2. **Phase 4 Find**: FTS search + filters. Needs open #16 (which filters for v1) answered first.
 
 ## Blockers / notes
@@ -85,6 +86,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-09 | Undo bar: accessibility-aware time + close button (#106); kept the empty Pinned note (#105). |
 | 2026-12-09 | Home light/dark switch replaces the avatar; Archive: On this day only when present, larger pinned chips and folder rows. |
 | 2026-12-09 | Part B: release build verified on the S25 (StrongBox); owner answers logged (#93–96); Phase 3 Organise (long-press sheet, folders, delete + undo, Archive, orphan sweep). 115 unit + 50 instrumented tests pass on the S25; OSV unchanged. |
 | 2026-12-09 | Part A visual restyle (Projector Home, custom icons, gentler entry view, bundled fonts, motion). Docs first (#79–92). 116 unit + 48 instrumented tests pass on the S25; debug installed. Logo assets untouched. |

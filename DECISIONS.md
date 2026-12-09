@@ -110,6 +110,7 @@ Format: one row per decision, newest last. When an open question is answered, mo
 | 103 | 2026-12-09 | Home header: the Profile avatar is **removed** (Profile stays in the bottom bar) and replaced by a **light/dark switch** in the same 40 dp Raised circle: sun icon in dark (tap → light), moon in light (tap → dark). The choice is saved in DataStore (`theme_mode`: SYSTEM / LIGHT / DARK); the app follows the system until the first tap, then keeps the chosen theme across restarts. Status and navigation bar icons follow the app's theme. Supersedes #88 | Owner's request |
 | 104 | 2026-12-09 | Archive: **On this day is hidden when nothing matches** (no empty note). Pinned chips there are a size up (72 dp chip, 46×60 cover, card-title text, up to 260 dp wide) and folder rows are 64 dp tall with a 26 dp icon and 16 sp names; Home keeps its compact chips | Owner's request |
 | 105 | 2026-12-09 | Archive → Pinned keeps its one-line note ("Pin an entry to keep it here.") when nothing is pinned; the section is not hidden | Owner's answer (closes open #37) |
+| 106 | 2026-12-09 | Undo bar: the 8 s window is **lengthened by the user's accessibility settings** (Android 10+: `AccessibilityManager.getRecommendedTimeoutMillis`, i.e. "Time to take action" and screen readers; Android 8–9: double while TalkBack is on; never shorter than 8 s). The bar gets a **close (X)** button (our Close icon, labelled "Close and delete now"): it hides the bar and deletes at once, since closing means no undo is wanted | Owner's answer (closes open #36) |
 
 ## Open questions
 Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can wait for their phase.
@@ -157,5 +158,5 @@ Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can
 33. ~~Orphaned images~~ → startup sweep (#96, #99).
 34. Release signing: no `keystore.properties` on the Mac yet, so release APKs build unsigned. Create the release keystore now or before the first GitHub Release?
 35. Light theme: keep as provisional (#86) or tune after the owner tries it; which theme is the default? (Now: follows the system until the Home switch is used, #103.)
-36. Undo window is a fixed 8 s (#100). Lengthen it when TalkBack or a longer accessibility timeout is on (Android's recommended-timeout API)?
+36. ~~Undo window and accessibility~~ → longer when settings ask for it, plus a close button (#106).
 37. ~~Archive empty Pinned~~ → keep the note (#105).
