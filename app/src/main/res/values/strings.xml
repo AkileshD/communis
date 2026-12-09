@@ -95,6 +95,9 @@
     <string name="dbfail_body">Something went wrong while opening it. Nothing was deleted.</string>
     <string name="dbfail_retry">Try again</string>
 
+    <string name="theme_switch_to_light">Switch to light theme</string>
+    <string name="theme_switch_to_dark">Switch to dark theme</string>
+
     <!-- Organise (Phase 3) -->
     <string name="action_pin">Pin</string>
     <string name="action_unpin">Unpin</string>
@@ -131,7 +134,6 @@
     <string name="archive_folders">Folders</string>
     <string name="archive_folders_empty">No folders yet.</string>
     <string name="archive_on_this_day">On this day</string>
-    <string name="archive_on_this_day_empty">Nothing from this day yet.</string>
     <plurals name="ago_years">
         <item quantity="one">%1$d year ago</item>
         <item quantity="other">%1$d years ago</item>

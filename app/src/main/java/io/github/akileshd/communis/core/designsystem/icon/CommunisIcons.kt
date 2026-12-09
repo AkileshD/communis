@@ -50,10 +50,16 @@ object CommunisIcons {
     /** Phase 3 additions in the same style: folder picker tick, folder, delete. */
     val Check: ImageVector = lineIcon("Check", "M5 12.5l4.5 4.5L19 7.5")
     val Folder: ImageVector = lineIcon("Folder", "M3.75 5.75h6l2 2.5h8.5v10H3.75z")
+    /** Home header light/dark switch: shows the theme you'd switch to. */
+    val Sun: ImageVector = lineIcon(
+        "Sun",
+        circle(12f, 12f, 4f) + "M12 2.75v2M12 19.25v2M2.75 12h2M19.25 12h2M5.46 5.46l1.42 1.42M17.12 17.12l1.42 1.42M5.46 18.54l1.42-1.42M17.12 6.88l1.42-1.42",
+    )
+    val Moon: ImageVector = lineIcon("Moon", "M20 14.5A8 8 0 1 1 9.5 4a7.5 7.5 0 0 0 10.5 10.5z")
     val Trash: ImageVector = lineIcon("Trash", "M4.75 7h14.5M9.5 7V4.75h5V7M6.25 7l1 12.25h9.5l1-12.25M10.25 10.5v5.5M13.75 10.5v5.5")
 
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

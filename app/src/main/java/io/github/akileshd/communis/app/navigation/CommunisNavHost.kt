@@ -51,7 +51,6 @@ fun CommunisNavHost(
                     HomeDestination(
                         onOpenEntry = openEntry,
                         onSeeAll = { navController.navigate(AllEntriesRoute) },
-                        onOpenProfile = { navController.navigateToTab(ProfileRoute) },
                         onResumeDraft = { draft -> navController.navigate(EditorRoute(entryId = draft.entryId, draftId = draft.id)) },
                     )
                 }

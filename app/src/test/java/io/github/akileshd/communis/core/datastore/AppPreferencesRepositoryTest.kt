@@ -36,4 +36,13 @@ class AppPreferencesRepositoryTest {
         repo.setImageSearchEnabled(false)
         assertEquals(AppPreferences(appLockEnabled = true, imageSearchEnabled = false), repo.preferences.first())
     }
+
+    @Test fun themeFollowsSystemUntilChosen() = runTest(UnconfinedTestDispatcher()) {
+        val repo = repository(File(tmp.root, "c.preferences_pb"))
+        assertEquals(ThemeMode.SYSTEM, repo.preferences.first().themeMode)
+        repo.setThemeMode(ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, repo.preferences.first().themeMode)
+        repo.setThemeMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, repo.preferences.first().themeMode)
+    }
 }
