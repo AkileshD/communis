@@ -25,7 +25,7 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
  */
 object CommunisIcons {
     val Home: ImageVector = lineIcon("Home", "M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z")
-    val Search: ImageVector = lineIcon("Search", circle(11f, 11f, 6.25f) + "m15.5 15.5 4.5 4.5")
+    val Search: ImageVector = lineIcon("Search", circle(11f, 11f, 6.25f) + "M15.5 15.5l4.5 4.5")
     val Archive: ImageVector = lineIcon("Archive", "M3.75 4.75h16.5v4.5H3.75zM5.25 9.25v10h13.5v-10M10 13h4")
     val Profile: ImageVector = lineIcon("Profile", circle(12f, 8.5f, 3.75f) + "M4.75 20c.9-3.6 3.8-5.5 7.25-5.5s6.35 1.9 7.25 5.5")
     val Plus: ImageVector = lineIcon("Plus", PLUS)
