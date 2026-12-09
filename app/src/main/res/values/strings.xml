@@ -15,7 +15,6 @@
     <string name="screen_archive">Archive</string>
     <string name="screen_profile">Profile</string>
     <string name="screen_placeholder">Nothing here yet.</string>
-    <string name="archive_coming">Pinned entries, folders and On this day will live here.</string>
     <string name="profile_settings">Settings</string>
     <string name="profile_settings_empty">Nothing to set yet.</string>
 
@@ -95,4 +94,50 @@
     <string name="dbfail_title">Couldn\'t open your journal</string>
     <string name="dbfail_body">Something went wrong while opening it. Nothing was deleted.</string>
     <string name="dbfail_retry">Try again</string>
+
+    <!-- Organise (Phase 3) -->
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_add_to_folder">Add to folder</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_remove_from_folder">Remove from %1$s</string>
+    <string name="action_more_for">More for %1$s</string>
+    <string name="deleted_message">Deleted %1$s</string>
+    <string name="deleted_untitled">Entry deleted</string>
+    <string name="undo">Undo</string>
+    <string name="delete_failed">Couldn\'t delete that entry. It\'s still in your journal.</string>
+    <string name="folders_sheet_title">Add to folder</string>
+    <string name="folders_new">New folder</string>
+    <string name="folders_done">Done</string>
+    <string name="folder_in">In this folder</string>
+    <string name="folder_not_in">Not in this folder</string>
+    <string name="folder_name_title_new">New folder</string>
+    <string name="folder_name_title_rename">Rename folder</string>
+    <string name="folder_name_hint">Name</string>
+    <string name="folder_name_create">Create</string>
+    <string name="folder_name_save">Rename</string>
+    <string name="folder_name_cancel">Cancel</string>
+    <string name="folder_name_blank">Give it a name.</string>
+    <string name="folder_name_too_long">Keep it under 50 characters.</string>
+    <string name="folder_name_duplicate">You already have a folder with that name.</string>
+    <string name="folder_rename">Rename</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_delete_title">Delete %1$s?</string>
+    <string name="folder_delete_body">The folder goes; its entries stay in your journal.</string>
+    <string name="folder_delete_confirm">Delete</string>
+    <string name="folder_empty">Nothing here yet. Long-press an entry and choose Add to folder.</string>
+    <string name="folder_missing">This folder no longer exists.</string>
+    <string name="archive_pinned_empty">Pin an entry to keep it here.</string>
+    <string name="archive_folders">Folders</string>
+    <string name="archive_folders_empty">No folders yet.</string>
+    <string name="archive_on_this_day">On this day</string>
+    <string name="archive_on_this_day_empty">Nothing from this day yet.</string>
+    <plurals name="ago_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
+    <plurals name="ago_months">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
 </resources>

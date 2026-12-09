@@ -46,6 +46,8 @@ object CoverSection {
     const val PINNED = "pinned"
     const val ALL = "all"
     const val GRID = "grid"
+    const val ARCHIVE = "archive"
+    const val FOLDER = "folder"
 }
 
 private val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }

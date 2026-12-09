@@ -56,7 +56,7 @@ import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
 import io.github.akileshd.communis.core.designsystem.component.PinnedChip
 import io.github.akileshd.communis.core.designsystem.component.RecentCard
-import io.github.akileshd.communis.core.designsystem.component.SectionLabel
+import io.github.akileshd.communis.core.designsystem.component.SectionRow
 import io.github.akileshd.communis.core.designsystem.component.SeeAllCard
 import io.github.akileshd.communis.core.designsystem.component.agoText
 import io.github.akileshd.communis.core.designsystem.component.previewCards
@@ -248,21 +248,6 @@ private fun Avatar(onClick: () -> Unit) {
 }
 
 /** Caps label on the left, optional trailing content (See all, a count) on the right. */
-@Composable
-private fun SectionRow(title: String, trailing: @Composable () -> Unit = {}) {
-    val spacing = CommunisTheme.spacing
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.lg, bottom = spacing.xs)
-            .heightIn(min = spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SectionLabel(text = title, modifier = Modifier.weight(1f).semantics { heading() })
-        trailing()
-    }
-}
-
 @Composable
 private fun SeeAllLink(onClick: () -> Unit) {
     Box(

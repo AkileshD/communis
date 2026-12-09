@@ -13,9 +13,10 @@ import androidx.navigation.compose.composable
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.motion.CoverTransitions
 import io.github.akileshd.communis.core.designsystem.motion.ProvideDestinationScope
-import io.github.akileshd.communis.feature.archive.ui.ArchiveScreen
+import io.github.akileshd.communis.feature.archive.ui.ArchiveRoute as ArchiveDestination
 import io.github.akileshd.communis.feature.editor.ui.EditorRoute as EditorDestination
 import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestination
+import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDestination
 import io.github.akileshd.communis.feature.home.ui.AllEntriesRoute as AllEntriesDestination
 import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
 import io.github.akileshd.communis.feature.profile.ui.ProfileScreen
@@ -56,7 +57,25 @@ fun CommunisNavHost(
                 }
             }
             composable<SearchRoute> { SearchScreen() }
-            composable<ArchiveRoute> { ArchiveScreen() }
+            composable<ArchiveRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    ArchiveDestination(
+                        onOpenEntry = openEntry,
+                        onOpenFolder = { id -> navController.navigate(FolderRoute(id)) },
+                    )
+                }
+            }
+            composable<FolderRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    FolderDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
             composable<ProfileRoute> { ProfileScreen() }
             composable<AllEntriesRoute>(
                 exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },

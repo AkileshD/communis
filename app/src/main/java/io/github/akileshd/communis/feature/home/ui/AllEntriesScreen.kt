@@ -43,10 +43,11 @@ import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
 import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 @Immutable
@@ -57,9 +58,11 @@ data class AllEntriesUiState(val loading: Boolean, val entries: List<EntryCardUi
 class AllEntriesViewModel @Inject constructor(
     entries: EntryRepository,
     images: ImageStore,
+    deletion: EntryDeletion,
 ) : ViewModel() {
-    val uiState: StateFlow<AllEntriesUiState> = entries.observeEntries(EntrySort.EXPERIENCED_ON)
-        .map { list -> AllEntriesUiState(loading = false, entries = list.map(images::cardFor)) }
+    val uiState: StateFlow<AllEntriesUiState> = combine(entries.observeEntries(EntrySort.EXPERIENCED_ON), deletion.hidden) { list, hidden ->
+        AllEntriesUiState(loading = false, entries = list.filterNot { it.id in hidden }.map(images::cardFor))
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllEntriesUiState(true, emptyList()))
 }
 

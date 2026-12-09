@@ -1,26 +1,338 @@
 package io.github.akileshd.communis.feature.archive.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
-import io.github.akileshd.communis.core.designsystem.component.PlaceholderScreen
+import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
+import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
+import io.github.akileshd.communis.core.designsystem.component.PinnedChip
+import io.github.akileshd.communis.core.designsystem.component.SectionRow
+import io.github.akileshd.communis.core.designsystem.component.previewCards
+import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.CoverSection
+import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.cardFor
+import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.FolderSummary
+import io.github.akileshd.communis.domain.model.OnThisDay
+import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.repository.FolderRepository
+import io.github.akileshd.communis.domain.usecase.EntryDeletion
+import io.github.akileshd.communis.feature.folders.ui.FolderNameDialog
+import io.github.akileshd.communis.feature.folders.ui.FolderNameError
+import io.github.akileshd.communis.feature.folders.ui.toError
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
-/** Shell until Phase 3 adds Pinned, Folders and On this day (DECISIONS.md #59, #67). */
+@Immutable
+data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
+
+@Immutable
+data class FolderRowUi(val id: String, val name: String, val count: Int)
+
+sealed interface ArchiveUiState {
+    data object Loading : ArchiveUiState
+    data object Error : ArchiveUiState
+
+    @Immutable
+    data class Ready(
+        val pinned: List<EntryCardUi>,
+        val folders: List<FolderRowUi>,
+        val onThisDay: List<OnThisDayUi>,
+    ) : ArchiveUiState
+}
+
+/** Archive tab (DECISIONS.md #59, #67): Pinned, Folders, On this day. */
+@HiltViewModel
+class ArchiveViewModel @Inject constructor(
+    entries: EntryRepository,
+    private val folders: FolderRepository,
+    images: ImageStore,
+    deletion: EntryDeletion,
+    clock: Clock,
+    zone: ZoneId,
+) : ViewModel() {
+    private val today: LocalDate = clock.instant().atZone(zone).toLocalDate()
+
+    val uiState: StateFlow<ArchiveUiState> = combine(
+        entries.observePinned(),
+        folders.observeFolderSummaries(),
+        entries.observeEntries(EntrySort.EXPERIENCED_ON),
+        deletion.hidden,
+    ) { pinned, summaries, all, hidden ->
+        ArchiveUiState.Ready(
+            pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
+            folders = summaries.map(FolderSummary::toRow),
+            onThisDay = OnThisDay.select(all.filterNot { it.id in hidden }, today)
+                .map { OnThisDayUi(images.cardFor(it), OnThisDay.ago(it.experiencedOn, today)) },
+        ) as ArchiveUiState
+    }
+        .catch { emit(ArchiveUiState.Error) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ArchiveUiState.Loading)
+
+    suspend fun createFolder(name: String): FolderNameError? = folders.create(name).toError()
+
+    private companion object {
+        const val STOP_MS = 5_000L
+    }
+}
+
+private fun FolderSummary.toRow() = FolderRowUi(folder.id, folder.name, entryCount)
+
 @Composable
-fun ArchiveScreen(modifier: Modifier = Modifier) {
-    PlaceholderScreen(
-        title = stringResource(R.string.screen_archive),
-        note = stringResource(R.string.archive_coming),
-        modifier = modifier.statusBarsPadding(),
+fun ArchiveRoute(
+    onOpenEntry: (String) -> Unit,
+    onOpenFolder: (String) -> Unit,
+    viewModel: ArchiveViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true })
+    if (naming) {
+        FolderNameDialog(
+            title = stringResource(R.string.folder_name_title_new),
+            confirmLabel = stringResource(R.string.folder_name_create),
+            initial = "",
+            onSubmit = viewModel::createFolder,
+            onDismiss = { naming = false },
+        )
+    }
+}
+
+@Composable
+fun ArchiveScreen(
+    state: ArchiveUiState,
+    onOpenEntry: (String) -> Unit,
+    onOpenFolder: (String) -> Unit,
+    onNewFolder: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = CommunisTheme.spacing
+    Column(
+        modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = stringResource(R.string.screen_archive),
+            style = CommunisTheme.typography.displaySmall,
+            color = CommunisTheme.palette.ink,
+            modifier = Modifier
+                .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.lg)
+                .semantics { heading() },
+        )
+        when (state) {
+            ArchiveUiState.Loading -> Unit
+            ArchiveUiState.Error -> Note(stringResource(R.string.dbfail_body))
+            is ArchiveUiState.Ready -> {
+                SectionRow(stringResource(R.string.home_pinned))
+                if (state.pinned.isEmpty()) {
+                    Note(stringResource(R.string.archive_pinned_empty))
+                } else {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = spacing.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        items(state.pinned, key = { it.id }) { entry ->
+                            PinnedChip(entry, CoverSection.ARCHIVE, onClick = { onOpenEntry(entry.id) })
+                        }
+                    }
+                }
+
+                SectionRow(stringResource(R.string.archive_folders)) { NewFolderLink(onNewFolder) }
+                if (state.folders.isEmpty()) {
+                    Note(stringResource(R.string.archive_folders_empty))
+                } else {
+                    state.folders.forEach { folder -> FolderRow(folder, onClick = { onOpenFolder(folder.id) }) }
+                }
+
+                SectionRow(stringResource(R.string.archive_on_this_day))
+                if (state.onThisDay.isEmpty()) {
+                    Note(stringResource(R.string.archive_on_this_day_empty))
+                } else {
+                    state.onThisDay.forEach { item -> OnThisDayRow(item, onClick = { onOpenEntry(item.entry.id) }) }
+                }
+            }
+        }
+        Spacer(Modifier.height(spacing.xl))
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text = text,
+        style = CommunisTheme.typography.bodyMedium,
+        color = CommunisTheme.palette.muted,
+        modifier = Modifier.padding(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.xs),
     )
+}
+
+@Composable
+private fun NewFolderLink(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = CommunisTheme.sizes.touchTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = CommunisTheme.spacing.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(stringResource(R.string.folders_new), style = CommunisTheme.type.link, color = CommunisTheme.palette.accentText)
+    }
+}
+
+@Composable
+private fun FolderRow(folder: FolderRowUi, onClick: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val countLabel = pluralStringResource(R.plurals.home_entry_count, folder.count, folder.count)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = CommunisTheme.sizes.touchTarget + CommunisTheme.spacing.xs)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "${folder.name}, $countLabel" }
+            .padding(horizontal = CommunisTheme.spacing.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.icon))
+        Spacer(Modifier.width(CommunisTheme.spacing.md))
+        Text(
+            folder.name,
+            style = CommunisTheme.type.cardTitle,
+            color = palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(folder.count.toString(), style = CommunisTheme.type.metaLarge, color = palette.faint)
+    }
+}
+
+@Composable
+private fun OnThisDayRow(item: OnThisDayUi, onClick: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val format = rememberDateFormatter()
+    val ago = when (val a = item.ago) {
+        is OnThisDay.Ago.Years -> pluralStringResource(R.plurals.ago_years, a.n, a.n)
+        is OnThisDay.Ago.Months -> pluralStringResource(R.plurals.ago_months, a.n, a.n)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CommunisTheme.spacing.gutter - CommunisTheme.spacing.thumbGap / 2, vertical = CommunisTheme.spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EntryThumbnail(item.entry, CoverSection.ARCHIVE, onClick = onClick)
+        Spacer(Modifier.width(CommunisTheme.spacing.sm))
+        Column(
+            Modifier
+                .weight(1f)
+                .clickable(role = Role.Button, onClick = onClick),
+        ) {
+            Text(
+                item.entry.title ?: stringResource(R.string.entry_untitled),
+                style = CommunisTheme.type.cardTitle,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "$ago · ${format.format(item.entry.experiencedOn)}",
+                style = CommunisTheme.type.meta,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun previewState(): ArchiveUiState.Ready {
+    val cards = previewCards()
+    return ArchiveUiState.Ready(
+        pinned = cards.take(2),
+        folders = listOf(FolderRowUi("a", "Anime", 12), FolderRowUi("b", "Films with my sister", 4), FolderRowUi("c", "Rewatch", 0)),
+        onThisDay = listOf(
+            OnThisDayUi(cards.first(), OnThisDay.Ago.Years(1)),
+            OnThisDayUi(cards.last(), OnThisDay.Ago.Months(3)),
+        ),
+    )
+}
+
+@Preview(showBackground = true, heightDp = 760)
+@Composable
+private fun ArchiveScreenPreview() {
+    CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) { ArchiveScreen(previewState(), {}, {}, {}) }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 760, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ArchiveScreenDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        Surface(color = CommunisTheme.palette.background) { ArchiveScreen(previewState(), {}, {}, {}) }
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
-private fun ArchiveScreenPreview() {
-    CommunisTheme { ArchiveScreen() }
+private fun ArchiveScreenEmptyPreview() {
+    CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) {
+            ArchiveScreen(ArchiveUiState.Ready(emptyList(), emptyList(), emptyList()), {}, {}, {})
+        }
+    }
 }

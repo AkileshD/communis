@@ -47,8 +47,13 @@ object CommunisIcons {
     val Close: ImageVector = lineIcon("Close", "M6 6l12 12M18 6 6 18")
     val Arrow: ImageVector = lineIcon("Arrow", "M5 12h14M13 6l6 6-6 6")
 
+    /** Phase 3 additions in the same style: folder picker tick, folder, delete. */
+    val Check: ImageVector = lineIcon("Check", "M5 12.5l4.5 4.5L19 7.5")
+    val Folder: ImageVector = lineIcon("Folder", "M3.75 5.75h6l2 2.5h8.5v10H3.75z")
+    val Trash: ImageVector = lineIcon("Trash", "M4.75 7h14.5M9.5 7V4.75h5V7M6.25 7l1 12.25h9.5l1-12.25M10.25 10.5v5.5M13.75 10.5v5.5")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

@@ -27,3 +27,7 @@ data class EntryRoute(val entryId: String)
 /** "See all" from Home. */
 @Serializable
 data object AllEntriesRoute
+
+/** One folder from Archive; property name matches FolderViewModel.ARG_FOLDER_ID. */
+@Serializable
+data class FolderRoute(val folderId: String)

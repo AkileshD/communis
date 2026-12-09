@@ -5,6 +5,7 @@ import io.github.akileshd.communis.domain.model.DraftContent
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.feature.home.ui.HomeUiState
 import io.github.akileshd.communis.feature.home.ui.HomeViewModel
+import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
 import io.github.akileshd.communis.testing.FakeImageStore
@@ -38,7 +39,7 @@ class HomeViewModelTest {
         repeat(12) { i -> entries.create(EntryContent("E$i", "body", LocalDate.of(2026, 1, 1).plusDays(i.toLong()))) }
         entries.create(EntryContent(null, "has image", LocalDate.of(2025, 1, 1), coverImageId = "00000000-0000-4000-8000-000000000001"))
         drafts.save(null, DraftContent(null, null, "**Unfinished** thought", LocalDate.of(2026, 2, 1)))
-        val vm = HomeViewModel(entries, drafts, FakeImageStore())
+        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         val s = vm.uiState.value as HomeUiState.Ready
@@ -52,7 +53,7 @@ class HomeViewModelTest {
     }
 
     @Test fun noDraftMeansNoKeepWriting() = runTest(dispatcher) {
-        val vm = HomeViewModel(entries, drafts, FakeImageStore())
+        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         val s = vm.uiState.value as HomeUiState.Ready

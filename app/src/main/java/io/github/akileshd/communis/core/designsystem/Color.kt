@@ -69,6 +69,8 @@ data class CommunisColors(
     val inverseSurface: Color,
     val onInverseSurface: Color,
     val inverseMeta: Color,
+    /** Action text (e.g. Undo) on [inverseSurface]. */
+    val inverseAccentText: Color,
 ) {
     /** Every text-on-background pair the UI uses; a unit test checks each is ≥ 4.5:1. */
     fun textPairs(): List<Triple<String, Color, Color>> = listOf(
@@ -84,6 +86,7 @@ data class CommunisColors(
         Triple("onAccent/accent", onAccent, accent),
         Triple("onInverse/inverse", onInverseSurface, inverseSurface),
         Triple("inverseMeta/inverse", inverseMeta, inverseSurface),
+        Triple("inverseAccent/inverse", inverseAccentText, inverseSurface),
     )
 
     companion object {
@@ -115,6 +118,7 @@ internal val DarkPalette = CommunisColors(
     inverseSurface = Palette.Ink,
     onInverseSurface = Palette.Night,
     inverseMeta = Palette.KeepWritingMetaDark,
+    inverseAccentText = Palette.MarigoldText,
 )
 
 internal val LightPalette = CommunisColors(
@@ -134,6 +138,7 @@ internal val LightPalette = CommunisColors(
     inverseSurface = Palette.PaperInk,
     onInverseSurface = Palette.Paper,
     inverseMeta = Palette.KeepWritingMetaLight,
+    inverseAccentText = Palette.Marigold,
 )
 
 internal val LocalCommunisColors = staticCompositionLocalOf { DarkPalette }
