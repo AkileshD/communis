@@ -26,13 +26,13 @@ Reject a screen if it has any of these:
 
 ## Key screens (direction only)
 - **Home** (decided layout, sorted by "experienced on", newest first), top to bottom:
-  1. Header: the wide logo on the left (see Logo), profile avatar on the right (opens Profile).
+  1. Header: the wide logo on the left (see Logo), light/dark switch on the right (sun in dark, moon in light; DECISIONS #103). Profile is reached from the bottom bar.
   2. **Recent:** horizontal row of large cards, about 35–40% of screen height, the last 10 entries, ending in a "See all" card that opens the full list.
   3. **Pinned:** small horizontal row; the section is absent (not empty) when nothing is pinned.
   4. **All entries:** horizontally scrollable strip of tiny cover thumbnails; tap opens the entry.
   5. **Keep writing:** small pop-up anchored near the bottom, above the bar, shown only when a draft exists; tap resumes the most recent draft.
   Card treatment: see Visual system → Cards.
-- **Archive:** sections Pinned, Folders, On this day (entries experienced on today's month/day in past months and years).
+- **Archive:** sections Pinned, Folders, On this day (entries experienced on today's month/day in past months and years). On this day appears only when something matches; pinned chips and folder rows are a size up from Home's (DECISIONS #104).
 - **Profile:** profile header plus Settings (Settings has no tab of its own).
 - **Default cover:** generated at draw time, never a stock placeholder: one of a small set of curated palettes (chosen deterministically per entry, stored in `defaultCoverKey`), a soft multi-stop gradient with a fine grain texture, and the entry title set in the display serif. Works in light and dark.
 - **Editor:** blank-page feel; formatting controls appear only when needed. Date chip for "experienced on". Autosaves a draft as you type; leaving without saving keeps the draft.
@@ -50,14 +50,14 @@ The owner's hand-drawn "communis" (white C, i and S; purple o; orange, green m's
 
 Use:
 - **Launcher icon:** adaptive icon, #111111 background, round logo as the foreground (disc = 72/108 of the layer, ring inside the 66 dp safe zone), a monochrome layer for themed icons. Also the splash screen icon.
-- **In the app:** the wide logo replaces any text wordmark. Home header: left-aligned at 20 dp from the edge, up to 96 dp tall (never taller than the header allows), the avatar on the right; it never overlaps the avatar's 48 dp target.
+- **In the app:** the wide logo replaces any text wordmark. Home header: left-aligned at 20 dp from the edge, up to 96 dp tall (never taller than the header allows), the light/dark switch on the right; it never overlaps the switch's 48 dp target.
 - **Contrast in both themes, naturally:** the logo must always stand apart from the background without glowing or neon. Light theme: the pill is the logo black on paper. Dark theme: the pill is a lifted warm grey (#262421), a step above Night, so it separates softly (`drawable-night-nodpi`).
 - Don't hand-edit the generated images; change the script and rerun it.
 
 ## Visual system ("Projector" Home with a gentler entry view; `DECISIONS.md` #79–86)
 Dark is the reference theme; light follows the same roles (provisional). Dynamic colour stays off.
 
-**Palette (dark):** Night `#0B0D10` (background) · Raised `#15181E` (chips, sheets, avatar) · Hairline `#1C2027` (rules, bar edge) · Chip stroke `#232831` · Ink `#F2F4F7` (titles, 17.7:1) · Reading `#DADDE2` (entry body, 14.3:1) · Muted `#A3ABB7` (section labels, 8.4:1) · Faint `#7F8794` (meta; the lowest colour allowed for text, 5.4:1) · Marigold `#F4C34F` (the only accent, 11.8:1) · On-accent `#0B0D10`.
+**Palette (dark):** Night `#0B0D10` (background) · Raised `#15181E` (chips, sheets, header switch) · Hairline `#1C2027` (rules, bar edge) · Chip stroke `#232831` · Ink `#F2F4F7` (titles, 17.7:1) · Reading `#DADDE2` (entry body, 14.3:1) · Muted `#A3ABB7` (section labels, 8.4:1) · Faint `#7F8794` (meta; the lowest colour allowed for text, 5.4:1) · Marigold `#F4C34F` (the only accent, 11.8:1) · On-accent `#0B0D10`.
 **Palette (light, provisional):** Paper `#F6F5F2` · Raised `#FFFFFF` · Hairline `#E4E2DC` · Chip stroke `#D9D6CF` · Ink `#0B0D10` · Reading `#1F242B` · Muted `#4A515C` · Faint `#5E6672` · accent as text `#7A5800`; the (+) button and the tab tick stay Marigold `#F4C34F` with `#0B0D10`. Keep writing uses Ink as its surface in both themes.
 Marigold is used for: the (+), the active tab tick, "See all", dates on the entry view, a pinned Pin. Everything else is greyscale so covers carry the colour. Hairlines replace shadows. Every text/background pair is checked ≥ 4.5:1 by a unit test.
 
@@ -92,5 +92,5 @@ Layouts must hold at 200% font scale.
 - Default covers: exact palettes and texture (style decided: palette-based textured gradient + title type).
 - In-app image library: source and licence.
 - Formatting controls: visible toolbar vs selection menu vs keyboard-attached bar (set is provisional: bold, italic, quote, list).
-- Profile avatar: what it shows before profile contents are decided (initial/monogram vs a plain mark).
+- ~~Profile avatar~~ → removed from Home; the header holds the light/dark switch (DECISIONS #103).
 - Light, dark, or both at launch; default theme (dark is the reference; light is provisional, #86).
