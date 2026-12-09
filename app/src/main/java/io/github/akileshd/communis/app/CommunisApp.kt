@@ -1,10 +1,13 @@
 package io.github.akileshd.communis.app
 
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +28,9 @@ import io.github.akileshd.communis.core.database.DatabaseOpenResult
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.BottomTab
 import io.github.akileshd.communis.core.designsystem.component.CommunisBottomBar
+import io.github.akileshd.communis.feature.folders.ui.CommunisSnackbarHost
+import io.github.akileshd.communis.feature.folders.ui.OrganiseHost
+import io.github.akileshd.communis.feature.folders.ui.OrganiseViewModel
 import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
 import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
 
@@ -48,12 +54,16 @@ fun CommunisApp(
 private fun AppShell(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    organise: OrganiseViewModel = hiltViewModel(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.toBottomTab()
+    val snackbars = remember { SnackbarHostState() }
 
     Scaffold(
         modifier = modifier,
+        // Above the bottom bar on tabs; above the gesture bar elsewhere.
+        snackbarHost = { CommunisSnackbarHost(snackbars, if (currentTab == null) Modifier.navigationBarsPadding() else Modifier) },
         containerColor = CommunisTheme.colors.background,
         contentColor = CommunisTheme.colors.onBackground,
         // Screens handle their own insets (full-bleed entry header, editor above the keyboard).
@@ -68,10 +78,13 @@ private fun AppShell(
             }
         },
     ) { innerPadding ->
-        CommunisNavHost(
-            navController = navController,
-            modifier = Modifier.padding(innerPadding),
-        )
+        // Long press, folder picker and delete/undo are available on every screen (DECISIONS.md #98).
+        OrganiseHost(organise, snackbars) {
+            CommunisNavHost(
+                navController = navController,
+                modifier = Modifier.padding(innerPadding),
+            )
+        }
     }
 }
 

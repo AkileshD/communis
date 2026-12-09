@@ -28,11 +28,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +72,9 @@ import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.designsystem.cover.DefaultCover
+import io.github.akileshd.communis.core.designsystem.component.CommunisMenu
+import io.github.akileshd.communis.core.designsystem.component.CommunisMenuItem
+import io.github.akileshd.communis.core.designsystem.component.LocalEntryActions
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
 import io.github.akileshd.communis.core.designsystem.motion.coverKey
@@ -92,7 +92,18 @@ fun EntryRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LightStatusBarIcons()
-    EntryScreen(state, onBack, onEdit, onTogglePin = viewModel::togglePin)
+    val actions = LocalEntryActions.current
+    EntryScreen(
+        state = state,
+        onBack = onBack,
+        onEdit = onEdit,
+        onTogglePin = viewModel::togglePin,
+        onAddToFolder = actions::addToFolder,
+        onDelete = { id, title ->
+            actions.delete(id, title)
+            onBack()
+        },
+    )
 }
 
 /** The hero field is dark in both themes, so status bar icons are light while the entry is shown. */
@@ -127,6 +138,8 @@ fun EntryScreen(
     onEdit: (String) -> Unit,
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddToFolder: (String) -> Unit = {},
+    onDelete: (String, String?) -> Unit = { _, _ -> },
 ) {
     val spacing = CommunisTheme.spacing
     Box(modifier.fillMaxSize()) {
@@ -147,7 +160,7 @@ fun EntryScreen(
                 Body(state)
             }
         }
-        Controls(state, onBack, onEdit, onTogglePin)
+        Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onDelete)
     }
 }
 
@@ -278,7 +291,14 @@ private fun Body(state: EntryUiState.Ready) {
 
 /** Back · Pin · More as 44 dp circles (Night at 35%) 16 dp from the edges, each in a 48 dp target. */
 @Composable
-private fun Controls(state: EntryUiState, onBack: () -> Unit, onEdit: (String) -> Unit, onTogglePin: () -> Unit) {
+private fun Controls(
+    state: EntryUiState,
+    onBack: () -> Unit,
+    onEdit: (String) -> Unit,
+    onTogglePin: () -> Unit,
+    onAddToFolder: (String) -> Unit,
+    onDelete: (String, String?) -> Unit,
+) {
     val sizes = CommunisTheme.sizes
     val edge = CommunisTheme.spacing.md - (sizes.touchTarget - sizes.heroControl) / 2
     Row(
@@ -301,25 +321,19 @@ private fun Controls(state: EntryUiState, onBack: () -> Unit, onEdit: (String) -
             var menuOpen by rememberSaveable { mutableStateOf(false) }
             Box {
                 RoundButton(CommunisIcons.More, stringResource(R.string.entry_more), onClick = { menuOpen = true })
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    shape = CommunisTheme.shapeTokens.chip,
-                    containerColor = CommunisTheme.palette.raised,
-                    border = BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.entry_edit), style = CommunisTheme.typography.bodyLarge) },
-                        leadingIcon = { Icon(CommunisIcons.Pencil, contentDescription = null, modifier = Modifier.size(sizes.icon)) },
-                        colors = MenuDefaults.itemColors(
-                            textColor = CommunisTheme.palette.ink,
-                            leadingIconColor = CommunisTheme.palette.muted,
-                        ),
-                        onClick = {
-                            menuOpen = false
-                            onEdit(state.id)
-                        },
-                    )
+                CommunisMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                    CommunisMenuItem(CommunisIcons.Pencil, stringResource(R.string.entry_edit), onClick = {
+                        menuOpen = false
+                        onEdit(state.id)
+                    })
+                    CommunisMenuItem(CommunisIcons.Folder, stringResource(R.string.action_add_to_folder), onClick = {
+                        menuOpen = false
+                        onAddToFolder(state.id)
+                    })
+                    CommunisMenuItem(CommunisIcons.Trash, stringResource(R.string.action_delete), destructive = true, onClick = {
+                        menuOpen = false
+                        onDelete(state.id, state.title)
+                    })
                 }
             }
         }

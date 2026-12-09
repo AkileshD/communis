@@ -13,6 +13,7 @@ import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.PlainText
+import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,16 +53,18 @@ class HomeViewModel @Inject constructor(
     entries: EntryRepository,
     drafts: DraftRepository,
     images: ImageStore,
+    deletion: EntryDeletion,
 ) : ViewModel() {
     val uiState: StateFlow<HomeUiState> = combine(
         entries.observeEntries(EntrySort.EXPERIENCED_ON),
         entries.observePinned(),
         drafts.observeLatest(),
-    ) { all, pinned, draft ->
-        val cards = all.map(images::cardFor)
+        deletion.hidden,
+    ) { all, pinned, draft, hidden ->
+        val cards = all.filterNot { it.id in hidden }.map(images::cardFor)
         HomeUiState.Ready(
             recent = cards.take(HomeUiState.RECENT_LIMIT),
-            pinned = pinned.map(images::cardFor),
+            pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
             all = cards,
             draft = draft?.toUi(),
         ) as HomeUiState

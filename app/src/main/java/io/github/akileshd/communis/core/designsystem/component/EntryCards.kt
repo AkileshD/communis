@@ -4,7 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -85,11 +88,31 @@ private fun Modifier.coverFrame(shape: Shape, edgeAlpha: Float = COVER_EDGE_ALPH
  * this card (DESIGN.md → Motion), with the 0.97 press scale.
  */
 @Composable
-private fun Modifier.openEntry(section: String, label: String, interaction: MutableInteractionSource, onClick: () -> Unit): Modifier {
+private fun Modifier.openEntry(
+    entryId: String,
+    section: String,
+    label: String,
+    interaction: MutableInteractionSource,
+    onClick: () -> Unit,
+): Modifier {
     val origin = LocalCoverOrigin.current
+    val actions = LocalEntryActions.current
+    val folder = LocalFolderContext.current
+    val haptics = LocalHapticFeedback.current
+    val moreLabel = stringResource(R.string.action_more_for, label)
     return this
         .pressScale(interaction)
-        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label) {
+        .combinedClickable(
+            interactionSource = interaction,
+            indication = null,
+            role = Role.Button,
+            onClickLabel = label,
+            onLongClickLabel = moreLabel,
+            onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                actions.openMenu(entryId, folder)
+            },
+        ) {
             origin.section = section
             onClick()
         }
@@ -106,7 +129,7 @@ fun RecentCard(entry: EntryCardUi, section: String, coverWidth: Dp, coverHeight:
     Column(
         modifier = modifier
             .width(coverWidth)
-            .openEntry(section, label, interaction, onClick)
+            .openEntry(entry.id, section, label, interaction, onClick)
             .semantics(mergeDescendants = true) {},
     ) {
         EntryCover(
@@ -182,7 +205,7 @@ fun PinnedChip(entry: EntryCardUi, section: String, onClick: () -> Unit, modifie
         modifier = modifier
             .heightIn(min = sizes.pinnedChipHeight)
             .widthIn(max = sizes.pinnedChipMaxWidth)
-            .openEntry(section, label, interaction, onClick)
+            .openEntry(entry.id, section, label, interaction, onClick)
             .clip(shape)
             .border(BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke), shape)
             .background(CommunisTheme.palette.raised)
@@ -220,7 +243,7 @@ fun EntryThumbnail(entry: EntryCardUi, section: String, onClick: () -> Unit, mod
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .openEntry(section, label, interaction, onClick)
+            .openEntry(entry.id, section, label, interaction, onClick)
             .padding(horizontal = CommunisTheme.spacing.thumbGap / 2)
             .semantics { contentDescription = label },
     ) {
@@ -242,7 +265,7 @@ fun GridCard(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier:
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .openEntry(section, label, interaction, onClick)
+            .openEntry(entry.id, section, label, interaction, onClick)
             .semantics(mergeDescendants = true) {},
     ) {
         EntryCover(
@@ -331,4 +354,20 @@ private fun EntryCardsPreview() {
 @Composable
 private fun EntryCardsDarkPreview() {
     CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { CardsPreviewContent() } }
+}
+
+/** Section heading row: label left, optional trailing (link, count). */
+@Composable
+fun SectionRow(title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    val spacing = CommunisTheme.spacing
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.lg, bottom = spacing.xs)
+            .heightIn(min = spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionLabel(text = title, modifier = Modifier.weight(1f).semantics { heading() })
+        trailing()
+    }
 }
