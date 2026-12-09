@@ -29,12 +29,30 @@
         <item quantity="other">%1$d entries</item>
     </plurals>
     <string name="home_keep_writing">Keep writing</string>
+    <!-- " · draft title" after "Keep writing" -->
+    <string name="home_keep_writing_title">\u00A0· %1$s</string>
+    <string name="home_resume_draft">Keep writing: %1$s, %2$s</string>
+    <!-- "Tue 8 Dec · 412 words" -->
+    <string name="meta_separator">%1$s · %2$s</string>
+    <plurals name="word_count">
+        <item quantity="one">%1$s word</item>
+        <item quantity="other">%1$s words</item>
+    </plurals>
+    <string name="ago_just_now">just now</string>
+    <string name="ago_minutes">%1$dm ago</string>
+    <string name="ago_hours">%1$dh ago</string>
+    <string name="ago_days">%1$dd ago</string>
     <string name="home_empty_title">Nothing written yet</string>
     <string name="home_empty_body">Tap + to write about something you watched, read, heard or lived.</string>
 
     <!-- Entries -->
     <string name="entry_untitled">Untitled</string>
     <string name="entry_edit">Edit</string>
+    <string name="entry_more">More</string>
+    <string name="entry_pin">Pin</string>
+    <string name="entry_unpin">Unpin</string>
+    <string name="entry_highlight_label">Your highlight</string>
+    <string name="entry_edited">edited %1$s</string>
     <string name="entry_missing">This entry no longer exists.</string>
     <string name="all_entries_title">All entries</string>
 

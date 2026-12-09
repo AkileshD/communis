@@ -14,4 +14,25 @@ object EntryText {
         val wordCut = head.lastIndexOf(' ').takeIf { it > MAX_FALLBACK_TITLE / 2 } ?: head.length
         return head.substring(0, wordCut).trimEnd() + "…"
     }
+
+    /** Words in plain text: whitespace-separated runs that contain a letter or digit. */
+    fun wordCount(plain: String): Int =
+        plain.split(whitespace).count { token -> token.any { it.isLetterOrDigit() } }
+
+    /**
+     * The entry view highlight (DECISIONS.md #85): the body's first `>` quote block (consecutive
+     * quote lines joined), as plain text without markup; null if there is none or it is blank.
+     */
+    fun highlight(body: String): String? {
+        val blocks = Markdown.parse(body)
+        val start = blocks.indexOfFirst { it is Markdown.Block.Quote }
+        if (start < 0) return null
+        return blocks.drop(start)
+            .takeWhile { it is Markdown.Block.Quote }
+            .joinToString(" ") { block -> (block as Markdown.Block.Quote).spans.joinToString("") { it.text }.trim() }
+            .trim()
+            .takeIf { it.isNotEmpty() }
+    }
+
+    private val whitespace = Regex("""\s+""")
 }

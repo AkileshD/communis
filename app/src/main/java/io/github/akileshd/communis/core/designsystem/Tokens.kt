@@ -70,12 +70,7 @@ data class Sizes(
     /** Minimum card width in the "See all" grid. */
     val gridCardMinWidth: Dp = 156.dp,
     val hairline: Dp = 1.dp,
-    // Phase 2 sizes still used by screens not yet restyled; removed as each screen moves over.
-    val createButton: Dp = 56.dp,
-    val recentCardAspect: Float = 0.7f,
-    val pinnedCardWidth: Dp = 104.dp,
-    val pinnedCardHeight: Dp = 140.dp,
-    val thumbnail: Dp = 48.dp,
+    // Phase 2 size still used by the entry view until it is restyled.
     val entryHeaderFraction: Float = 0.56f,
 )
 

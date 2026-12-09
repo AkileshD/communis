@@ -13,6 +13,7 @@ import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.PlainText
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Draft shown in the "Keep writing" pop-up. */
 @Immutable
-data class DraftUi(val id: String, val entryId: String?, val title: String?)
+data class DraftUi(val id: String, val entryId: String?, val title: String?, val updatedAt: Instant)
 
 sealed interface HomeUiState {
     data object Loading : HomeUiState
@@ -73,4 +74,4 @@ class HomeViewModel @Inject constructor(
     }
 }
 
-internal fun Draft.toUi() = DraftUi(id, entryId, EntryText.displayTitle(title, PlainText.fromMarkdown(body)))
+internal fun Draft.toUi() = DraftUi(id, entryId, EntryText.displayTitle(title, PlainText.fromMarkdown(body)), updatedAt)

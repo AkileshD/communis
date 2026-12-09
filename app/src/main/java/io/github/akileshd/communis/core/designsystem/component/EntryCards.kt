@@ -1,17 +1,24 @@
 package io.github.akileshd.communis.core.designsystem.component
 
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,15 +38,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import io.github.akileshd.communis.R
+import io.github.akileshd.communis.core.designsystem.CommunisColors
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
-import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.designsystem.cover.EntryCover
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
+import io.github.akileshd.communis.core.designsystem.motion.coverKey
+import io.github.akileshd.communis.core.designsystem.motion.pressScale
+import io.github.akileshd.communis.core.designsystem.motion.sharedCover
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** One entry as a card or tile anywhere in the app. */
 @Immutable
@@ -48,64 +59,96 @@ data class EntryCardUi(
     val title: String?,
     val experiencedOn: LocalDate,
     val cover: CoverUi,
+    /** Words in the stored plain body (DECISIONS.md #84). */
+    val wordCount: Int,
 )
-
-/** "12 Mar 2026" in the user's locale. */
-@Composable
-fun rememberDateFormatter(): DateTimeFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
 @Composable
 private fun EntryCardUi.label(): String = title ?: stringResource(R.string.entry_untitled)
 
+/** "Tue 8 Dec · 412 words". */
+@Composable
+fun EntryCardUi.meta(): String = stringResource(
+    R.string.meta_separator,
+    rememberShortDateFormatter().format(experiencedOn),
+    wordCountText(wordCount),
+)
+
+/** Cover shape with its 1 dp inner white hairline (9%), so dark covers still have an edge. */
+@Composable
+private fun Modifier.coverFrame(shape: Shape, edgeAlpha: Float = COVER_EDGE_ALPHA): Modifier = this
+    .clip(shape)
+    .border(BorderStroke(CommunisTheme.sizes.hairline, CommunisColors.CoverEdge.copy(alpha = edgeAlpha)), shape)
+
 /**
- * Home "Recent" card (provisional treatment, DECISIONS.md #70): a tall cover; default covers carry
- * the title themselves, image covers get the title in serif below; the date sits under both.
+ * Click that also records which section the cover was tapped in, so the entry hero morphs from
+ * this card (DESIGN.md → Motion), with the 0.97 press scale.
  */
 @Composable
-fun RecentCard(entry: EntryCardUi, width: Dp, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val dates = rememberDateFormatter()
+private fun Modifier.openEntry(section: String, label: String, interaction: MutableInteractionSource, onClick: () -> Unit): Modifier {
+    val origin = LocalCoverOrigin.current
+    return this
+        .pressScale(interaction)
+        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = label) {
+            origin.section = section
+            onClick()
+        }
+}
+
+/**
+ * Home "Recent" card (DECISIONS.md #84): the cover alone (6 dp corners, inner hairline, no
+ * shadow), then title and meta below. Default covers also carry their serif title.
+ */
+@Composable
+fun RecentCard(entry: EntryCardUi, section: String, coverWidth: Dp, coverHeight: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = entry.label()
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .width(width)
-            .clip(CommunisTheme.shapes.medium)
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .width(coverWidth)
+            .openEntry(section, label, interaction, onClick)
+            .semantics(mergeDescendants = true) {},
     ) {
         EntryCover(
             cover = entry.cover,
             titleSize = CoverTitle.Large,
             modifier = Modifier
-                .size(width, height)
-                .clip(CommunisTheme.shapes.medium),
+                .sharedCover(coverKey(section, entry.id))
+                .size(coverWidth, coverHeight)
+                .coverFrame(CommunisTheme.shapeTokens.cover),
         )
         Spacer(Modifier.height(CommunisTheme.spacing.xs))
-        if (entry.cover is CoverUi.Image) {
-            Text(
-                text = label,
-                style = CommunisTheme.typography.titleLarge,
-                color = CommunisTheme.colors.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
         Text(
-            text = dates.format(entry.experiencedOn),
-            style = CommunisTheme.typography.labelMedium,
-            color = CommunisTheme.colors.onSurfaceVariant,
+            text = label,
+            style = CommunisTheme.type.cardTitle,
+            color = CommunisTheme.palette.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = entry.meta(),
+            style = CommunisTheme.type.meta,
+            color = CommunisTheme.palette.faint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Last card of the Recent row. */
+/** Last card of the Recent row: same size as a cover, Raised with a chip stroke. */
 @Composable
-fun SeeAllCard(count: Int, width: Dp, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SeeAllCard(count: Int, coverWidth: Dp, coverHeight: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        shape = CommunisTheme.shapes.medium,
-        color = CommunisTheme.colors.surfaceVariant,
-        contentColor = CommunisTheme.colors.onBackground,
-        modifier = modifier.size(width, height),
+        shape = CommunisTheme.shapeTokens.cover,
+        color = CommunisTheme.palette.raised,
+        contentColor = CommunisTheme.palette.ink,
+        border = BorderStroke(CommunisTheme.sizes.hairline, CommunisTheme.palette.chipStroke),
+        interactionSource = interaction,
+        modifier = modifier
+            .pressScale(interaction)
+            .size(coverWidth, coverHeight),
     ) {
         Column(
             modifier = Modifier.padding(CommunisTheme.spacing.md),
@@ -114,139 +157,178 @@ fun SeeAllCard(count: Int, width: Dp, height: Dp, onClick: () -> Unit, modifier:
             Icon(
                 imageVector = CommunisIcons.Arrow,
                 contentDescription = null,
+                tint = CommunisTheme.palette.accentText,
                 modifier = Modifier.size(CommunisTheme.sizes.icon),
             )
             Spacer(Modifier.height(CommunisTheme.spacing.sm))
-            Text(stringResource(R.string.home_see_all), style = CommunisTheme.typography.headlineSmall)
+            Text(stringResource(R.string.home_see_all), style = CommunisTheme.type.cardTitle)
             Text(
                 text = pluralStringResource(R.plurals.home_entry_count, count, count),
-                style = CommunisTheme.typography.labelMedium,
-                color = CommunisTheme.colors.onSurfaceVariant,
+                style = CommunisTheme.type.meta,
+                color = CommunisTheme.palette.faint,
             )
         }
     }
 }
 
-/** Small card for the Pinned row. */
+/** Pinned row chip (DESIGN.md → Cards): Raised, 8 dp corners, chip stroke, small cover, title. */
 @Composable
-fun PinnedCard(entry: EntryCardUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PinnedChip(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = entry.label()
     val sizes = CommunisTheme.sizes
-    Column(
+    val shape = CommunisTheme.shapeTokens.chip
+    val interaction = remember { MutableInteractionSource() }
+    Row(
         modifier = modifier
-            .width(sizes.pinnedCardWidth)
-            .clip(CommunisTheme.shapes.small)
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .heightIn(min = sizes.pinnedChipHeight)
+            .widthIn(max = sizes.pinnedChipMaxWidth)
+            .openEntry(section, label, interaction, onClick)
+            .clip(shape)
+            .border(BorderStroke(sizes.hairline, CommunisTheme.palette.chipStroke), shape)
+            .background(CommunisTheme.palette.raised)
+            .padding(start = CommunisTheme.spacing.xxs + sizes.hairline * 2, end = CommunisTheme.spacing.sm)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         EntryCover(
             cover = entry.cover,
             titleSize = CoverTitle.None,
             modifier = Modifier
-                .size(sizes.pinnedCardWidth, sizes.pinnedCardHeight)
-                .clip(CommunisTheme.shapes.small),
+                .sharedCover(coverKey(section, entry.id))
+                .size(sizes.pinnedCoverWidth, sizes.pinnedCoverHeight)
+                .coverFrame(CommunisTheme.shapeTokens.chipCover),
         )
-        Spacer(Modifier.height(CommunisTheme.spacing.xxs))
+        Spacer(Modifier.width(CommunisTheme.spacing.sm))
         Text(
             text = label,
-            style = CommunisTheme.typography.labelLarge,
-            color = CommunisTheme.colors.onBackground,
+            style = CommunisTheme.type.chipTitle,
+            color = CommunisTheme.palette.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Tiny square for the "All entries" strip. */
+/**
+ * "All entries" thumbnail, 40×56 dp. The 6 dp row gap is part of each tap area, so the target is
+ * 46×56 with no dead space between thumbnails.
+ */
 @Composable
-fun EntryThumbnail(entry: EntryCardUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun EntryThumbnail(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = entry.label()
-    EntryCover(
-        cover = entry.cover,
-        titleSize = CoverTitle.Initial,
+    val sizes = CommunisTheme.sizes
+    val interaction = remember { MutableInteractionSource() }
+    Box(
         modifier = modifier
-            .size(CommunisTheme.sizes.thumbnail)
-            .clip(CommunisTheme.shapes.small)
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .openEntry(section, label, interaction, onClick)
+            .padding(horizontal = CommunisTheme.spacing.thumbGap / 2)
             .semantics { contentDescription = label },
-    )
+    ) {
+        EntryCover(
+            cover = entry.cover,
+            titleSize = CoverTitle.Initial,
+            modifier = Modifier
+                .sharedCover(coverKey(section, entry.id))
+                .size(sizes.thumbWidth, sizes.thumbHeight)
+                .coverFrame(CommunisTheme.shapeTokens.thumb),
+        )
+    }
 }
 
-/** Card in the "See all" grid. */
+/** Card in the "See all" grid: same treatment as Recent, fluid width. */
 @Composable
-fun GridCard(entry: EntryCardUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val dates = rememberDateFormatter()
+fun GridCard(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = entry.label()
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .clip(CommunisTheme.shapes.small)
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .openEntry(section, label, interaction, onClick)
+            .semantics(mergeDescendants = true) {},
     ) {
         EntryCover(
             cover = entry.cover,
             titleSize = CoverTitle.Medium,
             modifier = Modifier
+                .sharedCover(coverKey(section, entry.id))
                 .fillMaxWidth()
-                .aspectRatio(CommunisTheme.sizes.recentCardAspect)
-                .clip(CommunisTheme.shapes.small),
+                .aspectRatio(CommunisTheme.sizes.defaultCoverAspect)
+                .coverFrame(CommunisTheme.shapeTokens.cover),
         )
-        Spacer(Modifier.height(CommunisTheme.spacing.xxs))
-        if (entry.cover is CoverUi.Image) {
-            Text(
-                text = label,
-                style = CommunisTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.height(CommunisTheme.spacing.xs))
         Text(
-            text = dates.format(entry.experiencedOn),
-            style = CommunisTheme.typography.labelMedium,
-            color = CommunisTheme.colors.onSurfaceVariant,
+            text = label,
+            style = CommunisTheme.type.cardTitle,
+            color = CommunisTheme.palette.ink,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = entry.meta(),
+            style = CommunisTheme.type.meta,
+            color = CommunisTheme.palette.faint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Quiet section heading used on Home and Archive. */
+/** Section label: Inter Tight 600 11/16 caps +12%, Muted. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text.uppercase(),
-        style = CommunisTheme.typography.labelMedium,
-        color = CommunisTheme.colors.onSurfaceVariant,
+        style = CommunisTheme.type.sectionLabel,
+        color = CommunisTheme.palette.muted,
         modifier = modifier,
     )
 }
 
+private const val COVER_EDGE_ALPHA = 0.09f
+
+/** Fake data for previews: "Frieren, episode 10" and "Perfect Days" lead. */
 internal fun previewCards(): List<EntryCardUi> = listOf(
-    "Perfect Days" to "tide", "Blue Giant" to "ember", null to "moss", "Spirited Away" to "dusk",
-).mapIndexed { i, (title, key) ->
+    Triple("Frieren, episode 10", "moss", 412),
+    Triple("Perfect Days", "dusk", 1086),
+    Triple("Aftersun", "ember", 640),
+    Triple("The Left Hand of Darkness", "slate", 2210),
+    Triple(null, "tide", 95),
+).mapIndexed { i, (title, key, words) ->
     EntryCardUi(
         id = "id-$i",
         title = title,
-        experiencedOn = LocalDate.of(2026, 11, 20 - i),
+        experiencedOn = LocalDate.of(2026, 12, 8 - i * 2),
         cover = CoverUi.Default(CoverPalettes.forEntry(key, "id-$i"), title),
+        wordCount = words,
     )
+}
+
+@Composable
+private fun CardsPreviewContent() {
+    val cards = previewCards()
+    val sizes = CommunisTheme.sizes
+    Column(
+        Modifier.padding(CommunisTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.md),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.sm)) {
+            RecentCard(cards[0], "p", sizes.recentCoverWidth * 0.7f, sizes.recentCoverHeight * 0.7f, {})
+            SeeAllCard(42, sizes.recentCoverWidth * 0.7f, sizes.recentCoverHeight * 0.7f, {})
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.xs)) {
+            cards.take(2).forEach { PinnedChip(it, "p", {}) }
+        }
+        Row { cards.forEach { EntryThumbnail(it, "p", {}) } }
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun EntryCardsPreview() {
-    CommunisTheme {
-        val cards = previewCards()
-        Column(Modifier.padding(CommunisTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.md)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.sm)) {
-                RecentCard(cards[0], CommunisTheme.sizes.pinnedCardWidth * 1.6f, CommunisTheme.sizes.pinnedCardHeight * 1.6f, {})
-                SeeAllCard(42, CommunisTheme.sizes.pinnedCardWidth * 1.6f, CommunisTheme.sizes.pinnedCardHeight * 1.6f, {})
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.sm)) {
-                cards.forEach { PinnedCard(it, {}) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.xxs)) {
-                cards.forEach { EntryThumbnail(it, {}) }
-            }
-            Box(Modifier.width(CommunisTheme.sizes.gridCardMinWidth)) { GridCard(cards[1], {}) }
-        }
-    }
+    CommunisTheme(darkTheme = false) { Surface(color = CommunisTheme.palette.background) { CardsPreviewContent() } }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EntryCardsDarkPreview() {
+    CommunisTheme(darkTheme = true) { Surface(color = CommunisTheme.palette.background) { CardsPreviewContent() } }
 }

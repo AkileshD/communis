@@ -61,7 +61,7 @@ fun EntryCover(
             if (failed) {
                 DefaultCover(cover.palette, cover.title, titleSize, modifier)
             } else {
-                Box(modifier.background(CommunisTheme.colors.surfaceVariant)) {
+                Box(modifier.background(CommunisTheme.palette.raised)) {
                     AsyncImage(
                         model = cover.file,
                         contentDescription = null,
@@ -109,9 +109,9 @@ fun DefaultCover(
         },
     ) {
         val style = when (titleSize) {
-            CoverTitle.Large -> CommunisTheme.typography.headlineLarge
-            CoverTitle.Medium -> CommunisTheme.typography.titleLarge
-            CoverTitle.Initial -> CommunisTheme.typography.headlineSmall
+            CoverTitle.Large -> CommunisTheme.type.coverTitle
+            CoverTitle.Medium -> CommunisTheme.type.coverTitleSmall
+            CoverTitle.Initial -> CommunisTheme.type.coverInitial
             CoverTitle.None -> null
         }
         if (style != null) {
@@ -138,7 +138,7 @@ private fun DefaultCoverPreview() {
             palette = CoverPalettes.forEntry("dusk", "x"),
             title = "In the Mood for Love",
             titleSize = CoverTitle.Large,
-            modifier = Modifier.size(CommunisTheme.sizes.pinnedCardWidth * 2, CommunisTheme.sizes.pinnedCardHeight * 2),
+            modifier = Modifier.size(CommunisTheme.sizes.recentCoverWidth, CommunisTheme.sizes.recentCoverHeight),
         )
     }
 }
