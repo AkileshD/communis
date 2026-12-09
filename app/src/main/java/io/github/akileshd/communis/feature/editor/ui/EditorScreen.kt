@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -197,7 +198,7 @@ fun EditorScreen(
                 BasicTextField(
                     value = state.title,
                     onValueChange = onTitleChange,
-                    textStyle = CommunisTheme.typography.headlineMedium.copy(color = colors.onBackground),
+                    textStyle = CommunisTheme.type.entryTitle.copy(color = colors.onBackground),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
@@ -206,7 +207,7 @@ fun EditorScreen(
                             if (state.title.isEmpty()) {
                                 Text(
                                     stringResource(R.string.editor_title_hint),
-                                    style = CommunisTheme.typography.headlineMedium,
+                                    style = CommunisTheme.type.entryTitle,
                                     color = colors.outline,
                                 )
                             }
@@ -218,7 +219,7 @@ fun EditorScreen(
                 BasicTextField(
                     value = state.body,
                     onValueChange = onBodyChange,
-                    textStyle = CommunisTheme.typography.bodyLarge.copy(color = colors.onBackground),
+                    textStyle = CommunisTheme.type.body.copy(color = CommunisTheme.palette.reading),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier
@@ -230,7 +231,7 @@ fun EditorScreen(
                             if (state.body.text.isEmpty()) {
                                 Text(
                                     stringResource(R.string.editor_body_hint),
-                                    style = CommunisTheme.typography.bodyLarge,
+                                    style = CommunisTheme.type.body,
                                     color = colors.outline,
                                 )
                             }
@@ -314,7 +315,9 @@ private fun DateChip(date: LocalDate, onClick: () -> Unit) {
         border = BorderStroke(CommunisTheme.sizes.hairline, CommunisTheme.colors.outlineVariant),
         modifier = Modifier.heightIn(min = CommunisTheme.sizes.touchTarget - CommunisTheme.spacing.sm),
     ) {
-        Box(Modifier.padding(horizontal = CommunisTheme.spacing.sm), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = CommunisTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Icon(CommunisIcons.Calendar, contentDescription = null, modifier = Modifier.size(CommunisTheme.sizes.icon - CommunisTheme.spacing.xxs))
+            Spacer(Modifier.width(CommunisTheme.spacing.xs))
             Text(text, style = CommunisTheme.typography.labelLarge)
         }
     }

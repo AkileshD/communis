@@ -1,10 +1,7 @@
-@file:OptIn(ExperimentalSharedTransitionApi::class)
-
 package io.github.akileshd.communis.core.designsystem.motion
 
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,7 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 
 // The one place for motion plumbing (DESIGN.md → Motion, DECISIONS.md #90). Shared-element APIs are
-// still marked experimental in this Compose version, so the opt-in lives in this file only.
+// stable in Compose BOM 2026.12.00, so no experimental opt-in is needed; if one ever is, it goes here only.
 
 /** True when the user turned animations off (system animator duration scale 0): crossfades only. */
 @Composable

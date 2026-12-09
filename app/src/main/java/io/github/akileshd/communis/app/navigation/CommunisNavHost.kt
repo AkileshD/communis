@@ -1,11 +1,18 @@
 package io.github.akileshd.communis.app.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.motion.CoverTransitions
+import io.github.akileshd.communis.core.designsystem.motion.ProvideDestinationScope
 import io.github.akileshd.communis.feature.archive.ui.ArchiveScreen
 import io.github.akileshd.communis.feature.editor.ui.EditorRoute as EditorDestination
 import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestination
@@ -20,41 +27,67 @@ fun CommunisNavHost(
     modifier: Modifier = Modifier,
 ) {
     val openEntry: (String) -> Unit = { id -> navController.navigate(EntryRoute(id)) }
-    NavHost(
-        navController = navController,
-        startDestination = HomeRoute,
-        modifier = modifier,
-    ) {
-        composable<HomeRoute> {
-            HomeDestination(
-                onOpenEntry = openEntry,
-                onSeeAll = { navController.navigate(AllEntriesRoute) },
-                onOpenProfile = { navController.navigateToTab(ProfileRoute) },
-                onResumeDraft = { draft -> navController.navigate(EditorRoute(entryId = draft.entryId, draftId = draft.id)) },
-            )
-        }
-        composable<SearchRoute> { SearchScreen() }
-        composable<ArchiveRoute> { ArchiveScreen() }
-        composable<ProfileRoute> { ProfileScreen() }
-        composable<AllEntriesRoute> {
-            AllEntriesDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
-        }
-        composable<EditorRoute> {
-            EditorDestination(
-                onClose = { navController.popBackStack() },
-                onSaved = { id ->
-                    navController.navigate(EntryRoute(id)) {
-                        popUpTo<EditorRoute> { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
-            )
-        }
-        composable<EntryRoute> {
-            EntryDestination(
-                onBack = { navController.popBackStack() },
-                onEdit = { id -> navController.navigate(EditorRoute(entryId = id)) },
-            )
+    val motion = CommunisTheme.motion
+    // Tabs and most screens: a quiet 120 ms crossfade, no slide. The entry view fades its field in
+    // over 180 ms while the tapped cover morphs into the hero (shared bounds, core/designsystem/motion).
+    val fade = tween<Float>(motion.tabSwitch)
+    val entryFade = tween<Float>(motion.fieldFade)
+    CoverTransitions {
+        NavHost(
+            navController = navController,
+            startDestination = HomeRoute,
+            modifier = modifier,
+            enterTransition = { fadeIn(fade) },
+            exitTransition = { fadeOut(fade) },
+            popEnterTransition = { fadeIn(fade) },
+            popExitTransition = { fadeOut(fade) },
+        ) {
+            composable<HomeRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    HomeDestination(
+                        onOpenEntry = openEntry,
+                        onSeeAll = { navController.navigate(AllEntriesRoute) },
+                        onOpenProfile = { navController.navigateToTab(ProfileRoute) },
+                        onResumeDraft = { draft -> navController.navigate(EditorRoute(entryId = draft.entryId, draftId = draft.id)) },
+                    )
+                }
+            }
+            composable<SearchRoute> { SearchScreen() }
+            composable<ArchiveRoute> { ArchiveScreen() }
+            composable<ProfileRoute> { ProfileScreen() }
+            composable<AllEntriesRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    AllEntriesDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
+            composable<EditorRoute> {
+                EditorDestination(
+                    onClose = { navController.popBackStack() },
+                    onSaved = { id ->
+                        navController.navigate(EntryRoute(id)) {
+                            popUpTo<EditorRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable<EntryRoute>(
+                enterTransition = { fadeIn(entryFade) },
+                popExitTransition = { fadeOut(entryFade) },
+            ) {
+                ProvideDestinationScope {
+                    EntryDestination(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { id -> navController.navigate(EditorRoute(entryId = id)) },
+                    )
+                }
+            }
         }
     }
 }

@@ -70,8 +70,6 @@ data class Sizes(
     /** Minimum card width in the "See all" grid. */
     val gridCardMinWidth: Dp = 156.dp,
     val hairline: Dp = 1.dp,
-    // Phase 2 size still used by the entry view until it is restyled.
-    val entryHeaderFraction: Float = 0.56f,
 )
 
 /** Elevation is used sparingly: Home has no shadows; only the entry hero image and menus lift. */
