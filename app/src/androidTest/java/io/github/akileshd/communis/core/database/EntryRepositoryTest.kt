@@ -136,4 +136,15 @@ class EntryRepositoryTest {
         val error = runCatching { entries.create(content("x", cover = "no-such-image")) }.exceptionOrNull()
         assertTrue("foreign keys must be enforced, got $error", error != null)
     }
+
+    @Test fun orphanSweepQueryRemovesOnlyOldUnreferencedRefs() = runTest {
+        val used = newImage()
+        val orphanOld = newImage()
+        clock.advance(2 * 3600)
+        val orphanNew = newImage()
+        entries.create(EntryContent("t", "b", LocalDate.of(2026, 1, 1), coverImageId = used.id))
+        val cutoff = clock.instant().minusSeconds(3600)
+        assertEquals(listOf(orphanOld.id), images.deleteUnreferencedCreatedBefore(cutoff))
+        assertEquals(setOf(used.id, orphanNew.id), images.allIds())
+    }
 }

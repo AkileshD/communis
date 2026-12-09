@@ -71,7 +71,16 @@ class FakeEntryRepository : EntryRepository {
         entries.value = entries.value + (id to e.copy(pinned = pinned, pinnedAt = if (pinned) T0 else null))
         return true
     }
-    override suspend fun delete(id: String): DeleteEntryResult = DeleteEntryResult.NotFound
+    val deleted = mutableListOf<String>()
+    var failDelete = false
+
+    override suspend fun delete(id: String): DeleteEntryResult {
+        if (failDelete) throw IllegalStateException("db error")
+        val e = entries.value[id] ?: return DeleteEntryResult.NotFound
+        entries.value = entries.value - id
+        deleted += id
+        return DeleteEntryResult.Deleted(listOfNotNull(e.coverImageId))
+    }
 
     private fun entry(id: String, c: EntryContent) = Entry(
         id = id, title = c.title, body = c.body, bodyPlain = PlainText.fromMarkdown(c.body),
@@ -120,6 +129,11 @@ class FakeImageRefRepository : ImageRefRepository {
     override suspend fun get(id: String): ImageRef? = refs[id]
     override suspend fun deleteIfUnreferenced(id: String): Boolean =
         if (!referenced(id) && refs.remove(id) != null) true else false
+
+    override suspend fun allIds(): Set<String> = refs.keys.toSet()
+
+    override suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String> =
+        refs.values.filter { it.createdAt < before && !referenced(it.id) }.map { it.id }.onEach { refs.remove(it) }
 }
 
 class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepository()) : ImageStore {
@@ -136,6 +150,18 @@ class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepo
     }
 
     override suspend fun import(uri: String, source: ImageSource): ImportImageResult = nextResult()
-    override suspend fun delete(ids: Collection<String>) { deleted += ids }
+    override suspend fun delete(ids: Collection<String>) {
+        deleted += ids
+        ids.forEach { files.remove(it) }
+    }
     override fun fileFor(id: String): File = File("/nonexistent/images", id)
+
+    /** Simulated image folder: file name to last-modified time. */
+    val files = mutableMapOf<String, Instant>()
+
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int {
+        val stray = files.filter { (name, modified) -> name !in knownIds && modified < before }.keys
+        stray.forEach { files.remove(it) }
+        return stray.size
+    }
 }

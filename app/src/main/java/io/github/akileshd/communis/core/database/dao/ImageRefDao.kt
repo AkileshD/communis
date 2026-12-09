@@ -22,4 +22,16 @@ interface ImageRefDao {
         """,
     )
     suspend fun deleteIfUnreferenced(id: String): Int
+
+    @Query("SELECT id FROM image_refs")
+    suspend fun allIds(): List<String>
+
+    /** Refs no entry uses, created before [beforeMillis] (older than any import still in progress). */
+    @Query(
+        """
+        SELECT id FROM image_refs WHERE createdAt < :beforeMillis
+        AND NOT EXISTS (SELECT 1 FROM entries WHERE coverImageId = image_refs.id)
+        """,
+    )
+    suspend fun unreferencedIdsCreatedBefore(beforeMillis: Long): List<String>
 }

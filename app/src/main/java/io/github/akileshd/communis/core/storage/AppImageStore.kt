@@ -23,6 +23,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +47,13 @@ class AppImageStore @Inject constructor(
 
     override suspend fun delete(ids: Collection<String>) = withContext(io) {
         ids.forEach { id -> fileFor(id).delete() }
+    }
+
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int = withContext(io) {
+        val cutoff = before.toEpochMilli()
+        val stray = imagesDir.listFiles().orEmpty().filter { it.isFile && it.name !in knownIds && it.lastModified() < cutoff }
+        val stale = importDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() < cutoff }
+        (stray + stale).count { it.delete() }
     }
 
     override suspend fun import(uri: String, source: ImageSource): ImportImageResult = withContext(io) {
