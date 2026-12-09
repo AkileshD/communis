@@ -150,6 +150,8 @@ class OrganiseViewModel @Inject constructor(
 
     fun dismissUndo(entryId: String) = deletion.dismiss(entryId)
 
+    fun deleteNow(entryId: String) = deletion.deleteNow(entryId)
+
     fun clearFailure() = deletion.clearFailure()
 
     private companion object {

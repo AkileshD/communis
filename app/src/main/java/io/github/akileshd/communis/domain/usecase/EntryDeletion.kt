@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.domain.usecase
 
+import io.github.akileshd.communis.core.common.AccessibleTimeout
 import io.github.akileshd.communis.core.common.ApplicationScope
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.domain.model.DeleteEntryResult
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 class EntryDeletion @Inject constructor(
     private val entries: EntryRepository,
     private val images: ImageStore,
+    private val timeout: AccessibleTimeout,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     /** What the undo snackbar is about; null when there is nothing to undo. */
@@ -61,11 +63,21 @@ class EntryDeletion @Inject constructor(
     fun request(entryId: String, title: String?) {
         _hidden.update { it + entryId }
         _lastRequest.value = Request(entryId, title)
+        // Longer when accessibility settings ask for more time to act (#106).
+        val window = timeout.forActionMessage(UNDO_WINDOW_MS)
         val job = scope.launch {
-            delay(UNDO_WINDOW_MS)
+            delay(window)
             commit(entryId)
         }
         synchronized(jobs) { jobs.put(entryId, job) }?.cancel()
+    }
+
+    /** The undo bar's close button: no undo wanted, so delete now instead of waiting. */
+    fun deleteNow(entryId: String) {
+        _lastRequest.update { if (it?.entryId == entryId) null else it }
+        val pending = synchronized(jobs) { jobs.remove(entryId) } ?: return
+        pending.cancel()
+        scope.launch { commit(entryId) }
     }
 
     fun undo(entryId: String) {
@@ -99,7 +111,7 @@ class EntryDeletion @Inject constructor(
     }
 
     companion object {
-        /** Close to Material's long snackbar (10 s), a little shorter so the list settles sooner. */
+        /** Base window; [AccessibleTimeout] can lengthen it (#100, #106). */
         const val UNDO_WINDOW_MS = 8_000L
     }
 }

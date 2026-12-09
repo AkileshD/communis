@@ -39,7 +39,7 @@ class HomeViewModelTest {
         repeat(12) { i -> entries.create(EntryContent("E$i", "body", LocalDate.of(2026, 1, 1).plusDays(i.toLong()))) }
         entries.create(EntryContent(null, "has image", LocalDate.of(2025, 1, 1), coverImageId = "00000000-0000-4000-8000-000000000001"))
         drafts.save(null, DraftContent(null, null, "**Unfinished** thought", LocalDate.of(2026, 2, 1)))
-        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), backgroundScope))
+        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), { it }, backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         val s = vm.uiState.value as HomeUiState.Ready
@@ -53,7 +53,7 @@ class HomeViewModelTest {
     }
 
     @Test fun noDraftMeansNoKeepWriting() = runTest(dispatcher) {
-        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), backgroundScope))
+        val vm = HomeViewModel(entries, drafts, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), { it }, backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         val s = vm.uiState.value as HomeUiState.Ready
