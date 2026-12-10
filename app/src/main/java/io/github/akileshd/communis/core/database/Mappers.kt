@@ -4,10 +4,12 @@ import io.github.akileshd.communis.core.database.entity.DraftEntity
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.entity.ImageRefEntity
+import io.github.akileshd.communis.core.database.entity.SearchRow
 import io.github.akileshd.communis.domain.model.Draft
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.ImageRef
+import io.github.akileshd.communis.domain.model.SearchResult
 
 internal fun EntryEntity.toDomain() = Entry(
     id = id,
@@ -44,4 +46,16 @@ internal fun DraftEntity.toDomain() = Draft(
     experiencedOn = experiencedOn,
     createdAt = createdAt,
     updatedAt = updatedAt,
+)
+
+internal fun SearchRow.toDomain() = SearchResult(
+    id = id,
+    title = title,
+    bodyPrefix = bodyPrefix,
+    coverImageId = coverImageId,
+    defaultCoverKey = defaultCoverKey,
+    accentColor = accentColor,
+    experiencedOn = experiencedOn,
+    pinned = pinned,
+    excerpt = excerpt,
 )

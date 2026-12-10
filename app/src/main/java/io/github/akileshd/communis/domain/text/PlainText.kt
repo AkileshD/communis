@@ -11,8 +11,11 @@ object PlainText {
     private val italicStar = Regex("""(?<![\p{L}\p{N}*])\*(?=\S)(.+?)(?<=\S)\*(?![\p{L}\p{N}*])""")
     private val italicUnderscore = Regex("""(?<![\p{L}\p{N}_])_(?=\S)(.+?)(?<=\S)_(?![\p{L}\p{N}_])""")
 
+    /** Search excerpts mark matches with these (SearchExcerpt); they must never occur in stored text. */
+    private val excerptMarkers = Regex("""[\u0002\u0003]""")
+
     fun fromMarkdown(markdown: String): String =
-        markdown.lineSequence().joinToString("\n") { line ->
+        markdown.replace(excerptMarkers, "").lineSequence().joinToString("\n") { line ->
             var text = line.replace(quotePrefix, "")
             text = text.replace(listPrefix, "")
             text = text.replace(bold, "$2")

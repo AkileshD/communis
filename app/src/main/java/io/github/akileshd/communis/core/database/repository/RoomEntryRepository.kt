@@ -11,6 +11,8 @@ import io.github.akileshd.communis.domain.model.DeleteEntryResult
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.SearchQuery
+import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.text.PlainText
@@ -47,6 +49,16 @@ class RoomEntryRepository @Inject constructor(
     override fun search(query: String): Flow<List<Entry>> {
         val match = FtsQuery.build(query) ?: return flowOf(emptyList())
         return entries.search(match).mapList()
+    }
+
+    override fun search(query: SearchQuery): Flow<List<SearchResult>> = when (query) {
+        SearchQuery.Idle, SearchQuery.InvalidRange, SearchQuery.NoTerms -> flowOf(emptyList())
+        is SearchQuery.Run -> {
+            val rows = query.match?.let { match ->
+                entries.searchWithText(match, query.from, query.to, query.folderId, query.pinnedOnly, query.hasPhoto)
+            } ?: entries.searchFiltersOnly(query.from, query.to, query.folderId, query.pinnedOnly, query.hasPhoto)
+            rows.map { list -> list.map { it.toDomain() } }
+        }
     }
 
     override suspend fun getEntry(id: String): Entry? = entries.getById(id)?.toDomain()

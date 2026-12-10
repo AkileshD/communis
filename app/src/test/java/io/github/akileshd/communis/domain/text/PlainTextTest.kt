@@ -23,4 +23,8 @@ class PlainTextTest {
     @Test fun keepsUnicode() = assertEquals("Amélie, 千と千尋", PlainText.fromMarkdown("**Amélie**, _千と千尋_"))
 
     @Test fun emptyStaysEmpty() = assertEquals("", PlainText.fromMarkdown(""))
+
+    /** Search excerpts use U+0002/U+0003 as match markers; stored plain text must never contain them. */
+    @Test fun stripsExcerptMarkerCharacters() =
+        assertEquals("Frieren, episode 10\nbold", PlainText.fromMarkdown("Frie\u0002ren, epi\u0003sode 10\n**bo\u0003ld**"))
 }
