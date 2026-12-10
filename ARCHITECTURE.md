@@ -13,7 +13,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ storage/       image file store (app-private), default covers
 │  ├─ datastore/     preferences (lock enabled, image search enabled, theme, etc.)
 │  ├─ network/
-│  │  └─ imagesearch/  the ONLY code allowed to touch the network
+│  │  └─ imagesearch/  (parked, not created; DECISIONS #109) the ONLY code that would be allowed to touch the network
 │  └─ common/        result types, dispatchers, time utils
 ├─ feature/
 │  ├─ home/          Home (Recent, Pinned, All entries, Keep writing), See all list
@@ -21,6 +21,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
 │  ├─ entry/         entry detail view
 │  ├─ search/        FTS search + filters
+│  ├─ share/         ShareReceiverActivity, share-intent rules, PendingShareHolder (share into communis)
 │  ├─ folders/       folder list/detail, add-to-folder sheet
 │  ├─ profile/       profile + settings (Settings lives inside Profile)
 │  ├─ backup/        export/import UI and use cases
@@ -46,12 +47,14 @@ Entry
   pinned: Boolean                   // the only "favourite" concept; no separate flag
   pinnedAt: Instant?                // order of pinned items
 
-Draft                               // schema v2 (migration 1→2, tested)
+Draft                               // schema v2 (migration 1→2, tested); v3 adds the cover (migration 2→3, tested)
   id: String (UUID)
   entryId: String?                  // null = new entry; else unsaved edits to that entry (FK CASCADE, unique)
   title: String?
   body: String
   experiencedOn: LocalDate
+  coverImageId: String?             // v3: a cover chosen before saving (share, paste, web); FK image_refs SET NULL
+  coverAccentColor: Int?            // v3: its accent, computed at import
   createdAt, updatedAt: Instant
 
 Folder
@@ -127,15 +130,26 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 - Import mode: replace all vs merge (duplicates?) is open.
 
 ## Network (image search only)
-`INTERNET` is declared because image search needs it. Isolation rules:
+**Parked (DECISIONS.md #109).** In-app image search is undecided (owner leaning no). The app currently declares **no `INTERNET` permission** and `core/network/imagesearch` does not exist; `check<Variant>ManifestHardening` fails the build if `INTERNET` appears. Images from the web come in through the user's own browser and the share sheet (see Share target). The rules below apply only if the owner decides to build it.
+
+If built, `INTERNET` would be declared because image search needs it. Isolation rules:
 - **One door.** All network code lives in `core/network/imagesearch`. One client class performs every request. No other package may use `HttpURLConnection`, `URL.openConnection`, sockets, OkHttp, Ktor, or a network-capable image loader (Coil's `coil-network-*` artifacts are banned; `checkDependencyPins`/`checkSourceRules` enforce it). Add a lint/detekt rule or a Gradle check (`grep` in CI script) that fails the build if network APIs appear elsewhere.
 - **Off by default.** The client checks the DataStore `imageSearchEnabled` flag on every call and refuses when off. The toggle lives in Settings with a one-line explanation of what is sent.
 - **Only the query leaves the device.** Requests carry the search text and required API params, nothing else: no entry text, IDs, device info, or custom headers. Generic User-Agent.
 - **Allowlisted hosts, HTTPS only.** The client rejects any host not in a hard-coded allowlist (the provider's API + image CDN). `network_security_config.xml` sets `cleartextTrafficPermitted="false"` and trusts system CAs only (no user CAs).
 - **Downloads are hostile input.** Max response size, timeouts, MIME + magic-byte check, bounded decode, then re-encode into app-private storage like any other image. Stored with `ImageRef.source = SEARCH`.
 - **No background traffic.** No prefetch, no WorkManager, no retries in the background; requests happen only while the user is on the search sheet.
-- **Extra route:** "Find in browser" opens the browser with the query; the user then shares the image back to communis (share-target intent) or picks it via Photo Picker. This path needs no network code in the app.
+- **Web route (built, Phase 4):** "Find on the web" opens the user's own search app with the query (`ACTION_WEB_SEARCH`); the user then shares the image back to communis (see Share target) or picks it via Photo Picker. This path needs no network code in the app.
 - Provider and API-key handling: open (a key shipped in an APK can be extracted).
+
+## Share target (DECISIONS.md #108, #110)
+communis can **receive** one image from other apps. Nothing is ever shared out.
+- **Manifest:** `feature/share/ShareReceiverActivity`, `exported="true"`, exactly one intent filter: `ACTION_SEND`, category `DEFAULT`, `mimeType="image/*"`. No `SEND_MULTIPLE`, `VIEW`, `BROWSABLE` or data schemes. Translucent, no UI, `excludeFromRecents`, `noHistory`. No permissions. `check<Variant>ManifestHardening` fails the build unless the exported set is exactly {launcher `MainActivity`, `ShareReceiverActivity`} and the share filter is exactly that one.
+- **The exported activity does as little as possible:** (1) accept only `ACTION_SEND` with an image type; read `EXTRA_STREAM` with `IntentCompat`, else `ClipData`; accept only `content://` URIs whose authority is not our own package (one pure function, unit-tested); (2) copy the bytes with the bounded copy (50 MB) into `cacheDir/import/<new uuid>` off the main thread; never decode, never touch the database; (3) put the file in the process-scoped `@Singleton` `PendingShareHolder` (holding a new share deletes the previous pending file); (4) start `MainActivity` and finish; (5) on a read error or `SecurityException`: toast "Couldn't read that image", finish.
+- **Gate rule (Phase 5 must keep it):** `MainActivity` ignores every incoming intent extra and data. The pending image is consumed **only inside the app shell**, which is composed only after the startup gate passes (DB open, not key-loss; the Phase 5 lock must sit in front of the shell too, so a locked app never opens an editor with a shared image until unlocked). Under the key-loss screen the pending file is deleted.
+- **Routing:** if an editor launched "Find on the web" and is still open, the image becomes that editor's cover. Otherwise a new entry opens with the image as its cover.
+- **Import:** the editor runs the normal pipeline on the pending file (magic bytes, pixel limit, downscale, EXIF orientation, re-encode, metadata dropped) with `ImageRef.source = DEVICE`, and deletes the pending file on success, failure and discard. The cover is stored on the draft (schema v3) so "Keep writing" keeps it. Cold start deletes leftover files in `cacheDir/import` older than the process start.
+- **Paste:** the cover sheet shows "Paste image" only when the clipboard's description has an `image/*` type (reading only the description avoids Android's paste toast); the clip data is read on tap. The editor body accepts images from paste or the keyboard (`Modifier.contentReceiver`); an image becomes the cover after asking if one is already set. Both use the same URI rules and pipeline.
 
 ## Release signing
 - Release keystore generated once on the owner's Mac and kept outside the repo (plus an offline backup: losing it means users can't update the app in place).

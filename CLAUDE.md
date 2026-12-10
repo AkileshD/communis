@@ -45,10 +45,10 @@ communis: a private, offline-first Android journal for thoughts about any media 
 - Tests: unit tests for domain logic, repository and backup (import/export/validation) code; Room DAO tests on device/instrumented. Crypto and import paths must have tests before they are considered done.
 
 ## 5. Security rules (non-negotiable)
-- **Network is for image search only.** `INTERNET` is added in Phase 7 together with image search, and the only code allowed to open a connection is `core/network/imagesearch` (rules in `ARCHITECTURE.md` → Network). It is off by default, enabled by the user in Settings, sends only the search query, and talks only to allowlisted HTTPS hosts. Never add any other network call, and never add analytics, crash reporters, ads, telemetry, or any SDK that phones home. Every other part of the app must work fully offline.
+- **No network while image search is parked.** In-app image search is parked (`DECISIONS.md` #109): the app declares **no `INTERNET`** permission, and the build check fails if it appears. If the owner ever decides yes, `INTERNET` comes with image search and the only code allowed to open a connection is `core/network/imagesearch` (rules in `ARCHITECTURE.md` → Network). It is off by default, enabled by the user in Settings, sends only the search query, and talks only to allowlisted HTTPS hosts. Never add any other network call, and never add analytics, crash reporters, ads, telemetry, or any SDK that phones home. Every other part of the app must work fully offline.
 - Database: SQLCipher, key handled as described in `ARCHITECTURE.md` (random DB key wrapped by an Android Keystore key). Never log, hard-code or persist the raw key unwrapped.
 - Images and all user data live in app-private storage (`filesDir`), never in shared storage.
-- Manifest: `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent` that exclude everything. `exported=false` on every component except the launcher activity.
+- Manifest: `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent` that exclude everything. `exported=false` on every component except the launcher activity and the share activity (`ShareReceiverActivity`, one `ACTION_SEND` `image/*` filter; rules in `ARCHITECTURE.md` → Share target).
 - Pick images with the system Photo Picker / SAF. Do not request storage or media permissions.
 - Backups are encrypted (see `ARCHITECTURE.md`). Treat every imported file as hostile: validate size limits, entry counts, paths (no zip-slip, no absolute paths, no `..`), MIME/magic bytes, schema version, and decode images safely with size bounds.
 - `FLAG_SECURE` on all windows while app lock is enabled. Hide content in the recents screen when locked.
@@ -76,7 +76,7 @@ communis: a private, offline-first Android journal for thoughts about any media 
 ## 8. Don't
 - Don't invent answers to open questions; record them.
 - Don't add network access outside the image-search package, new permissions, or SDKs without approval.
-- Don't add ratings, reviews, sharing, social or cloud features.
+- Don't add ratings, reviews, sharing, social or cloud features. "No sharing" means nothing is shared **out** of communis; **receiving** an image from another app (share sheet, paste) is allowed (`DECISIONS.md` #108).
 - Don't use default Material 3 look unchanged (default purple, stock components with no styling).
 - Don't scaffold features that aren't in the current phase of `PLAN.md`.
 - Don't delete or rewrite user data migrations; every Room schema change gets a tested migration (export schemas to `app/schemas/`).
