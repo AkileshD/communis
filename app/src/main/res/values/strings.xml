@@ -11,7 +11,6 @@
     <string name="nav_back">Back</string>
 
     <!-- Placeholder screen titles (shells until their phase) -->
-    <string name="screen_search">Search</string>
     <string name="screen_archive">Archive</string>
     <string name="screen_profile">Profile</string>
     <string name="screen_placeholder">Nothing here yet.</string>
@@ -142,5 +141,33 @@
     <plurals name="ago_months">
         <item quantity="one">%1$d month ago</item>
         <item quantity="other">%1$d months ago</item>
+    </plurals>
+
+    <!-- Search (DECISIONS.md #107) -->
+    <string name="search_hint">Search your journal</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_idle">Search titles and words, or narrow by date, folder, pin or photo.</string>
+    <string name="search_loading">Searching…</string>
+    <string name="search_invalid_range">The start date is after the end date.</string>
+    <string name="search_error">Couldn\'t search right now.</string>
+    <string name="search_nothing">Nothing matches</string>
+    <string name="search_clear_filters">Clear filters</string>
+    <string name="search_filter_date">Date</string>
+    <string name="search_filter_folder">Folder</string>
+    <string name="search_filter_pinned">Pinned</string>
+    <string name="search_filter_photo">Has photo</string>
+    <string name="search_filter_clear">Clear</string>
+    <string name="search_filter_on">On</string>
+    <string name="search_filter_off">Off</string>
+    <string name="search_date_range">%1$s – %2$s</string>
+    <string name="search_date_from">From %1$s</string>
+    <string name="search_date_to">Until %1$s</string>
+    <string name="search_date_title">EXPERIENCED BETWEEN</string>
+    <string name="search_date_clear">Clear dates</string>
+    <string name="search_folder_any">Any folder</string>
+    <string name="search_pinned_mark">Pinned</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
     </plurals>
 </resources>

@@ -1,26 +1,624 @@
 package io.github.akileshd.communis.feature.search.ui
 
+import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
-import io.github.akileshd.communis.core.designsystem.component.PlaceholderScreen
+import io.github.akileshd.communis.core.designsystem.component.coverFrame
+import io.github.akileshd.communis.core.designsystem.component.openEntry
+import io.github.akileshd.communis.core.designsystem.component.rememberShortDateFormatter
+import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
+import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
+import io.github.akileshd.communis.core.designsystem.cover.CoverUi
+import io.github.akileshd.communis.core.designsystem.cover.EntryCover
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.motion.CoverSection
+import io.github.akileshd.communis.core.designsystem.motion.coverKey
+import io.github.akileshd.communis.core.designsystem.motion.sharedCover
+import io.github.akileshd.communis.domain.model.SearchExcerpt
+import io.github.akileshd.communis.domain.model.SearchFilters
+import java.time.LocalDate
 
-/** Phase 0 placeholder. Real content arrives in its phase (PLAN.md roadmap). */
 @Composable
-fun SearchScreen(
-    modifier: Modifier = Modifier,
+fun SearchRoute(
+    onOpenEntry: (String) -> Unit,
+    focusRequested: Boolean,
+    onFocusConsumed: () -> Unit,
+    viewModel: SearchViewModel = hiltViewModel(),
 ) {
-    PlaceholderScreen(title = stringResource(R.string.screen_search), modifier = modifier.statusBarsPadding())
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    SearchScreen(
+        state = state,
+        focusRequested = focusRequested,
+        onFocusConsumed = onFocusConsumed,
+        onQueryChange = viewModel::onQueryChange,
+        onClearQuery = viewModel::onClearQuery,
+        onDateRange = viewModel::onDateRange,
+        onFolder = viewModel::onFolder,
+        onPinnedToggle = viewModel::onPinnedToggle,
+        onHasPhotoToggle = viewModel::onHasPhotoToggle,
+        onClearFilters = viewModel::onClearFilters,
+        onOpenEntry = onOpenEntry,
+    )
 }
 
-@Preview(showBackground = true)
+/** Search (DESIGN.md → Search, DECISIONS.md #107): field, filter chips, compact result rows. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchScreenPreview() {
-    CommunisTheme {
-        SearchScreen()
+fun SearchScreen(
+    state: SearchUiState,
+    focusRequested: Boolean,
+    onFocusConsumed: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onDateRange: (LocalDate?, LocalDate?) -> Unit,
+    onFolder: (String?) -> Unit,
+    onPinnedToggle: () -> Unit,
+    onHasPhotoToggle: () -> Unit,
+    onClearFilters: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = CommunisTheme.spacing
+    var showDates by rememberSaveable { mutableStateOf(false) }
+    var showFolders by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
+        SearchField(
+            query = state.query,
+            focusRequested = focusRequested,
+            onFocusConsumed = onFocusConsumed,
+            onQueryChange = onQueryChange,
+            onClear = onClearQuery,
+            modifier = Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = spacing.md),
+        )
+        FilterChips(
+            filters = state.filters,
+            folderName = state.folderName,
+            onDate = { showDates = true },
+            onFolder = { showFolders = true },
+            onPinnedToggle = onPinnedToggle,
+            onHasPhotoToggle = onHasPhotoToggle,
+            onClearFilters = onClearFilters,
+        )
+        when (val content = state.content) {
+            SearchContent.Idle -> Note(stringResource(R.string.search_idle))
+            SearchContent.Loading -> Note(stringResource(R.string.search_loading))
+            SearchContent.InvalidRange -> Note(stringResource(R.string.search_invalid_range))
+            SearchContent.Error -> Note(stringResource(R.string.search_error))
+            is SearchContent.Results -> if (content.items.isEmpty()) {
+                NothingMatches(filtersOn = !state.filters.isEmpty, onClearFilters = onClearFilters)
+            } else {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = spacing.xl),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(key = "count") {
+                        Text(
+                            text = pluralStringResource(R.plurals.search_result_count, content.items.size, content.items.size).uppercase(),
+                            style = CommunisTheme.type.sectionLabel,
+                            color = CommunisTheme.palette.muted,
+                            modifier = Modifier
+                                .padding(start = spacing.gutter, end = spacing.gutter, top = spacing.xs, bottom = spacing.xs)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    items(content.items, key = { it.id }) { item ->
+                        ResultRow(item, onClick = { onOpenEntry(item.id) })
+                    }
+                }
+            }
+        }
     }
+
+    if (showDates) {
+        DateRangeDialog(
+            from = state.filters.from,
+            to = state.filters.to,
+            onDismiss = { showDates = false },
+            onConfirm = { from, to ->
+                showDates = false
+                onDateRange(from, to)
+            },
+        )
+    }
+    if (showFolders) {
+        ModalBottomSheet(
+            onDismissRequest = { showFolders = false },
+            containerColor = CommunisTheme.palette.raised,
+            contentColor = CommunisTheme.palette.ink,
+            tonalElevation = CommunisTheme.elevation.none,
+        ) {
+            FolderSheet(
+                folders = state.folders,
+                selected = state.filters.folderId,
+                onSelect = { id ->
+                    showFolders = false
+                    onFolder(id)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchField(
+    query: String,
+    focusRequested: Boolean,
+    onFocusConsumed: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = CommunisTheme.palette
+    val sizes = CommunisTheme.sizes
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(focusRequested) {
+        if (focusRequested) {
+            focus.requestFocus()
+            keyboard?.show()
+            onFocusConsumed()
+        }
+    }
+    val label = stringResource(R.string.search_hint)
+    Surface(
+        shape = CommunisTheme.shapeTokens.chip,
+        color = palette.raised,
+        contentColor = palette.ink,
+        border = BorderStroke(sizes.hairline, palette.chipStroke),
+        modifier = modifier.fillMaxWidth().heightIn(min = sizes.touchTarget),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                CommunisIcons.Search,
+                contentDescription = null,
+                tint = palette.faint,
+                modifier = Modifier.padding(start = CommunisTheme.spacing.sm).size(sizes.icon),
+            )
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = CommunisTheme.typography.bodyLarge.copy(color = palette.ink),
+                cursorBrush = SolidColor(palette.accentText),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                }),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = CommunisTheme.spacing.sm)
+                    .focusRequester(focus)
+                    .semantics { contentDescription = label },
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(label, style = CommunisTheme.typography.bodyLarge, color = palette.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        inner()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onClear) {
+                    Icon(
+                        CommunisIcons.Close,
+                        contentDescription = stringResource(R.string.search_clear),
+                        tint = palette.muted,
+                        modifier = Modifier.size(sizes.icon),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChips(
+    filters: SearchFilters,
+    folderName: String?,
+    onDate: () -> Unit,
+    onFolder: () -> Unit,
+    onPinnedToggle: () -> Unit,
+    onHasPhotoToggle: () -> Unit,
+    onClearFilters: () -> Unit,
+) {
+    val spacing = CommunisTheme.spacing
+    val dates = rememberShortDateFormatter()
+    val dateLabel = when {
+        filters.from != null && filters.to != null -> stringResource(R.string.search_date_range, dates.format(filters.from), dates.format(filters.to))
+        filters.from != null -> stringResource(R.string.search_date_from, dates.format(filters.from))
+        filters.to != null -> stringResource(R.string.search_date_to, dates.format(filters.to))
+        else -> stringResource(R.string.search_filter_date)
+    }
+    val on = stringResource(R.string.search_filter_on)
+    val off = stringResource(R.string.search_filter_off)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = spacing.gutter, vertical = spacing.xs),
+    ) {
+        val dateActive = filters.from != null || filters.to != null
+        FilterChip(dateLabel, dateActive, CommunisIcons.Calendar, Role.Button, if (dateActive) on else off, onDate)
+        val folderActive = filters.folderId != null
+        FilterChip(folderName ?: stringResource(R.string.search_filter_folder), folderActive, CommunisIcons.Folder, Role.Button, if (folderActive) on else off, onFolder)
+        FilterChip(stringResource(R.string.search_filter_pinned), filters.pinnedOnly, CommunisIcons.Pin, Role.Switch, if (filters.pinnedOnly) on else off, onPinnedToggle)
+        FilterChip(stringResource(R.string.search_filter_photo), filters.hasPhoto, null, Role.Switch, if (filters.hasPhoto) on else off, onHasPhotoToggle)
+        if (!filters.isEmpty) {
+            FilterChip(stringResource(R.string.search_filter_clear), active = false, icon = CommunisIcons.Close, role = Role.Button, state = null, onClick = onClearFilters)
+        }
+    }
+}
+
+/** Filter chip: Raised with the chip stroke; active = accent stroke and accent text (DESIGN.md → Search). */
+@Composable
+private fun FilterChip(
+    label: String,
+    active: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    role: Role,
+    state: String?,
+    onClick: () -> Unit,
+) {
+    val palette = CommunisTheme.palette
+    val sizes = CommunisTheme.sizes
+    val content = if (active) palette.accentText else palette.muted
+    Surface(
+        onClick = onClick,
+        shape = CommunisTheme.shapeTokens.chip,
+        color = if (active) palette.background else palette.raised,
+        contentColor = content,
+        border = BorderStroke(sizes.hairline, if (active) palette.accentText else palette.chipStroke),
+        modifier = Modifier
+            .heightIn(min = sizes.touchTarget - CommunisTheme.spacing.xs)
+            .semantics {
+                this.role = role
+                state?.let { stateDescription = it }
+            },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = CommunisTheme.spacing.sm),
+        ) {
+            icon?.let {
+                Icon(it, contentDescription = null, modifier = Modifier.size(sizes.icon - CommunisTheme.spacing.xxs))
+                Spacer(Modifier.width(CommunisTheme.spacing.xxs + CommunisTheme.spacing.xxs / 2))
+            }
+            Text(label, style = CommunisTheme.type.action, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val sizes = CommunisTheme.sizes
+    val spacing = CommunisTheme.spacing
+    val title = item.title ?: stringResource(R.string.entry_untitled)
+    val date = rememberShortDateFormatter().format(item.experiencedOn)
+    val pinnedLabel = stringResource(R.string.search_pinned_mark)
+    val match = SpanStyle(fontWeight = FontWeight.SemiBold, color = palette.ink)
+    val excerpt = remember(item.excerpt, match) { ExcerptText.annotate(item.excerpt, match) }
+    val plainExcerpt = remember(item.excerpt) { item.excerpt.filterNot { it == SearchExcerpt.MATCH_START || it == SearchExcerpt.MATCH_END } }
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .openEntry(item.id, CoverSection.SEARCH, title, interaction, onClick)
+            .heightIn(min = sizes.thumbHeight + spacing.md)
+            .padding(horizontal = spacing.gutter, vertical = spacing.xs)
+            .semantics(mergeDescendants = true) {
+                contentDescription = listOfNotNull(title, date, pinnedLabel.takeIf { item.pinned }, plainExcerpt.takeIf { it.isNotBlank() })
+                    .joinToString(", ")
+            },
+    ) {
+        EntryCover(
+            cover = item.cover,
+            titleSize = CoverTitle.Initial,
+            modifier = Modifier
+                .sharedCover(coverKey(CoverSection.SEARCH, item.id))
+                .size(sizes.thumbWidth, sizes.thumbHeight)
+                .coverFrame(CommunisTheme.shapeTokens.thumb),
+        )
+        Spacer(Modifier.width(spacing.sm))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = CommunisTheme.type.cardTitle, color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(date, style = CommunisTheme.type.meta, color = palette.faint, maxLines = 1)
+                if (item.pinned) {
+                    Text(" · ", style = CommunisTheme.type.meta, color = palette.faint)
+                    Icon(CommunisIcons.Pin, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(spacing.md))
+                }
+            }
+            if (excerpt.isNotEmpty()) {
+                Text(excerpt, style = CommunisTheme.type.metaLarge, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text = text,
+        style = CommunisTheme.type.metaLarge,
+        color = CommunisTheme.palette.faint,
+        modifier = Modifier
+            .padding(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.md)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun NothingMatches(filtersOn: Boolean, onClearFilters: () -> Unit) {
+    val spacing = CommunisTheme.spacing
+    Column(Modifier.padding(horizontal = spacing.gutter, vertical = spacing.lg)) {
+        Text(
+            stringResource(R.string.search_nothing),
+            style = CommunisTheme.type.cardTitle,
+            color = CommunisTheme.palette.ink,
+            modifier = Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
+        if (filtersOn) {
+            TextButton(onClick = onClearFilters) {
+                Text(stringResource(R.string.search_clear_filters), style = CommunisTheme.type.link, color = CommunisTheme.palette.accentText)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateRangeDialog(
+    from: LocalDate?,
+    to: LocalDate?,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate?, LocalDate?) -> Unit,
+) {
+    val palette = CommunisTheme.palette
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = from?.toEpochDay()?.times(MILLIS_PER_DAY),
+        initialSelectedEndDateMillis = to?.toEpochDay()?.times(MILLIS_PER_DAY),
+    )
+    val colors = DatePickerDefaults.colors(
+        containerColor = palette.background,
+        titleContentColor = palette.muted,
+        headlineContentColor = palette.ink,
+        weekdayContentColor = palette.faint,
+        subheadContentColor = palette.muted,
+        dayContentColor = palette.ink,
+        selectedDayContainerColor = palette.accent,
+        selectedDayContentColor = palette.onAccent,
+        todayContentColor = palette.accentText,
+        todayDateBorderColor = palette.accentText,
+        dayInSelectionRangeContainerColor = palette.accent.copy(alpha = RANGE_ALPHA),
+        dayInSelectionRangeContentColor = palette.ink,
+        dividerColor = palette.hairline,
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        colors = colors,
+        shape = CommunisTheme.shapes.large,
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm(
+                    state.selectedStartDateMillis?.let { LocalDate.ofEpochDay(it / MILLIS_PER_DAY) },
+                    state.selectedEndDateMillis?.let { LocalDate.ofEpochDay(it / MILLIS_PER_DAY) },
+                )
+            }) { Text(stringResource(R.string.editor_date_ok), color = palette.accentText) }
+        },
+        dismissButton = {
+            Row {
+                if (from != null || to != null) {
+                    TextButton(onClick = { onConfirm(null, null) }) { Text(stringResource(R.string.search_date_clear), color = palette.muted) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.editor_date_cancel), color = palette.muted) }
+            }
+        },
+    ) {
+        DateRangePicker(
+            state = state,
+            colors = colors,
+            title = {
+                Text(
+                    stringResource(R.string.search_date_title),
+                    style = CommunisTheme.type.sectionLabel,
+                    modifier = Modifier.padding(start = CommunisTheme.spacing.lg, top = CommunisTheme.spacing.md),
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun FolderSheet(folders: List<FolderOption>, selected: String?, onSelect: (String?) -> Unit) {
+    val spacing = CommunisTheme.spacing
+    Column(Modifier.padding(bottom = spacing.lg).navigationBarsPadding()) {
+        Text(
+            stringResource(R.string.search_filter_folder),
+            style = CommunisTheme.typography.headlineSmall,
+            modifier = Modifier
+                .padding(horizontal = spacing.lg, vertical = spacing.sm)
+                .semantics { heading() },
+        )
+        FolderOptionRow(stringResource(R.string.search_folder_any), selected == null) { onSelect(null) }
+        folders.forEach { folder -> FolderOptionRow(folder.name, selected == folder.id) { onSelect(folder.id) } }
+        if (folders.isEmpty()) {
+            Text(
+                stringResource(R.string.archive_folders_empty),
+                style = CommunisTheme.type.metaLarge,
+                color = CommunisTheme.palette.faint,
+                modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderOptionRow(name: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val sizes = CommunisTheme.sizes
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        color = palette.raised,
+        contentColor = palette.ink,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .heightIn(min = sizes.touchTarget + CommunisTheme.spacing.xs)
+                .padding(horizontal = CommunisTheme.spacing.lg),
+        ) {
+            Text(name, style = CommunisTheme.type.chipTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (selected) Icon(CommunisIcons.Check, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(sizes.icon))
+        }
+    }
+}
+
+private const val MILLIS_PER_DAY = 86_400_000L
+
+/** Days inside the chosen range: a light wash of the accent behind Ink text. */
+private const val RANGE_ALPHA = 0.22f
+
+// --- Previews (realistic data, light and dark) ---------------------------------------------------
+
+private fun previewState(content: SearchContent, filters: SearchFilters = SearchFilters(hasPhoto = true, folderId = "f1")) = SearchUiState(
+    query = "quiet",
+    filters = filters,
+    folders = listOf(FolderOption("f1", "Anime"), FolderOption("f2", "Films")),
+    content = content,
+)
+
+private fun previewResults() = SearchContent.Results(
+    listOf(
+        SearchResultUi(
+            id = "1",
+            title = "Frieren, episode 10",
+            experiencedOn = LocalDate.of(2026, 1, 10),
+            pinned = true,
+            cover = CoverUi.Default(CoverPalettes.forEntry(null, "1"), "Frieren, episode 10"),
+            excerpt = "The \u0002quiet\u0003 journey after the hero's party, and what Himmel left…",
+        ),
+        SearchResultUi(
+            id = "2",
+            title = "Perfect Days",
+            experiencedOn = LocalDate.of(2026, 2, 3),
+            pinned = false,
+            cover = CoverUi.Default(CoverPalettes.forEntry(null, "2"), "Perfect Days"),
+            excerpt = "…trees and Lou Reed. A \u0002quiet\u0003 morning routine…",
+        ),
+    ),
+)
+
+@Composable
+private fun PreviewScreen(state: SearchUiState) {
+    SearchScreen(
+        state = state, focusRequested = false, onFocusConsumed = {}, onQueryChange = {}, onClearQuery = {},
+        onDateRange = { _, _ -> }, onFolder = {}, onPinnedToggle = {}, onHasPhotoToggle = {}, onClearFilters = {}, onOpenEntry = {},
+    )
+}
+
+@Preview(showBackground = true, heightDp = 640)
+@Composable
+private fun SearchResultsPreview() {
+    CommunisTheme(darkTheme = false) { PreviewScreen(previewState(previewResults())) }
+}
+
+@Preview(showBackground = true, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchResultsDarkPreview() {
+    CommunisTheme(darkTheme = true) { PreviewScreen(previewState(previewResults())) }
+}
+
+@Preview(showBackground = true, heightDp = 400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchNothingDarkPreview() {
+    CommunisTheme(darkTheme = true) { PreviewScreen(previewState(SearchContent.Results(emptyList()))) }
+}
+
+@Preview(showBackground = true, heightDp = 400, fontScale = 2f)
+@Composable
+private fun SearchIdleLargeFontPreview() {
+    CommunisTheme(darkTheme = false) { PreviewScreen(SearchUiState()) }
 }
