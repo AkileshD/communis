@@ -2,9 +2,17 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-09 · **Phase:** 3 (Organise) done; next is Phase 4 (Find)
+**Last updated:** 2026-12-10 · **Phase:** 4 (Find + share into communis) built and tested; owner's hands-on share/paste checks pending; next is Phase 5 (Protect)
 
 ## Done
+- **Phase 4 Find + share into communis** (`DECISIONS.md` #107–114):
+  - **Search:** field (focused when opened from the bar), chips Date (range picker, inclusive) · Folder (one) · Pinned · Has photo, Clear; results with count, 40×56 thumbs, date · pin, one-line excerpt with matches in the stronger weight; FTS4 + `snippet()`, newest experienced first; debounce 200 ms, nothing shown for the first 300 ms; no search history.
+  - **Share into communis:** `ShareReceiverActivity` (only new exported component; SEND · DEFAULT · `image/*`), content:// only, ≤ 50 MB copy to `cacheDir/import`, hand-off through the in-memory `PendingShareHolder`; `MainActivity` reads no extras; routing only after the gate; the editor imports via the image pipeline and deletes the pending file in every outcome; cold-start sweep of `cacheDir/import`.
+  - **Editor covers:** drafts keep a cover (schema v3, `MIGRATION_2_3`); cover sheet adds Paste image (only when the clipboard has an image; clip read on tap) and Find on the web (`ACTION_WEB_SEARCH`, hidden if nothing handles it; the waiting editor gets the shared-back image); keyboard/drag images into the body become the cover (asks before replacing).
+  - **Build check:** merged manifest must export exactly launcher + share activity, each with its one exact filter, and no `INTERNET` (incl. `uses-permission-sdk-23`). Proven by planting violations (second exported activity, VIEW filter, `*/*`, INTERNET) and reverting.
+  - **Tests:** 178 unit (+ intent rules, holder, editor incoming image, query/date mapping, excerpt parser, marker strip, SearchViewModel) and 72 instrumented — **all passing on the Galaxy S25** — incl. Search DAO on SQLCipher, migration 2→3 (data kept, cover FK SET NULL, entry cascade), and share end to end (`ShareEndToEndTest`: valid JPEG → editor shows the cover; `file://`, `text/plain`, no stream, VIEW refused without starting MainActivity; non-image bytes and a 40000² pixel bomb refused with the right message; pending file always deleted). `./gradlew clean check assembleDebug assembleRelease assembleDebugAndroidTest` ✅, lint clean. No new dependencies.
+  - **Checked on the S25 (debug build):** seeded 8 entries (mixed dates Jan–Dec, 3 pinned, 3 in Books, 3 image covers via share); every filter alone and combined incl. Nothing matches → Clear filters; open result → back keeps query + filters; date chip label; 200 % font in dark and light (font scale restored to 1.0). Hostile adb: `file://`, `text/plain`, no extra, own authority → refused, launcher stays on top, no crash; `MainActivity` with deep-link ids / data URI / stream / route extras → plain Home. `dumpsys`: SEND `image/*` resolves only to our share activity among communis components; no INTERNET. Release manifest (aapt2; `apkanalyzer` isn't installed): exported = `MainActivity` (MAIN/LAUNCHER) + `ShareReceiverActivity` (SEND/DEFAULT/`image/*`), all else `exported=false`, `allowBackup=false`, backup rules set, not debuggable.
+  - **Release APK:** 5,575,418 → 5,687,022 bytes unsigned (+109 KiB).
 - **Undo bar** (#106): undo time follows accessibility settings (longer for TalkBack / "Time to take action"); close (X) button deletes at once. 118 unit tests, `check assembleDebug assembleRelease` ✅. Checked on the S25: bar shows Deleted ‹title› · Undo · X; tapping X removes the entry at once; no crashes.
 - **Owner tweaks after Phase 3** (`DECISIONS.md` #103–104): Home avatar replaced by a light/dark switch (saved in DataStore, follows the system until first used, bar icons follow); Archive hides On this day when empty; bigger pinned chips and folder rows in Archive. 116 unit tests, `check assembleDebug assembleRelease` ✅; checked on the S25 in both themes (switch, restart keeps the choice, Archive); test data removed, phone left in dark.
 - **Phase 3 Organise** (`DECISIONS.md` #93–102; owner answers #2, #32, #33, #69 logged first):
@@ -62,13 +70,16 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
-- Nothing.
+- **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. **Owner tries Phase 3 on the S25** (debug build installed): long press, folders, delete/undo, Archive. No open questions from Phase 3.
-2. **Phase 4 Find**: FTS search + filters. Needs open #16 (which filters for v1) answered first.
+1. Finish the hands-on checks above; fix anything they find.
+2. Answer open #38–39 (Search state from the bar; off-screen active chips at large font).
+3. **Phase 5 Protect** (app lock, `FLAG_SECURE`, encrypted backup/restore) plus leftovers: release keystore (#34), API 26 run.
 
 ## Blockers / notes
+- The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
+- `apkanalyzer` isn't installed (no SDK cmdline-tools); `aapt2 dump xmltree` from build-tools 36.0.0 reads the same manifest.
 - Release APKs build unsigned: no `keystore.properties` on the Mac yet (open #34).
 - The headless emulator's System UI sometimes shows "isn't responding" on boot; tap Wait. adb `input text` can drop the last characters if the next tap comes too fast.
 - Dependency changes now need the verification metadata regenerated (command in `DECISIONS.md` #54) or the build fails.
@@ -86,6 +97,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-10 | Phase 4: search filters + UI, share into communis, paste, Find on the web, drafts cover (v3), stricter manifest check; 178 unit + 72 instrumented green on the S25; scripted phone checks done, hands-on share checks left to the owner. |
 | 2026-12-09 | Undo bar: accessibility-aware time + close button (#106); kept the empty Pinned note (#105). |
 | 2026-12-09 | Home light/dark switch replaces the avatar; Archive: On this day only when present, larger pinned chips and folder rows. |
 | 2026-12-09 | Part B: release build verified on the S25 (StrongBox); owner answers logged (#93–96); Phase 3 Organise (long-press sheet, folders, delete + undo, Archive, orphan sweep). 115 unit + 50 instrumented tests pass on the S25; OSV unchanged. |
