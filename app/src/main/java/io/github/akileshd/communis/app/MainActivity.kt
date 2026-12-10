@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,9 +20,15 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.LocalThemeSwitch
 import io.github.akileshd.communis.core.designsystem.component.ThemeSwitchState
 
+/**
+ * The launcher. It reads **no** intent data or extras (ARCHITECTURE.md → Share target): a shared
+ * image reaches the app only through the in-memory PendingShareHolder, routed by the app shell.
+ */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Drop whatever the caller sent (incl. Navigation's deep-link extras) before anything reads it.
+        intent = cleanLaunchIntent()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
@@ -49,4 +56,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(cleanLaunchIntent())
+    }
+
+    private fun cleanLaunchIntent(): Intent =
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(this, MainActivity::class.java)
 }

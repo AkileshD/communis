@@ -170,4 +170,18 @@
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>
     </plurals>
+
+    <!-- Share into communis + paste (DECISIONS.md #108, #112) -->
+    <string name="share_failed">Couldn\'t read that image</string>
+    <string name="cover_keep_image">Keep this image</string>
+    <string name="cover_paste">Paste image</string>
+    <string name="cover_find_web">Find on the web</string>
+    <string name="cover_find_web_hint">Opens your browser. Share the image back to communis.</string>
+    <string name="cover_find_web_none">No app here can search the web.</string>
+    <string name="cover_paste_none">The clipboard has no image.</string>
+    <string name="editor_cover_label">Cover image</string>
+    <string name="editor_cover_adding">Adding image…</string>
+    <string name="editor_replace_cover_title">Replace the cover?</string>
+    <string name="editor_replace_cover_body">This image becomes the entry\'s cover instead of the one you chose.</string>
+    <string name="editor_replace_cover_confirm">Replace</string>
 </resources>

@@ -1,5 +1,9 @@
 package io.github.akileshd.communis.feature.editor.ui
 
+import android.app.SearchManager
+import android.content.ActivityNotFoundException
+import android.content.ClipboardManager
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +70,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
+import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
+import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
+import io.github.akileshd.communis.core.designsystem.cover.CoverUi
+import io.github.akileshd.communis.core.designsystem.cover.EntryCover
+import io.github.akileshd.communis.feature.share.ShareIntentRules
 import io.github.akileshd.communis.feature.editor.domain.CoverChoice
 import java.time.LocalDate
 
@@ -89,6 +102,13 @@ fun EditorRoute(
         // Null = the user backed out of the picker; the sheet is simply closed.
         uri?.let { viewModel.onCoverChosen(CoverChoice.Picked(it.toString())) }
     }
+    val context = LocalContext.current
+    val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    // Only the clip *description* is read to decide whether to offer Paste (no paste toast).
+    val canPaste = remember(state.showCoverSheet) {
+        state.showCoverSheet && clipboard?.primaryClipDescription?.hasMimeType("image/*") == true
+    }
+    var webUnavailable by rememberSaveable { mutableStateOf(false) }
     EditorScreen(
         state = state,
         onClose = {
@@ -108,6 +128,31 @@ fun EditorRoute(
         onCoverChosen = viewModel::onCoverChosen,
         onDiscardDraft = viewModel::onDiscardDraft,
         onErrorShown = viewModel::onErrorShown,
+        canPaste = canPaste,
+        onPaste = {
+            viewModel.onDismissCoverSheet()
+            // The clip data itself is read only now, on the user's tap.
+            val uri = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            if (uri != null && ShareIntentRules.acceptsUri(ShareIntentRules.UriParts(uri.toString(), uri.scheme, uri.authority), context.packageName)) {
+                viewModel.onCoverChosen(CoverChoice.Picked(uri.toString()))
+            } else {
+                viewModel.onPasteUnavailable()
+            }
+        },
+        canFindOnWeb = !webUnavailable,
+        onFindOnWeb = {
+            viewModel.onDismissCoverSheet()
+            viewModel.onWebSearchLaunched()
+            try {
+                context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, state.webQuery))
+            } catch (e: ActivityNotFoundException) {
+                webUnavailable = true
+                viewModel.onWebSearchUnavailable()
+            }
+        },
+        onImageReceived = viewModel::onImageReceived,
+        onConfirmReplaceCover = viewModel::onConfirmReplaceCover,
+        onCancelReplaceCover = viewModel::onCancelReplaceCover,
     )
 }
 
@@ -127,8 +172,16 @@ fun EditorScreen(
     onDiscardDraft: () -> Unit,
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
+    canPaste: Boolean = false,
+    onPaste: () -> Unit = {},
+    canFindOnWeb: Boolean = true,
+    onFindOnWeb: () -> Unit = {},
+    onImageReceived: (String) -> Unit = {},
+    onConfirmReplaceCover: () -> Unit = {},
+    onCancelReplaceCover: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
+    val ownPackage = LocalContext.current.packageName
     val colors = CommunisTheme.colors
     var bodyFocused by remember { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -193,7 +246,11 @@ fun EditorScreen(
                     .padding(horizontal = spacing.lg),
             ) {
                 Spacer(Modifier.height(spacing.md))
-                DateChip(state.experiencedOn, onClick = { showDatePicker = true })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DateChip(state.experiencedOn, onClick = { showDatePicker = true })
+                    Spacer(Modifier.weight(1f))
+                    PendingCover(state.coverFile, state.isAddingImage)
+                }
                 Spacer(Modifier.height(spacing.lg))
                 BasicTextField(
                     value = state.title,
@@ -216,9 +273,11 @@ fun EditorScreen(
                     },
                 )
                 Spacer(Modifier.height(spacing.md))
-                BasicTextField(
+                BodyField(
                     value = state.body,
                     onValueChange = onBodyChange,
+                    onImage = onImageReceived,
+                    ownPackage = ownPackage,
                     textStyle = CommunisTheme.type.body.copy(color = CommunisTheme.palette.reading),
                     cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -226,17 +285,12 @@ fun EditorScreen(
                         .fillMaxWidth()
                         .heightIn(min = CommunisTheme.sizes.touchTarget * 4)
                         .onFocusChanged { bodyFocused = it.isFocused },
-                    decorationBox = { inner ->
-                        Box {
-                            if (state.body.text.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.editor_body_hint),
-                                    style = CommunisTheme.type.body,
-                                    color = colors.outline,
-                                )
-                            }
-                            inner()
-                        }
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.editor_body_hint),
+                            style = CommunisTheme.type.body,
+                            color = colors.outline,
+                        )
                     },
                 )
                 Spacer(Modifier.height(spacing.xxl))
@@ -261,8 +315,16 @@ fun EditorScreen(
             shape = CommunisTheme.shapes.extraLarge,
         ) {
             CoverSheet(
-                canKeep = !state.isNew && state.hasCoverImage,
+                keepLabel = when {
+                    state.cover != null -> stringResource(R.string.cover_keep_image)
+                    state.canKeepCover -> stringResource(R.string.cover_keep)
+                    else -> null
+                },
+                canPaste = canPaste,
+                canFindOnWeb = canFindOnWeb,
                 onPickFromDevice = onPickFromDevice,
+                onPaste = onPaste,
+                onFindOnWeb = onFindOnWeb,
                 onChoose = onCoverChosen,
             )
         }
@@ -282,6 +344,22 @@ fun EditorScreen(
                 TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.editor_date_cancel)) }
             },
         ) { DatePicker(state = pickerState) }
+    }
+
+    if (state.confirmReplaceUri != null) {
+        AlertDialog(
+            onDismissRequest = onCancelReplaceCover,
+            title = { Text(stringResource(R.string.editor_replace_cover_title)) },
+            text = { Text(stringResource(R.string.editor_replace_cover_body)) },
+            confirmButton = {
+                TextButton(onClick = onConfirmReplaceCover) { Text(stringResource(R.string.editor_replace_cover_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelReplaceCover) { Text(stringResource(R.string.editor_keep)) }
+            },
+            containerColor = colors.background,
+            shape = CommunisTheme.shapes.large,
+        )
     }
 
     if (confirmDiscard) {
@@ -355,18 +433,56 @@ private fun FormatButton(glyph: String, label: String, style: androidx.compose.u
     }
 }
 
-/** Save → cover choice (DESIGN.md). In-app images and online search arrive in later phases. */
+/**
+ * Save → cover choice (DESIGN.md, DECISIONS.md #112): Keep · From your photos · Paste image (only
+ * when the clipboard holds an image) · Find on the web (the user's own browser) · Designed cover.
+ */
 @Composable
-private fun CoverSheet(canKeep: Boolean, onPickFromDevice: () -> Unit, onChoose: (CoverChoice) -> Unit) {
+private fun CoverSheet(
+    keepLabel: String?,
+    canPaste: Boolean,
+    canFindOnWeb: Boolean,
+    onPickFromDevice: () -> Unit,
+    onPaste: () -> Unit,
+    onFindOnWeb: () -> Unit,
+    onChoose: (CoverChoice) -> Unit,
+) {
     Column(Modifier.padding(bottom = CommunisTheme.spacing.xl).navigationBarsPadding()) {
         Text(
             text = stringResource(R.string.cover_sheet_title),
             style = CommunisTheme.typography.headlineSmall,
             modifier = Modifier.padding(horizontal = CommunisTheme.spacing.lg, vertical = CommunisTheme.spacing.sm),
         )
-        if (canKeep) SheetOption(stringResource(R.string.cover_keep), null) { onChoose(CoverChoice.Keep) }
+        keepLabel?.let { SheetOption(it, null) { onChoose(CoverChoice.Keep) } }
         SheetOption(stringResource(R.string.cover_from_device), null, onPickFromDevice)
+        if (canPaste) SheetOption(stringResource(R.string.cover_paste), null, onPaste)
+        if (canFindOnWeb) SheetOption(stringResource(R.string.cover_find_web), stringResource(R.string.cover_find_web_hint), onFindOnWeb)
         SheetOption(stringResource(R.string.cover_skip), stringResource(R.string.cover_skip_hint)) { onChoose(CoverChoice.Default) }
+    }
+}
+
+/** A cover that arrived before saving, as a small thumbnail beside the date (All-entries style). */
+@Composable
+private fun PendingCover(file: java.io.File?, adding: Boolean) {
+    val sizes = CommunisTheme.sizes
+    when {
+        adding -> Text(
+            stringResource(R.string.editor_cover_adding),
+            style = CommunisTheme.type.meta,
+            color = CommunisTheme.palette.faint,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        file != null -> {
+            val label = stringResource(R.string.editor_cover_label)
+            EntryCover(
+                cover = CoverUi.Image(file, null, CoverPalettes.forEntry(null, file.name), null),
+                titleSize = CoverTitle.None,
+                modifier = Modifier
+                    .size(sizes.thumbWidth, sizes.thumbHeight)
+                    .coverFrame(CommunisTheme.shapeTokens.thumb)
+                    .semantics { contentDescription = label },
+            )
+        }
     }
 }
 
@@ -386,6 +502,8 @@ private fun SheetOption(title: String, hint: String?, onClick: () -> Unit) {
 }
 
 private fun EditorError.messageRes(): Int = when (this) {
+    EditorError.ClipboardEmpty -> R.string.cover_paste_none
+    EditorError.WebSearchUnavailable -> R.string.cover_find_web_none
     EditorError.ImageUnsupported -> R.string.error_image_unsupported
     EditorError.ImageTooLarge -> R.string.error_image_too_large
     EditorError.ImageFailed -> R.string.error_image_failed

@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.core.storage
 
+import io.github.akileshd.communis.core.common.ProcessStart
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.io.IOException
 import java.time.Clock
@@ -11,11 +12,13 @@ import kotlinx.coroutines.CancellationException
  * Startup sweep for orphaned images (DECISIONS.md #96, #99). If the app dies between storing an
  * image and saving its entry, a ref and/or file can be left behind. Removes refs no entry uses and
  * files no ref names, only when older than [GRACE] so an import in progress is never touched.
+ * Import-folder files are removed when they predate this process (cold start sweep, #110).
  */
 class OrphanImageSweeper @Inject constructor(
     private val refs: ImageRefRepository,
     private val images: ImageStore,
     private val clock: Clock,
+    private val processStart: ProcessStart,
 ) {
     sealed interface Result {
         data class Swept(val refs: Int, val files: Int) : Result
@@ -28,7 +31,8 @@ class OrphanImageSweeper @Inject constructor(
         val before = clock.instant() - GRACE
         val orphanRefs = refs.deleteUnreferencedCreatedBefore(before)
         images.delete(orphanRefs)
-        val strayFiles = images.deleteStrayFiles(refs.allIds(), before)
+        // Import temp files (incl. a pending share nobody took) can't outlive their process (#110).
+        val strayFiles = images.deleteStrayFiles(refs.allIds(), before, processStart.instant())
         Result.Swept(orphanRefs.size, strayFiles)
     } catch (e: CancellationException) {
         throw e

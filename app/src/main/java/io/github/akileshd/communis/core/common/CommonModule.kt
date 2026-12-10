@@ -1,5 +1,7 @@
 package io.github.akileshd.communis.core.common
 
+import android.os.Process
+import android.os.SystemClock
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,4 +36,11 @@ object CommonModule {
 
     @Provides
     fun provideIdGenerator(): IdGenerator = UuidIdGenerator()
+
+    /** Process start on the wall clock: now minus the time since the process started. */
+    @Provides
+    fun provideProcessStart(clock: Clock): ProcessStart = ProcessStart {
+        val sinceStart = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+        clock.instant().minusMillis(sinceStart)
+    }
 }

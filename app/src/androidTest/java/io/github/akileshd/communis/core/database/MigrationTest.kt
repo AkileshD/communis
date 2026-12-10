@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +80,70 @@ class MigrationTest {
         db.query("SELECT COUNT(*) FROM drafts").use { c ->
             c.moveToFirst()
             assertEquals(0, c.getInt(0))
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /**
+     * 2 -> 3 rebuilds `drafts` with the cover columns: drafts and their entry link survive,
+     * the new columns start NULL, and deleting the cover image clears it (FK SET NULL).
+     */
+    @Test fun migrate2To3KeepsDraftsAndAddsCover() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 2).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'T', 'b', 'b', NULL, NULL, NULL, 20000, 1000, 1000, 0, NULL)",
+            )
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt) " +
+                    "VALUES ('d1', 'e1', 'Draft é', 'body', 20001, 2000, 2001)",
+            )
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt) " +
+                    "VALUES ('d2', NULL, NULL, 'new', 20002, 3000, 3001)",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 3, true, Migrations.MIGRATION_2_3)
+        db.query(
+            "SELECT id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor " +
+                "FROM drafts ORDER BY id",
+        ).use { c ->
+            assertEquals(2, c.count)
+            c.moveToFirst()
+            assertEquals("d1", c.getString(0))
+            assertEquals("e1", c.getString(1))
+            assertEquals("Draft é", c.getString(2))
+            assertEquals("body", c.getString(3))
+            assertEquals(20001L, c.getLong(4))
+            assertEquals(2000L, c.getLong(5))
+            assertEquals(2001L, c.getLong(6))
+            assertTrue(c.isNull(7))
+            assertTrue(c.isNull(8))
+            c.moveToNext()
+            assertEquals("d2", c.getString(0))
+            assertTrue(c.isNull(1))
+        }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            "INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) " +
+                "VALUES ('i1', 'DEVICE', 10, 10, 'image/webp', 100, 4000)",
+        )
+        db.execSQL("UPDATE drafts SET coverImageId = 'i1', coverAccentColor = 123 WHERE id = 'd2'")
+        db.execSQL("DELETE FROM image_refs WHERE id = 'i1'")
+        db.query("SELECT coverImageId FROM drafts WHERE id = 'd2'").use { c ->
+            c.moveToFirst()
+            assertTrue(c.isNull(0))
+        }
+        // The entry cascade from version 2 still holds after the rebuild.
+        db.execSQL("DELETE FROM entries WHERE id = 'e1'")
+        db.query("SELECT id FROM drafts").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("d2", c.getString(0))
         }
         db.close()
         appContext.deleteDatabase(name)

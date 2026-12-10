@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
@@ -22,7 +21,6 @@ import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,21 +47,73 @@ class AppImageStore @Inject constructor(
         ids.forEach { id -> fileFor(id).delete() }
     }
 
-    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int = withContext(io) {
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant, importBefore: Instant): Int = withContext(io) {
         val cutoff = before.toEpochMilli()
+        val importCutoff = importBefore.toEpochMilli()
         val stray = imagesDir.listFiles().orEmpty().filter { it.isFile && it.name !in knownIds && it.lastModified() < cutoff }
-        val stale = importDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() < cutoff }
+        val stale = importDir.listFiles().orEmpty().filter { it.isFile && it.lastModified() < importCutoff }
         (stray + stale).count { it.delete() }
     }
 
-    override suspend fun import(uri: String, source: ImageSource): ImportImageResult = withContext(io) {
+    override fun newImportFile(): File {
         importDir.mkdirs()
+        return File(importDir, ids.newId())
+    }
+
+    override suspend fun import(uri: String, source: ImageSource): ImportImageResult = withContext(io) {
+        val input = newImportFile()
+        try {
+            val stream = context.contentResolver.openInputStream(uri.toUri()) ?: throw IOException("cannot open input")
+            val header = stream.use { BoundedCopy.copy(it, input, MAX_INPUT_BYTES) { h -> ImageFormat.detect(h) != null } }
+                ?: return@withContext ImportImageResult.Unsupported
+            process(input, header, source)
+        } catch (e: ImageTooLargeException) {
+            ImportImageResult.TooLarge
+        } catch (e: IOException) {
+            ImportImageResult.Failed(e)
+        } catch (e: SecurityException) {
+            ImportImageResult.Failed(e)
+        } catch (e: IllegalArgumentException) {
+            ImportImageResult.Failed(e)
+        } finally {
+            input.delete()
+        }
+    }
+
+    override suspend fun importFile(file: File, source: ImageSource): ImportImageResult = withContext(io) {
+        try {
+            // Only files we wrote into our own import folder (a pending share), never anything else.
+            if (file.canonicalFile.parentFile != importDir.canonicalFile) return@withContext ImportImageResult.Failed(IOException("not an import file"))
+            if (!file.isFile) return@withContext ImportImageResult.Failed(IOException("missing import file"))
+            if (file.length() > MAX_INPUT_BYTES) return@withContext ImportImageResult.TooLarge
+            val header = file.inputStream().use { inp ->
+                val buf = ByteArray(ImageFormat.HEADER_BYTES)
+                var read = 0
+                while (read < buf.size) {
+                    val n = inp.read(buf, read, buf.size - read)
+                    if (n < 0) break
+                    read += n
+                }
+                buf.copyOf(read)
+            }
+            process(file, header, source)
+        } catch (e: IOException) {
+            ImportImageResult.Failed(e)
+        } catch (e: SecurityException) {
+            ImportImageResult.Failed(e)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** Magic bytes, pixel limit, bounded decode, downscale, re-encode (metadata dropped), register. */
+    private suspend fun process(input: File, header: ByteArray, source: ImageSource): ImportImageResult {
         imagesDir.mkdirs()
-        val input = File(importDir, ids.newId())
+        val format = header.takeIf { it.size >= ImageFormat.HEADER_BYTES }?.let(ImageFormat::detect)
+            ?: return ImportImageResult.Unsupported
         val output = File(importDir, ids.newId() + ".jpg")
         try {
-            val format = copyBounded(uri.toUri(), input) ?: return@withContext ImportImageResult.Unsupported
-            val bitmap = decodeBounded(input, format) ?: return@withContext ImportImageResult.TooLarge
+            val bitmap = decodeBounded(input, format) ?: return ImportImageResult.TooLarge
             val accent: Int
             try {
                 accent = accentOf(bitmap)
@@ -83,44 +133,17 @@ class AppImageStore @Inject constructor(
                 imageRefs.deleteIfUnreferenced(ref.id)
                 throw IOException("could not move image into place")
             }
-            ImportImageResult.Success(ref, accent)
-        } catch (e: TooLargeException) {
-            ImportImageResult.TooLarge
+            return ImportImageResult.Success(ref, accent)
+        } catch (e: ImageTooLargeException) {
+            return ImportImageResult.TooLarge
         } catch (e: IOException) {
-            ImportImageResult.Failed(e)
-        } catch (e: SecurityException) {
-            ImportImageResult.Failed(e)
+            return ImportImageResult.Failed(e)
         } catch (e: IllegalArgumentException) {
-            ImportImageResult.Failed(e)
+            return ImportImageResult.Failed(e)
         } catch (e: OutOfMemoryError) {
-            ImportImageResult.TooLarge
+            return ImportImageResult.TooLarge
         } finally {
-            input.delete()
             output.delete()
-        }
-    }
-
-    /** Copies at most [MAX_INPUT_BYTES] into [target]; returns the sniffed format, or null if unsupported. */
-    private fun copyBounded(uri: Uri, target: File): ImageFormat? {
-        val stream: InputStream = context.contentResolver.openInputStream(uri) ?: throw IOException("cannot open input")
-        stream.use { inp ->
-            FileOutputStream(target).use { out ->
-                val buf = ByteArray(BUFFER)
-                var total = 0L
-                var header: ByteArray? = null
-                while (true) {
-                    val n = inp.read(buf)
-                    if (n < 0) break
-                    if (header == null) {
-                        header = buf.copyOf(minOf(n, ImageFormat.HEADER_BYTES))
-                        if (header.size >= ImageFormat.HEADER_BYTES && ImageFormat.detect(header) == null) return null
-                    }
-                    total += n
-                    if (total > MAX_INPUT_BYTES) throw TooLargeException()
-                    out.write(buf, 0, n)
-                }
-                return header?.let(ImageFormat::detect)
-            }
         }
     }
 
@@ -145,14 +168,14 @@ class AppImageStore @Inject constructor(
                 val h = info.size.height
                 if (w <= 0 || h <= 0 || w.toLong() * h > MAX_SOURCE_PIXELS) {
                     tooLarge = true
-                    throw TooLargeException()
+                    throw ImageTooLargeException()
                 }
                 val target = ImageScaling.fit(w, h)
                 decoder.setTargetSize(target.width, target.height)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 decoder.isMutableRequired = false
             }
-        } catch (e: TooLargeException) {
+        } catch (e: ImageTooLargeException) {
             if (tooLarge) return null else throw e
         }
         return bitmap
@@ -212,14 +235,11 @@ class AppImageStore @Inject constructor(
         return AccentColor.fromPixels(pixels, fallback = ACCENT_FALLBACK)
     }
 
-    private class TooLargeException : IOException("image over limit")
-
     companion object {
         const val IMAGES_DIR = "images"
         private const val IMPORT_DIR = "import"
         private const val MIME_JPEG = "image/jpeg"
         private const val JPEG_QUALITY = 90
-        private const val BUFFER = 64 * 1024
 
         /** Largest file accepted from the picker. */
         const val MAX_INPUT_BYTES = 50L * 1024 * 1024

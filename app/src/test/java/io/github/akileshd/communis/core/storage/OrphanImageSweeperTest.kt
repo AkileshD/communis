@@ -33,11 +33,24 @@ class OrphanImageSweeperTest {
             "no-ref-old" to now - Duration.ofDays(1),
             "no-ref-new" to now - Duration.ofMinutes(1),
         )
-        val result = OrphanImageSweeper(refs, store, clock).sweep()
+        val result = OrphanImageSweeper(refs, store, clock) { now - Duration.ofSeconds(30) }.sweep()
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 1, files = 1), result)
         assertEquals(setOf("used", "orphan-new"), refs.refs.keys)
         assertEquals(listOf("orphan-old"), store.deleted)
         // orphan-old's file goes with its ref; no-ref-old is a stray file; recent files stay.
         assertEquals(setOf("used", "orphan-new", "no-ref-new"), store.files.keys)
+    }
+
+    /** A pending share copied in this process stays; anything from an earlier process goes at cold start. */
+    @Test fun importFolderSweptByProcessStart() = runTest {
+        val started = now - Duration.ofSeconds(30)
+        store.importFiles += mapOf(
+            "earlier-process" to started - Duration.ofSeconds(1),
+            "this-process" to started + Duration.ofSeconds(5),
+        )
+        val result = OrphanImageSweeper(refs, store, clock) { started }.sweep()
+        assertEquals(OrphanImageSweeper.Result.Swept(refs = 0, files = 1), result)
+        assertEquals(started, store.lastImportBefore)
+        assertEquals(setOf("this-process"), store.importFiles.keys)
     }
 }

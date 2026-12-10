@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -34,18 +35,27 @@ import io.github.akileshd.communis.feature.folders.ui.OrganiseViewModel
 import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
 import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
+import io.github.akileshd.communis.feature.share.IncomingShareViewModel
 
-/** Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be decrypted. */
+/**
+ * Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be
+ * decrypted. A shared image (#110) is only ever routed inside [AppShell], i.e. after this gate
+ * (the Phase 5 lock must also sit in front of the shell); under the key-loss screen it is deleted.
+ */
 @Composable
 fun CommunisApp(
     modifier: Modifier = Modifier,
     gate: AppGateViewModel = hiltViewModel(),
+    share: IncomingShareViewModel = hiltViewModel(),
 ) {
     val state by gate.state.collectAsStateWithLifecycle()
     when (val s = state) {
         null -> Unit // Opening: the window background shows, as on a cold start.
-        DatabaseOpenResult.Ready -> AppShell(modifier)
-        DatabaseOpenResult.KeyLost -> KeyLossScreen(modifier)
+        DatabaseOpenResult.Ready -> AppShell(share, modifier)
+        DatabaseOpenResult.KeyLost -> {
+            LaunchedEffect(Unit) { share.arrivals.collect { share.discardAll() } }
+            KeyLossScreen(modifier)
+        }
         is DatabaseOpenResult.Failed -> DatabaseFailedScreen(onRetry = gate::retry, modifier = modifier)
     }
 }
@@ -53,6 +63,7 @@ fun CommunisApp(
 /** Bottom bar on the top-level tabs (Home · Search · (+) · Archive · Profile); other screens are full-screen. */
 @Composable
 private fun AppShell(
+    share: IncomingShareViewModel,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     organise: OrganiseViewModel = hiltViewModel(),
@@ -60,6 +71,12 @@ private fun AppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.toBottomTab()
     val snackbars = remember { SnackbarHostState() }
+    // A shared image: to the editor waiting on "Find on the web", else a new entry (#110).
+    LaunchedEffect(share) {
+        share.arrivals.collect {
+            share.route()?.let { key -> navController.navigate(EditorRoute(shareKey = key)) }
+        }
+    }
 
     Scaffold(
         modifier = modifier,

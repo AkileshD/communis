@@ -45,6 +45,8 @@ class RoomDraftRepository @Inject constructor(
             experiencedOn = content.experiencedOn,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
+            coverImageId = content.cover?.imageId,
+            coverAccentColor = content.cover?.accentColor,
         )
         drafts.upsert(entity)
         SaveDraftResult.Saved(entity.toDomain())

@@ -13,7 +13,12 @@ data class Draft(
     val experiencedOn: LocalDate,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** A cover chosen before saving (share, paste, web; DECISIONS.md #111), or null. */
+    val cover: DraftCover? = null,
 )
+
+/** An imported image waiting on a draft to become the entry's cover. */
+data class DraftCover(val imageId: String, val accentColor: Int?)
 
 /** What the editor autosaves. */
 data class DraftContent(
@@ -21,9 +26,10 @@ data class DraftContent(
     val title: String?,
     val body: String,
     val experiencedOn: LocalDate,
+    val cover: DraftCover? = null,
 ) {
-    /** A draft with no title and no body text is never stored. */
-    val isBlank: Boolean get() = title.isNullOrBlank() && body.isBlank()
+    /** A draft with no title, no body text and no cover is never stored. */
+    val isBlank: Boolean get() = title.isNullOrBlank() && body.isBlank() && cover == null
 }
 
 sealed interface SaveDraftResult {

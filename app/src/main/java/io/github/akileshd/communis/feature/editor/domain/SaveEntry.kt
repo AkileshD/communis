@@ -2,6 +2,7 @@ package io.github.akileshd.communis.feature.editor.domain
 
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.ImportImageResult
+import io.github.akileshd.communis.domain.model.DraftCover
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.ImageSource
@@ -14,13 +15,13 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** The cover the user picked in the save sheet. */
 sealed interface CoverChoice {
-    /** Editing only: keep whatever the entry has now. */
+    /** Keep the image already chosen: the draft's pending cover if any, else the entry's current one. */
     data object Keep : CoverChoice
 
     /** The designed default cover (DECISIONS.md #63). */
     data object Default : CoverChoice
 
-    /** A content Uri from the Photo Picker. */
+    /** A content Uri from the Photo Picker or the clipboard. */
     data class Picked(val uri: String) : CoverChoice
 }
 
@@ -32,6 +33,8 @@ data class SaveRequest(
     val body: String,
     val experiencedOn: LocalDate,
     val cover: CoverChoice,
+    /** An image already imported for this draft (share, paste, web; DECISIONS.md #111). */
+    val draftCover: DraftCover? = null,
 )
 
 sealed interface SaveEntryResult {
@@ -59,7 +62,8 @@ class SaveEntry @Inject constructor(
         val existing: Entry? = request.entryId?.let { entries.getEntry(it) ?: return SaveEntryResult.EntryMissing }
         var importedId: String? = null
         val (coverId, accent) = when (val cover = request.cover) {
-            CoverChoice.Keep -> existing?.coverImageId to existing?.accentColor
+            CoverChoice.Keep -> request.draftCover?.let { it.imageId to it.accentColor }
+                ?: (existing?.coverImageId to existing?.accentColor)
             CoverChoice.Default -> null to null
             is CoverChoice.Picked -> when (val r = images.import(cover.uri, ImageSource.DEVICE)) {
                 is ImportImageResult.Success -> {
@@ -79,7 +83,7 @@ class SaveEntry @Inject constructor(
             defaultCoverKey = existing?.defaultCoverKey,
             accentColor = accent,
         )
-        return try {
+        val result = try {
             if (existing == null) {
                 SaveEntryResult.Saved(entries.create(content, request.draftId).id)
             } else {
@@ -100,6 +104,10 @@ class SaveEntry @Inject constructor(
             importedId?.let { discardImport(it) }
             SaveEntryResult.Failed(e)
         }
+        // The draft (and its pending cover) is gone with the save; drop that image if it wasn't used.
+        val pending = request.draftCover?.imageId
+        if (result is SaveEntryResult.Saved && pending != null && pending != coverId) discardImport(pending)
+        return result
     }
 
     private suspend fun discardImport(id: String) {
