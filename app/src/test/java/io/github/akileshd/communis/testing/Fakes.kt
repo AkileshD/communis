@@ -120,7 +120,7 @@ class FakeDraftRepository : DraftRepository {
         }
         val existing = id?.let { drafts.value[it] } ?: content.entryId?.let { getForEntry(it) }
         val now = T0.plusSeconds(++clock)
-        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now)
+        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now, content.cover)
         drafts.value = drafts.value + (d.id to d)
         return SaveDraftResult.Saved(d)
     }
@@ -169,9 +169,27 @@ class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepo
     /** Simulated image folder: file name to last-modified time. */
     val files = mutableMapOf<String, Instant>()
 
-    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int {
+    /** Simulated import folder: file name to last-modified time. */
+    val importFiles = mutableMapOf<String, Instant>()
+    var lastImportBefore: Instant? = null
+
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant, importBefore: Instant): Int {
+        lastImportBefore = importBefore
         val stray = files.filter { (name, modified) -> name !in knownIds && modified < before }.keys
+        val stale = importFiles.filter { (_, modified) -> modified < importBefore }.keys
         stray.forEach { files.remove(it) }
-        return stray.size
+        stale.forEach { importFiles.remove(it) }
+        return stray.size + stale.size
     }
+
+    /** Pending-share imports: [importFileResult] decides; the source file is always "deleted". */
+    var importFileResult: () -> ImportImageResult = { nextResult() }
+    val importedFiles = mutableListOf<File>()
+    override suspend fun importFile(file: File, source: ImageSource): ImportImageResult {
+        importedFiles += file
+        file.delete()
+        return importFileResult()
+    }
+
+    override fun newImportFile(): File = File("/nonexistent/import", "pending-${next++}")
 }

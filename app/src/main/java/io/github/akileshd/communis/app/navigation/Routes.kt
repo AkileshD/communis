@@ -17,9 +17,12 @@ data object ArchiveRoute
 @Serializable
 data object ProfileRoute
 
-/** New entry (both null), edit [entryId], or resume draft [draftId]. */
+/**
+ * New entry (all null), edit [entryId], or resume draft [draftId]. [shareKey]: a new entry for a
+ * shared image waiting in PendingShareHolder under that key (in memory only; never a path).
+ */
 @Serializable
-data class EditorRoute(val entryId: String? = null, val draftId: String? = null)
+data class EditorRoute(val entryId: String? = null, val draftId: String? = null, val shareKey: String? = null)
 
 @Serializable
 data class EntryRoute(val entryId: String)

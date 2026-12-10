@@ -8,6 +8,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.core.common.ApplicationScope
+import io.github.akileshd.communis.core.common.IdGenerator
+import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.ImportImageResult
+import io.github.akileshd.communis.domain.model.DraftCover
+import io.github.akileshd.communis.domain.model.ImageSource
+import io.github.akileshd.communis.domain.repository.ImageRefRepository
+import io.github.akileshd.communis.domain.text.PlainText
+import io.github.akileshd.communis.feature.share.PendingShareHolder
+import java.io.File
 import io.github.akileshd.communis.domain.model.DraftContent
 import io.github.akileshd.communis.domain.model.SaveDraftResult
 import io.github.akileshd.communis.domain.repository.DraftRepository
@@ -32,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class EditorError { ImageUnsupported, ImageTooLarge, ImageFailed, SaveFailed, EntryMissing }
+enum class EditorError { ImageUnsupported, ImageTooLarge, ImageFailed, SaveFailed, EntryMissing, ClipboardEmpty, WebSearchUnavailable }
 
 enum class FormatAction { Bold, Italic, Quote, List }
 
@@ -48,6 +57,14 @@ data class EditorUiState(
     val hasDraft: Boolean = false,
     /** Editing an entry that has a cover image: the sheet offers "Keep". */
     val hasCoverImage: Boolean = false,
+    /** An image that arrived before saving (share, paste, keyboard, web), kept on the draft (#111). */
+    val cover: DraftCover? = null,
+    /** Its file, for the editor's thumbnail. */
+    val coverFile: File? = null,
+    /** An incoming image is being imported. */
+    val isAddingImage: Boolean = false,
+    /** A pasted/keyboard image waiting for "Replace the cover?" (one is already set). */
+    val confirmReplaceUri: String? = null,
     val showCoverSheet: Boolean = false,
     val isSaving: Boolean = false,
     val error: EditorError? = null,
@@ -57,6 +74,18 @@ data class EditorUiState(
     val closed: Boolean = false,
 ) {
     val canSave: Boolean get() = !isLoading && !isSaving && (title.isNotBlank() || body.text.isNotBlank())
+
+    /** The sheet offers "Keep this image" when there is one to keep. */
+    val canKeepCover: Boolean get() = cover != null || (!isNew && hasCoverImage)
+
+    /** "Find on the web" searches for the title, else the body's first line (DECISIONS.md #112). */
+    val webQuery: String get() = title.trim().ifEmpty {
+        PlainText.fromMarkdown(body.text).lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    }.take(WEB_QUERY_MAX)
+
+    private companion object {
+        const val WEB_QUERY_MAX = 120
+    }
 }
 
 /**
@@ -67,16 +96,27 @@ data class EditorUiState(
  */
 @HiltViewModel
 class EditorViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val entries: EntryRepository,
     private val drafts: DraftRepository,
     private val saveEntry: SaveEntry,
+    private val images: ImageStore,
+    private val imageRefs: ImageRefRepository,
+    private val shares: PendingShareHolder,
+    ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     private var entryId: String? = savedStateHandle[ARG_ENTRY_ID]
     private var draftId: String? = savedStateHandle[ARG_DRAFT_ID]
+
+    /**
+     * Identifies this editor to [PendingShareHolder]: the route's share key for an editor opened by
+     * a share, else a key of its own (kept across process death).
+     */
+    private val editorKey: String = savedStateHandle.get<String>(ARG_SHARE_KEY)
+        ?: savedStateHandle.get<String>(KEY_EDITOR) ?: ids.newId().also { savedStateHandle[KEY_EDITOR] = it }
 
     private val _uiState = MutableStateFlow(EditorUiState(experiencedOn = clock.instant().atZone(zone).toLocalDate()))
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
@@ -87,7 +127,16 @@ class EditorViewModel @Inject constructor(
     private var finished = false
 
     init {
-        viewModelScope.launch { load() }
+        // Still waiting for an image from the browser after process death: register again (#112).
+        if (savedStateHandle.get<Boolean>(KEY_AWAITING_WEB) == true) shares.awaitWeb(editorKey)
+        viewModelScope.launch {
+            load()
+            if (_uiState.value.error == EditorError.EntryMissing) return@launch
+            // Images routed to this editor (a share that opened it, or one shared back from the web).
+            shares.delivery.collect { delivery ->
+                if (delivery?.editorKey == editorKey) shares.claim(editorKey)?.let(::importDelivered)
+            }
+        }
     }
 
     private suspend fun load() {
@@ -114,6 +163,8 @@ class EditorViewModel @Inject constructor(
                 experiencedOn = draft?.experiencedOn ?: entry?.experiencedOn ?: it.experiencedOn,
                 hasDraft = draft != null,
                 hasCoverImage = entry?.coverImageId != null,
+                cover = draft?.cover,
+                coverFile = draft?.cover?.let { c -> images.fileFor(c.imageId) },
             )
         }
     }
@@ -156,23 +207,24 @@ class EditorViewModel @Inject constructor(
         persistDraft()
     }
 
-    private fun persistDraft(): Job = appScope.launch {
-        writes.withLock {
-            if (finished || !dirty) return@withLock
-            dirty = false
-            val s = _uiState.value
-            val result = drafts.save(draftId, DraftContent(entryId, s.title, s.body.text, s.experiencedOn))
-            when (result) {
-                is SaveDraftResult.Saved -> {
-                    draftId = result.draft.id
-                    _uiState.update { it.copy(hasDraft = true) }
-                }
-                SaveDraftResult.Blank -> {
-                    draftId = null
-                    _uiState.update { it.copy(hasDraft = false) }
-                }
-                SaveDraftResult.EntryNotFound -> _uiState.update { it.copy(error = EditorError.EntryMissing) }
+    private fun persistDraft(): Job = appScope.launch { writes.withLock { persistLocked() } }
+
+    /** Call with [writes] held. */
+    private suspend fun persistLocked() {
+        if (finished || !dirty) return
+        dirty = false
+        val s = _uiState.value
+        val result = drafts.save(draftId, DraftContent(entryId, s.title, s.body.text, s.experiencedOn, s.cover))
+        when (result) {
+            is SaveDraftResult.Saved -> {
+                draftId = result.draft.id
+                _uiState.update { it.copy(hasDraft = true) }
             }
+            SaveDraftResult.Blank -> {
+                draftId = null
+                _uiState.update { it.copy(hasDraft = false) }
+            }
+            SaveDraftResult.EntryNotFound -> _uiState.update { it.copy(error = EditorError.EntryMissing) }
         }
     }
 
@@ -190,7 +242,7 @@ class EditorViewModel @Inject constructor(
             writes.withLock {
                 val s = _uiState.value
                 val result = saveEntry(
-                    SaveRequest(entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice),
+                    SaveRequest(entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice, s.cover),
                 )
                 if (result is SaveEntryResult.Saved) {
                     finished = true
@@ -211,9 +263,82 @@ class EditorViewModel @Inject constructor(
                 draftId?.let { drafts.discard(it) }
                 draftId = null
                 dirty = false
+                _uiState.value.cover?.let { discardImage(it.imageId) }
             }
-            _uiState.update { it.copy(hasDraft = false, closed = true) }
+            _uiState.update { it.copy(hasDraft = false, closed = true, cover = null, coverFile = null) }
         }
+    }
+
+    // --- Incoming images: share sheet, paste, keyboard, "Find on the web" (DECISIONS.md #110-#112) ---
+
+    /** An image pasted or inserted from the keyboard into the body ([uri] already checked by the UI). */
+    fun onImageReceived(uri: String) {
+        val s = _uiState.value
+        if (finished || s.isLoading) return
+        if (s.canKeepCover) _uiState.update { it.copy(confirmReplaceUri = uri) } else importUri(uri)
+    }
+
+    fun onConfirmReplaceCover() {
+        val uri = _uiState.value.confirmReplaceUri ?: return
+        _uiState.update { it.copy(confirmReplaceUri = null) }
+        importUri(uri)
+    }
+
+    fun onCancelReplaceCover() = _uiState.update { it.copy(confirmReplaceUri = null) }
+
+    fun onPasteUnavailable() = _uiState.update { it.copy(error = EditorError.ClipboardEmpty) }
+
+    /** Nothing handles ACTION_WEB_SEARCH: stop waiting; the screen hides the option. */
+    fun onWebSearchUnavailable() {
+        savedStateHandle[KEY_AWAITING_WEB] = false
+        shares.release(editorKey)
+        _uiState.update { it.copy(error = EditorError.WebSearchUnavailable) }
+    }
+
+    /** The user's search app was opened: the next shared image comes back to this editor. */
+    fun onWebSearchLaunched() {
+        savedStateHandle[KEY_AWAITING_WEB] = true
+        shares.awaitWeb(editorKey)
+    }
+
+    private fun importUri(uri: String) = importWith { images.import(uri, ImageSource.DEVICE) }
+
+    /** A pending shared file; the store deletes it whatever happens. */
+    private fun importDelivered(file: File) {
+        savedStateHandle[KEY_AWAITING_WEB] = false
+        importWith { images.importFile(file, ImageSource.DEVICE) }
+    }
+
+    /**
+     * Runs on the application scope so the image still lands on the draft if the editor is closed
+     * meanwhile. The new cover is written to the draft first, then the previous pending image (if
+     * any) is dropped when nothing else uses it.
+     */
+    private fun importWith(run: suspend () -> ImportImageResult) {
+        _uiState.update { it.copy(isAddingImage = true) }
+        appScope.launch {
+            val result = run()
+            writes.withLock {
+                if (result !is ImportImageResult.Success) {
+                    _uiState.update { it.copy(isAddingImage = false, error = result.toEditorError()) }
+                    return@withLock
+                }
+                val cover = DraftCover(result.image.id, result.accentColor)
+                if (finished) {
+                    discardImage(cover.imageId)
+                    return@withLock
+                }
+                val old = _uiState.value.cover
+                _uiState.update { it.copy(isAddingImage = false, cover = cover, coverFile = images.fileFor(cover.imageId)) }
+                dirty = true
+                persistLocked()
+                old?.takeIf { it.imageId != cover.imageId }?.let { discardImage(it.imageId) }
+            }
+        }
+    }
+
+    private suspend fun discardImage(imageId: String) {
+        if (imageRefs.deleteIfUnreferenced(imageId)) images.delete(listOf(imageId))
     }
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }
@@ -222,6 +347,13 @@ class EditorViewModel @Inject constructor(
 
     override fun onCleared() {
         flush()
+        shares.release(editorKey)
+    }
+
+    private fun ImportImageResult.toEditorError(): EditorError = when (this) {
+        ImportImageResult.Unsupported -> EditorError.ImageUnsupported
+        ImportImageResult.TooLarge -> EditorError.ImageTooLarge
+        is ImportImageResult.Failed, is ImportImageResult.Success -> EditorError.ImageFailed
     }
 
     private fun SaveEntryResult.toError(): EditorError = when (this) {
@@ -236,6 +368,9 @@ class EditorViewModel @Inject constructor(
         /** Match EditorRoute's properties. */
         const val ARG_ENTRY_ID = "entryId"
         const val ARG_DRAFT_ID = "draftId"
+        const val ARG_SHARE_KEY = "shareKey"
+        private const val KEY_EDITOR = "editorKey"
+        private const val KEY_AWAITING_WEB = "awaitingWeb"
         const val AUTOSAVE_DELAY_MS = 800L
     }
 }

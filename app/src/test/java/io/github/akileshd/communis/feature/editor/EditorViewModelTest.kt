@@ -9,6 +9,7 @@ import io.github.akileshd.communis.feature.editor.domain.SaveEntry
 import io.github.akileshd.communis.feature.editor.ui.EditorError
 import io.github.akileshd.communis.feature.editor.ui.EditorViewModel
 import io.github.akileshd.communis.feature.editor.ui.FormatAction
+import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
@@ -60,9 +61,14 @@ class EditorViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.vm(entryId: String? = null, draftId: String? = null) = EditorViewModel(
-        SavedStateHandle(mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId)),
-        entries, drafts, SaveEntry(entries, refs, images), clock, zone, appScope,
+    private val shares = PendingShareHolder(appScope)
+    private var ids = 0
+
+    private fun TestScope.vm(entryId: String? = null, draftId: String? = null, shareKey: String? = null) = EditorViewModel(
+        SavedStateHandle(
+            mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId, EditorViewModel.ARG_SHARE_KEY to shareKey),
+        ),
+        entries, drafts, SaveEntry(entries, refs, images), images, refs, shares, { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 
     private fun body(text: String) = TextFieldValue(text, TextRange(text.length))

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Test APK only (never merged into the app): a provider that plays a foreign app sharing an
+  image into communis, for ShareEndToEndTest. It lives in the test package, so the app reads it
+  across a package boundary exactly like a real share.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="io.github.akileshd.communis.feature.share.TestImageProvider"
+            android:authorities="test.foreign.images"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider"
+            xmlns:tools="http://schemas.android.com/tools" />
+    </application>
+</manifest>

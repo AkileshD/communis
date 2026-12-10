@@ -90,8 +90,14 @@ data class FolderEntity(
             childColumns = ["entryId"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = ImageRefEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["coverImageId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("entryId", unique = true), Index("updatedAt")],
+    indices = [Index("entryId", unique = true), Index("updatedAt"), Index("coverImageId")],
 )
 data class DraftEntity(
     @PrimaryKey val id: String,
@@ -101,6 +107,10 @@ data class DraftEntity(
     val experiencedOn: LocalDate,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** v3 (DECISIONS.md #111): a cover chosen before saving (share, paste, web). */
+    val coverImageId: String? = null,
+    /** v3: that cover's accent colour, computed at import. */
+    val coverAccentColor: Int? = null,
 )
 
 /** Many-to-many entry <-> folder (DECISIONS.md #28). */

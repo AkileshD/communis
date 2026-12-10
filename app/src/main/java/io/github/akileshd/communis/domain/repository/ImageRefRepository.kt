@@ -10,12 +10,12 @@ interface ImageRefRepository {
 
     suspend fun get(id: String): ImageRef?
 
-    /** Removes the ref if no entry uses it; returns true if it was removed. */
+    /** Removes the ref if no entry and no draft uses it; returns true if it was removed. */
     suspend fun deleteIfUnreferenced(id: String): Boolean
 
     /** Ids of every registered image. */
     suspend fun allIds(): Set<String>
 
-    /** Removes refs no entry uses that were created before [before]; returns their ids (delete the files). */
+    /** Removes refs no entry or draft uses that were created before [before]; returns their ids (delete the files). */
     suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String>
 }

@@ -6,6 +6,7 @@ import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.entity.ImageRefEntity
 import io.github.akileshd.communis.core.database.entity.SearchRow
 import io.github.akileshd.communis.domain.model.Draft
+import io.github.akileshd.communis.domain.model.DraftCover
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.ImageRef
@@ -46,6 +47,7 @@ internal fun DraftEntity.toDomain() = Draft(
     experiencedOn = experiencedOn,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    cover = coverImageId?.let { DraftCover(it, coverAccentColor) },
 )
 
 internal fun SearchRow.toDomain() = SearchResult(

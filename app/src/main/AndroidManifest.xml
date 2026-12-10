@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Hardened per CLAUDE.md §5. Verified on every assemble by :app:check<Variant>ManifestHardening.
-  - No permissions. INTERNET is added only in Phase 7 with core/network/imagesearch.
+  - No permissions. No INTERNET: in-app image search is parked (DECISIONS.md #109).
   - No OS/cloud backup or device-to-device transfer of app data.
-  - exported=false on every component except the launcher activity.
+  - exported=false on every component except the launcher activity and the share activity
+    (one ACTION_SEND image/* filter, nothing else; DECISIONS.md #108, ARCHITECTURE.md → Share target).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -29,6 +30,24 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Receives one image from another app's share sheet. No UI; copies the bytes and hands them
+          to MainActivity in memory. Exactly this one filter: no SEND_MULTIPLE, VIEW, BROWSABLE or
+          data schemes. The build check fails if this changes.
+        -->
+        <activity
+            android:name=".feature.share.ShareReceiverActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.Communis.Share">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

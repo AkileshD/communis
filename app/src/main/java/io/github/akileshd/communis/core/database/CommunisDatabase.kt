@@ -41,7 +41,7 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun draftDao(): DraftDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */
