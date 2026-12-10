@@ -4,6 +4,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -20,7 +22,8 @@ import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDesti
 import io.github.akileshd.communis.feature.home.ui.AllEntriesRoute as AllEntriesDestination
 import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
 import io.github.akileshd.communis.feature.profile.ui.ProfileScreen
-import io.github.akileshd.communis.feature.search.ui.SearchScreen
+import io.github.akileshd.communis.feature.search.ui.SearchRoute as SearchDestination
+import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 
 @Composable
 fun CommunisNavHost(
@@ -55,7 +58,20 @@ fun CommunisNavHost(
                     )
                 }
             }
-            composable<SearchRoute> { SearchScreen() }
+            composable<SearchRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) { entry ->
+                // Set by the bottom bar (CommunisApp): focus the field when the tab is opened from it.
+                val focus by entry.savedStateHandle.getStateFlow(SearchViewModel.KEY_FOCUS, false).collectAsStateWithLifecycle()
+                ProvideDestinationScope {
+                    SearchDestination(
+                        onOpenEntry = openEntry,
+                        focusRequested = focus,
+                        onFocusConsumed = { entry.savedStateHandle[SearchViewModel.KEY_FOCUS] = false },
+                    )
+                }
+            }
             composable<ArchiveRoute>(
                 exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
                 popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },

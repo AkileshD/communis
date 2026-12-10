@@ -33,6 +33,7 @@ import io.github.akileshd.communis.feature.folders.ui.OrganiseHost
 import io.github.akileshd.communis.feature.folders.ui.OrganiseViewModel
 import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
 import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
+import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 
 /** Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be decrypted. */
 @Composable
@@ -72,7 +73,11 @@ private fun AppShell(
             if (currentTab != null) {
                 CommunisBottomBar(
                     selected = currentTab,
-                    onSelect = { tab -> navController.navigateToTab(tab.route()) },
+                    onSelect = { tab ->
+                        navController.navigateToTab(tab.route())
+                        // Opening Search from the bar focuses its field; coming back from an entry doesn't.
+                        if (tab == BottomTab.Search) navController.currentBackStackEntry?.savedStateHandle?.set(SearchViewModel.KEY_FOCUS, true)
+                    },
                     onCreate = { navController.navigate(EditorRoute()) },
                 )
             }

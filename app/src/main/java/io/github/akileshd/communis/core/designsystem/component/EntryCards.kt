@@ -79,7 +79,7 @@ fun EntryCardUi.meta(): String = stringResource(
 
 /** Cover shape with its 1 dp inner white hairline (9%), so dark covers still have an edge. */
 @Composable
-private fun Modifier.coverFrame(shape: Shape, edgeAlpha: Float = COVER_EDGE_ALPHA): Modifier = this
+internal fun Modifier.coverFrame(shape: Shape, edgeAlpha: Float = COVER_EDGE_ALPHA): Modifier = this
     .clip(shape)
     .border(BorderStroke(CommunisTheme.sizes.hairline, CommunisColors.CoverEdge.copy(alpha = edgeAlpha)), shape)
 
@@ -88,7 +88,7 @@ private fun Modifier.coverFrame(shape: Shape, edgeAlpha: Float = COVER_EDGE_ALPH
  * this card (DESIGN.md → Motion), with the 0.97 press scale.
  */
 @Composable
-private fun Modifier.openEntry(
+internal fun Modifier.openEntry(
     entryId: String,
     section: String,
     label: String,
