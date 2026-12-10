@@ -4,6 +4,8 @@ import io.github.akileshd.communis.domain.model.DeleteEntryResult
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.SearchQuery
+import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import kotlinx.coroutines.flow.Flow
 
@@ -22,6 +24,13 @@ interface EntryRepository {
      * A query with no searchable words yields an empty list.
      */
     fun search(query: String): Flow<List<Entry>>
+
+    /**
+     * Search v1 (DECISIONS.md #107): runs [query] (from [SearchQuery.of]) and emits again whenever
+     * entries, the index or folder memberships change. Newest "experienced on" first. Drafts never
+     * appear. [SearchQuery.Idle], [SearchQuery.InvalidRange] and [SearchQuery.NoTerms] emit an empty list.
+     */
+    fun search(query: SearchQuery): Flow<List<SearchResult>>
 
     suspend fun getEntry(id: String): Entry?
 

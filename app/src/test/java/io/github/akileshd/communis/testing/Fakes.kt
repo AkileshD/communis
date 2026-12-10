@@ -13,6 +13,8 @@ import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.domain.model.NewImageRef
 import io.github.akileshd.communis.domain.model.SaveDraftResult
+import io.github.akileshd.communis.domain.model.SearchQuery
+import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
@@ -45,6 +47,14 @@ class FakeEntryRepository : EntryRepository {
     override fun observeEntry(id: String): Flow<Entry?> = entries.map { it[id] }
     override fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>> = entries.map { emptyList() }
     override fun search(query: String): Flow<List<Entry>> = entries.map { emptyList() }
+
+    /** Every search the ViewModel asked for, in order; Run queries emit [searchResults]. */
+    val searchQueries = mutableListOf<SearchQuery>()
+    val searchResults = MutableStateFlow<List<SearchResult>>(emptyList())
+    override fun search(query: SearchQuery): Flow<List<SearchResult>> {
+        searchQueries += query
+        return if (query is SearchQuery.Run) searchResults else MutableStateFlow(emptyList())
+    }
     override suspend fun getEntry(id: String): Entry? = entries.value[id]
 
     override suspend fun create(content: EntryContent, draftId: String?): Entry {
