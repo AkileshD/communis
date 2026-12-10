@@ -246,7 +246,12 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
     }
 }
 
-/** Verifies the merged manifest: no unexpected permissions, backups off, nothing exported but the launcher. */
+/**
+ * Verifies the merged manifest: no unexpected permissions (and never INTERNET while image search is
+ * parked, DECISIONS.md #109), backups off, and exactly two exported components, each with exactly
+ * its expected intent filter: the launcher (MAIN/LAUNCHER) and the share activity (SEND, DEFAULT,
+ * mimeType "image/" + "*"), DECISIONS.md #108.
+ */
 abstract class CheckMergedManifestTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -258,6 +263,27 @@ abstract class CheckMergedManifestTask : DefaultTask() {
     @get:Input
     abstract val launcherActivity: Property<String>
 
+    @get:Input
+    abstract val shareActivity: Property<String>
+
+    /** One intent filter as sorted lines such as "action:name=…" or "data:mimeType=…"; any extra element or attribute changes it. */
+    private fun Element.filterSignature(ns: String): List<String> {
+        val out = mutableListOf<String>()
+        val kids = childNodes
+        for (i in 0 until kids.length) {
+            val el = kids.item(i) as? Element ?: continue
+            val attrs = (0 until el.attributes.length).map { el.attributes.item(it) }
+                .filter { it.namespaceURI == ns }
+                .map { "${it.localName}=${it.nodeValue}" }
+                .sorted()
+            out += "${el.tagName}:" + attrs.joinToString(",")
+        }
+        // Filter-level attributes (priority, autoVerify, …) count too.
+        val own = (0 until attributes.length).map { attributes.item(it) }.filter { it.namespaceURI == ns }
+        out += own.map { "filter:${it.localName}=${it.nodeValue}" }
+        return out.sorted()
+    }
+
     @TaskAction
     fun run() {
         val ns = "http://schemas.android.com/apk/res/android"
@@ -267,10 +293,13 @@ abstract class CheckMergedManifestTask : DefaultTask() {
         }.newDocumentBuilder().parse(manifest.get().asFile)
         val violations = mutableListOf<String>()
 
-        val perms = doc.getElementsByTagName("uses-permission")
-        for (i in 0 until perms.length) {
-            val name = (perms.item(i) as Element).getAttributeNS(ns, "name")
-            if (name !in allowedPermissions.get()) violations += "unexpected permission: $name"
+        for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
+            val perms = doc.getElementsByTagName(tag)
+            for (i in 0 until perms.length) {
+                val name = (perms.item(i) as Element).getAttributeNS(ns, "name")
+                if (name == "android.permission.INTERNET") violations += "INTERNET must not be declared (image search is parked, #109)"
+                if (name !in allowedPermissions.get()) violations += "unexpected permission: $name"
+            }
         }
 
         val app = doc.getElementsByTagName("application").item(0) as Element
@@ -279,16 +308,40 @@ abstract class CheckMergedManifestTask : DefaultTask() {
         if (app.getAttributeNS(ns, "fullBackupContent").isEmpty()) violations += "fullBackupContent missing"
         if (app.getAttributeNS(ns, "usesCleartextTraffic") == "true") violations += "cleartext traffic enabled"
 
+        val expected = mapOf(
+            launcherActivity.get() to listOf(
+                "action:name=android.intent.action.MAIN",
+                "category:name=android.intent.category.LAUNCHER",
+            ),
+            shareActivity.get() to listOf(
+                "action:name=android.intent.action.SEND",
+                "category:name=android.intent.category.DEFAULT",
+                "data:mimeType=image/*",
+            ),
+        )
+        val exportedSeen = mutableSetOf<String>()
         for (tag in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
             val nodes = doc.getElementsByTagName(tag)
             for (i in 0 until nodes.length) {
                 val el = nodes.item(i) as Element
                 val name = el.getAttributeNS(ns, "name")
                 val exported = el.getAttributeNS(ns, "exported")
-                if (name == launcherActivity.get()) continue
-                if (exported != "false") violations += "$tag $name must set exported=false (is '$exported')"
+                val filters = el.getElementsByTagName("intent-filter")
+                val wanted = expected[name]?.takeIf { tag == "activity" }
+                if (wanted == null) {
+                    if (exported != "false") violations += "$tag $name must set exported=false (is '$exported')"
+                    continue
+                }
+                if (exported != "true") violations += "$tag $name must be exported=true (is '$exported')"
+                exportedSeen += name
+                if (filters.length != 1) violations += "$name must have exactly one intent-filter (has ${filters.length})"
+                for (f in 0 until filters.length) {
+                    val got = (filters.item(f) as Element).filterSignature(ns)
+                    if (got != wanted.sorted()) violations += "$name intent-filter must be exactly $wanted (is $got)"
+                }
             }
         }
+        (expected.keys - exportedSeen).forEach { violations += "expected exported activity missing: $it" }
         if (violations.isNotEmpty()) {
             throw GradleException("Merged manifest violations (${manifest.get().asFile}):\n" + violations.joinToString("\n"))
         }
@@ -324,11 +377,12 @@ androidComponents {
             group = "verification"
             description = "Merged manifest hardening for ${variant.name} (CLAUDE.md §5)."
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            // INTERNET is added only in Phase 7 together with core/network/imagesearch.
+            // No INTERNET: in-app image search is parked (DECISIONS.md #109); the task also rejects it by name.
             allowedPermissions.set(
                 variant.applicationId.map { setOf("$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") },
             )
             launcherActivity.set("io.github.akileshd.communis.app.MainActivity")
+            shareActivity.set("io.github.akileshd.communis.feature.share.ShareReceiverActivity")
         }
         tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(verify) }
         tasks.named("check") { dependsOn(verify) }
