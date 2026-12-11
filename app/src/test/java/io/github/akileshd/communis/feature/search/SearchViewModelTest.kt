@@ -13,6 +13,7 @@ import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import io.github.akileshd.communis.feature.search.ui.ExcerptText
+import io.github.akileshd.communis.feature.search.ui.FilterChipKind
 import io.github.akileshd.communis.feature.search.ui.SearchContent
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 import io.github.akileshd.communis.testing.FakeEntryRepository
@@ -162,6 +163,37 @@ class SearchViewModelTest {
         assertEquals("Quiet", state.query)
         assertTrue(state.filters.pinnedOnly)
         assertEquals("a \u0002quiet\u0003 day", (state.content as SearchContent.Results).items.single().excerpt)
+    }
+
+    /** #117: the chip row is the same whatever order the filters were tapped in. */
+    @Test fun chipOrderIgnoresTapOrder() = runTest(dispatcher) {
+        val first = vm(SavedStateHandle())
+        first.onHasPhotoToggle()
+        first.onPinnedToggle()
+        first.onFolder("f2")
+        val second = vm(SavedStateHandle())
+        second.onFolder("f2")
+        second.onPinnedToggle()
+        second.onHasPhotoToggle()
+        advanceUntilIdle()
+        val expected = listOf(FilterChipKind.Folder, FilterChipKind.Pinned, FilterChipKind.HasPhoto, FilterChipKind.Clear, FilterChipKind.Date)
+        assertEquals(expected, first.uiState.value.chips.map { it.kind })
+        assertEquals(expected, second.uiState.value.chips.map { it.kind })
+    }
+
+    @Test fun chipRowFollowsFiltersOnAndOff() = runTest(dispatcher) {
+        val vm = vm()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.chips.any { it.kind == FilterChipKind.Clear })
+        vm.onPinnedToggle()
+        advanceUntilIdle()
+        assertEquals(listOf(FilterChipKind.Pinned, FilterChipKind.Clear), vm.uiState.value.chips.take(2).map { it.kind })
+        vm.onPinnedToggle()
+        advanceUntilIdle()
+        assertEquals(
+            listOf(FilterChipKind.Date, FilterChipKind.Folder, FilterChipKind.Pinned, FilterChipKind.HasPhoto),
+            vm.uiState.value.chips.map { it.kind },
+        )
     }
 
     @Test fun queryAndFiltersAreWrittenToSavedStateOnly() = runTest(dispatcher) {
