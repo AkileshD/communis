@@ -5,6 +5,11 @@ _Update at the end of every session. Newest information at the top of each secti
 **Last updated:** 2026-12-11 · **Phase:** 4 (Find + share into communis) built and tested, plus a UI polish; owner's hands-on share/paste checks pending; next is Phase 5 (Protect)
 
 ## Done
+- **Home revamp and smoother covers** (`DECISIONS.md` #118–120; owner picked from on-device trials):
+  - **All entries removed from Home**; See all keeps every entry. Recent shows the **last 5** (was 10) then See all, cover + text ≈ **50%** of the screen height (was 38%), **24 dp** apart. Home's Pinned row uses Archive's larger chips (72 dp, 46×60 cover). Unused `home_all` string and `CoverSection.ALL` removed; `thumbGap` stays 6 dp (now only On this day).
+  - **Smoother covers:** designed-cover grain at 60% on cards, 35% on small covers; card hairline 9% → 6%.
+  - **Fixes:** the Search date range headline is our own text that keeps each date on one line and wraps at the dash (was one letter per line at 200% font); Home and Archive Pinned rows scroll back to the start when a new pin arrives.
+  - Checks: `clean check assembleDebug assembleRelease assembleDebugAndroidTest` green, 186 unit + 75 instrumented on the S25 (app kept installed with `leaveApksInstalledAfterRun`, so test entries survived; a test-made empty draft was discarded). Screenshots in `~/communis-shots/ui-polish/` (`r2-*`, `mock-home-*`).
 - **UI polish** (`DECISIONS.md` #115–117; owner-approved; no schema, route, size, colour or type changes; logo assets untouched):
   - **Picture corners:** new tokens `shapeTokens.coverLarge` (12 dp: Recent and See all cards, See all / folder grid covers, entry view image incl. its shadow) and `coverSmall` (6 dp: pinned chip covers, All entries / On this day / Search thumbnails, editor 40×56 preview); old `cover`/`chipCover`/`thumb` removed. Clip, hairline, designed-cover gradient/grain/title and the photo placeholder all share one shape.
   - **Recent gap** 12 → 16 dp (`spacing.sm` → `spacing.md`), also before See all.
@@ -84,8 +89,7 @@ _Update at the end of every session. Newest information at the top of each secti
 2. **Phase 5 Protect** (app lock, `FLAG_SECURE`, encrypted backup/restore) plus leftovers: release keystore (#34), API 26 run.
 
 ## Blockers / notes
-- `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost; seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
-- Found during the polish, not fixed (out of scope): at 200% font the Search date range picker's header wraps the end date one character per line; Home's Pinned row keeps its scroll offset when a new pin is added (Recent and All entries scroll back to the start).
+- `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
 - `apkanalyzer` isn't installed (no SDK cmdline-tools); `aapt2 dump xmltree` from build-tools 36.0.0 reads the same manifest.
 - Release APKs build unsigned: no `keystore.properties` on the Mac yet (open #34).
@@ -105,6 +109,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-11 | Home revamp: All entries off Home, Recent last 5 at 50%, larger pinned chips, softer grain and hairline (#118, #119); date headline at 200% and Pinned scroll fixed (#120). 186 unit + 75 instrumented green on the S25. |
 | 2026-12-11 | UI polish: 12/6 dp picture corners, Recent gap 16 dp, Search fresh from the bar (#38 → #116), active chips first + wrap at large font (#39 → #117). 186 unit + 75 instrumented green on the S25; screenshots in both themes. |
 | 2026-12-10 | Phase 4: search filters + UI, share into communis, paste, Find on the web, drafts cover (v3), stricter manifest check; 178 unit + 72 instrumented green on the S25; scripted phone checks done, hands-on share checks left to the owner. |
 | 2026-12-09 | Undo bar: accessibility-aware time + close button (#106); kept the empty Pinned note (#105). |
