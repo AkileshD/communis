@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -181,7 +183,12 @@ fun ArchiveScreen(
                 if (state.pinned.isEmpty()) {
                     Note(stringResource(R.string.archive_pinned_empty))
                 } else {
+                    // A new pin goes first; show it instead of keeping the old scroll anchor.
+                    val pinnedState = rememberLazyListState()
+                    val newestPinId = state.pinned.firstOrNull()?.id
+                    LaunchedEffect(newestPinId) { pinnedState.scrollToItem(0) }
                     LazyRow(
+                        state = pinnedState,
                         contentPadding = PaddingValues(horizontal = spacing.gutter),
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {

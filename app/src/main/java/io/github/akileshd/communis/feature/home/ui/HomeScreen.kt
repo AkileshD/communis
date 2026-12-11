@@ -107,11 +107,15 @@ fun HomeScreen(
                     // front, scroll back so the newest is what you see.
                     val recentState = rememberLazyListState()
                     val allState = rememberLazyListState()
+                    val pinnedState = rememberLazyListState()
                     val newestId = ready.recent.firstOrNull()?.id
                     LaunchedEffect(newestId) {
                         recentState.scrollToItem(0)
                         allState.scrollToItem(0)
                     }
+                    // A new pin goes first; show it instead of keeping the old scroll anchor.
+                    val newestPinId = ready.pinned.firstOrNull()?.id
+                    LaunchedEffect(newestPinId) { pinnedState.scrollToItem(0) }
                     SectionRow(stringResource(R.string.home_recent)) {
                         SeeAllLink(onSeeAll)
                     }
@@ -129,6 +133,7 @@ fun HomeScreen(
                     if (ready.pinned.isNotEmpty()) {
                         SectionRow(stringResource(R.string.home_pinned))
                         LazyRow(
+                            state = pinnedState,
                             contentPadding = PaddingValues(horizontal = spacing.gutter),
                             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                         ) {

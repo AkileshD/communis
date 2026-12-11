@@ -75,6 +75,7 @@ import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.openEntry
+import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
 import io.github.akileshd.communis.core.designsystem.component.rememberShortDateFormatter
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverTitle
@@ -479,6 +480,28 @@ private fun NothingMatches(filtersOn: Boolean, onClearFilters: () -> Unit) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The picker's headline as one text that wraps between words. Material's default puts start and
+ * end in a squeezed row, which broke the end date into one letter per line at 200% font.
+ */
+@Composable
+private fun RangeHeadline(startMillis: Long?, endMillis: Long?) {
+    val format = rememberDateFormatter()
+    val start = startMillis?.let { format.format(LocalDate.ofEpochDay(it / MILLIS_PER_DAY)) } ?: stringResource(R.string.search_date_start)
+    val end = endMillis?.let { format.format(LocalDate.ofEpochDay(it / MILLIS_PER_DAY)) } ?: stringResource(R.string.search_date_end)
+    val spoken = stringResource(R.string.search_date_headline_a11y, start, end)
+    Text(
+        text = stringResource(R.string.search_date_range, start, end),
+        style = CommunisTheme.typography.titleLarge,
+        modifier = Modifier
+            .padding(start = CommunisTheme.spacing.lg, end = CommunisTheme.spacing.sm, bottom = CommunisTheme.spacing.sm)
+            .semantics {
+                contentDescription = spoken
+                liveRegion = LiveRegionMode.Polite
+            },
+    )
+}
+
 @Composable
 private fun DateRangeDialog(
     from: LocalDate?,
@@ -537,6 +560,7 @@ private fun DateRangeDialog(
                     modifier = Modifier.padding(start = CommunisTheme.spacing.lg, top = CommunisTheme.spacing.md),
                 )
             },
+            headline = { RangeHeadline(state.selectedStartDateMillis, state.selectedEndDateMillis) },
             modifier = Modifier.weight(1f),
         )
     }
