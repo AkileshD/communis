@@ -164,6 +164,9 @@
     <string name="search_date_to">Until %1$s</string>
     <string name="search_date_title">EXPERIENCED BETWEEN</string>
     <string name="search_date_clear">Clear dates</string>
+    <string name="search_date_start">Start date</string>
+    <string name="search_date_end">End date</string>
+    <string name="search_date_headline_a11y">Start date: %1$s, end date: %2$s</string>
     <string name="search_folder_any">Any folder</string>
     <string name="search_pinned_mark">Pinned</string>
     <plurals name="search_result_count">
