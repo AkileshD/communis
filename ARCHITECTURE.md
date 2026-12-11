@@ -11,6 +11,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ database/      Room DB, DAOs, entities, migrations, SQLCipher factory
 │  ├─ crypto/        Keystore wrapper, DB key manager, backup cipher
 │  ├─ storage/       image file store (app-private), default covers
+│  │  └─ audio/       AppAudioStore: audio files (app-private), shared-audio import, transcode, validate (#123, #124)
 │  ├─ datastore/     preferences (lock enabled, image search enabled, theme, etc.)
 │  ├─ network/
 │  │  └─ imagesearch/  (parked, not created; DECISIONS #109) the ONLY code that would be allowed to touch the network
@@ -19,6 +20,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ home/          Home (Recent, Pinned, Keep writing), See all list
 │  ├─ archive/       Archive tab: Pinned, Folders, On this day
 │  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
+│  ├─ voice/         recorder, player, waveform, markers UI, voice block (Round 1, #122–126)
 │  ├─ entry/         entry detail view
 │  ├─ search/        FTS search + filters
 │  ├─ share/         ShareReceiverActivity, share-intent rules, PendingShareHolder (share into communis)
@@ -26,7 +28,10 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ profile/       profile + settings (Settings lives inside Profile)
 │  ├─ backup/        export/import UI and use cases
 │  ├─ lock/          app lock (biometric/PIN)
-│  └─ keyloss/       shown when the DB key can't be recovered (#55)
+│  ├─ keyloss/       shown when the DB key can't be recovered (#55)
+│  ├─ (later) R2: inline images and drawing in editor/ + voice-like body blocks; camera via storage/
+│  ├─ (later) R3: looking-back screens inside archive/; PDF export in backup/ or its own export/
+│  └─ (later) R4: details row inside editor/; stamps/links in domain/
 └─ domain/          models + use cases shared across features
 ```
 Each feature: `ui/` (screens, ViewModel, UiState), `domain/` only if logic is feature-specific, `data/` via shared repositories.
@@ -70,7 +75,29 @@ ImageRef
   createdAt
 
 EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room-native
+
+AudioRef                            // schema v4 (migration 3→4, tested); DECISIONS #122–126
+  id: String (UUID; also the file name in filesDir/audio)
+  mimeType: String                  // always "audio/mp4" (AAC-LC mono in .m4a, #123)
+  byteSize: Long
+  durationMs: Long
+  waveform: ByteArray               // ≤ 128 amplitude buckets (0–255), for drawing without decoding
+  source: RECORDED | SHARED
+  createdAt: Instant
+
+VoiceMarker
+  id: String (UUID)
+  audioId: String                   // FK audio_refs CASCADE (markers die with their audio)
+  positionMs: Long
+  label: String?                    // ≤ 80 characters, editable; searchable via bodyPlain
+  createdAt: Instant
+
+EntryAudioCrossRef (entryId, audioId)   // PK both; entryId FK entries CASCADE; audioId FK audio_refs RESTRICT
+DraftAudioCrossRef (draftId, audioId)   // PK both; draftId FK drafts CASCADE;  audioId FK audio_refs RESTRICT
 ```
+- **Body tokens (#126):** a voice note sits in the Markdown body as a line of its own, exactly `[[voice:<uuid>]]`. Tokens with unknown ids render as nothing; `PlainText` drops token lines. Round 2 adds `[[image:<uuid>|<layout>]]`.
+- **Cross-refs, not body parsing, decide ownership.** Every entry or draft write parses its body's tokens (`BodyTokens`) and replaces that row's cross-refs **in the same transaction**. `audioId` uses **RESTRICT**: the sweep only deletes audio no cross-ref names, and if a bug ever tried to delete audio still in use the write fails instead of silently unlinking it. Entry/draft deletion cascades to their cross-refs, which leaves the audio for the sweep (after the undo window, #100).
+- **`bodyPlain` = `PlainText(body)`, then the labels of every marker on the body's voice notes (in token order, one per line).** Recomputed on every entry save and whenever a marker label changes, so FTS finds labels.
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
 - **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
 - **On this day** (Archive): entries whose `experiencedOn` has today's day-of-month in an earlier month or year (day 29–31 in shorter months: open #32, proposed "skip").
@@ -89,6 +116,7 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 - **Images:** on pick, decoded with bounds (`ImageDecoder` on 28+, `BitmapFactory` with `inSampleSize` on 26–27), **downscaled to at most 2560 px on the long edge**, EXIF orientation applied, then **re-encoded** (JPEG, quality 90; alpha flattened) into `filesDir/images/<uuid>`. Re-encoding drops all metadata (EXIF, GPS, XMP). Inputs over a byte/pixel limit are rejected. Written to a temp file, then renamed.
 - **Image loading:** Coil 3 (`coil-compose`) only, **no Coil network module**. Thumbnails are decoded on the fly at the requested size (Coil memory cache only; nothing written to `cacheDir`).
 - Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
+- **Audio (#123, #124):** every stored file is AAC-LC, mono, 44.1 kHz in an MPEG-4 (.m4a) container, in `filesDir/audio/<uuid>`, written to a temp file in `cacheDir/import` and renamed into place. **Recorded:** `MediaRecorder` (MIC, MPEG_4/AAC, 1 channel, 44.1 kHz, 64 kbps), capped at 5 minutes. **Shared in:** bounded copy (50 MB) → magic-byte sniff (MP4/M4A `ftyp`, MP3 ID3 or frame sync, Ogg, WAV RIFF, AMR, FLAC; anything else refused) → `MediaExtractor` (first audio track only; known duration 0.5 s–30 min; sane sample rate and channels) → `MediaCodec` decode → downmix to mono → `MediaCodec` AAC-LC encode → `MediaMuxer`. No metadata is copied (tags, cover art and location are gone). Progress and cancel; any failure deletes every temp file; the pending file is always deleted. The waveform (≤ 128 buckets) is computed at record or import time and stored on the `AudioRef`. **Orphan sweep** (startup, 1 h grace): audio refs no entry or draft names, their files, stray files in `filesDir/audio`, and leftover temp files.
 - **Default covers:** drawn at render time, no image file: a curated palette (from a small set in `core/designsystem`) chosen deterministically from the entry id and stored in `defaultCoverKey`, a multi-stop gradient, a grain texture (a small tiling noise bitmap generated once from a fixed seed), and the title in the display face. Entry view uses the palette for its surround.
 
 ## Encryption
@@ -116,16 +144,18 @@ EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room
 - Inner payload: a zip with
   ```
   manifest.json   // formatVersion, appVersion, createdAt, counts, sha256 per file
-  entries.json    // entries, folders, cross refs, image refs
+  entries.json    // entries, folders, cross refs, image refs, audio refs, voice markers, entry/draft audio cross refs
   images/<uuid>   // image files
+  audio/<uuid>    // audio files (#123); Round 2 adds inline images and drawings (strokes + flattened image)
   ```
 - Import validation (all mandatory):
   - Check magic, version, and decrypt/authenticate before parsing anything.
   - Max total size, max file count, max single file size, max decompressed size (zip bomb).
-  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>`.
+  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>` and `audio/<uuid>`.
   - Verify sha256 per file against manifest.
   - Strict JSON schema; unknown versions rejected with a clear message.
   - Decode each image with bounds checks before accepting it.
+  - Validate each audio file like the share path (magic bytes, `MediaExtractor`: one AAC track, mono, duration within limits) before accepting it.
   - Import into a temp location, then commit in one DB transaction; on failure, roll back and delete temp files.
 - Import mode: replace all vs merge (duplicates?) is open.
 
@@ -143,13 +173,21 @@ If built, `INTERNET` would be declared because image search needs it. Isolation 
 - Provider and API-key handling: open (a key shipped in an APK can be extracted).
 
 ## Share target (DECISIONS.md #108, #110)
-communis can **receive** one image from other apps. Nothing is ever shared out.
-- **Manifest:** `feature/share/ShareReceiverActivity`, `exported="true"`, exactly one intent filter: `ACTION_SEND`, category `DEFAULT`, `mimeType="image/*"`. No `SEND_MULTIPLE`, `VIEW`, `BROWSABLE` or data schemes. Translucent, no UI, `excludeFromRecents`, `noHistory`. No permissions. `check<Variant>ManifestHardening` fails the build unless the exported set is exactly {launcher `MainActivity`, `ShareReceiverActivity`} and the share filter is exactly that one.
+communis can **receive** ~~one image~~ one image or one audio file (#124) from other apps. Nothing is ever shared out.
+- **Manifest:** `feature/share/ShareReceiverActivity`, `exported="true"`, exactly one intent filter: `ACTION_SEND`, category `DEFAULT`, `mimeType="image/*"` and `mimeType="audio/*"` (#124). No `SEND_MULTIPLE`, `VIEW`, `BROWSABLE` or data schemes. Translucent, no UI, `excludeFromRecents`, `noHistory`. No permissions. `check<Variant>ManifestHardening` fails the build unless the exported set is exactly {launcher `MainActivity`, `ShareReceiverActivity`} and the share filter is exactly that one.
 - **The exported activity does as little as possible:** (1) accept only `ACTION_SEND` with an image type; read `EXTRA_STREAM` with `IntentCompat`, else `ClipData`; accept only `content://` URIs whose authority is not our own package (one pure function, unit-tested); (2) copy the bytes with the bounded copy (50 MB) into `cacheDir/import/<new uuid>` off the main thread; never decode, never touch the database; (3) put the file in the process-scoped `@Singleton` `PendingShareHolder` (holding a new share deletes the previous pending file); (4) start `MainActivity` and finish; (5) on a read error or `SecurityException`: toast "Couldn't read that image", finish.
 - **Gate rule (Phase 5 must keep it):** `MainActivity` ignores every incoming intent extra and data. The pending image is consumed **only inside the app shell**, which is composed only after the startup gate passes (DB open, not key-loss; the Phase 5 lock must sit in front of the shell too, so a locked app never opens an editor with a shared image until unlocked). Under the key-loss screen the pending file is deleted.
 - **Routing:** if an editor launched "Find on the web" and is still open, the image becomes that editor's cover. Otherwise a new entry opens with the image as its cover.
+- **Audio (#124):** a shared `audio/*` file goes through the same copy and hand-off; the app opens a **new entry** whose body starts with the voice note, after `AppAudioStore` has transcoded it (above). The MIME claim only picks the route; the bytes decide whether it is accepted.
 - **Import:** the editor runs the normal pipeline on the pending file (magic bytes, pixel limit, downscale, EXIF orientation, re-encode, metadata dropped) with `ImageRef.source = DEVICE`, and deletes the pending file on success, failure and discard. The cover is stored on the draft (schema v3) so "Keep writing" keeps it. Cold start deletes leftover files in `cacheDir/import` older than the process start.
 - **Paste:** the cover sheet shows "Paste image" only when the clipboard's description has an `image/*` type (reading only the description avoids Android's paste toast); the clip data is read on tap. The editor body accepts images from paste or the keyboard (`Modifier.contentReceiver`); an image becomes the cover after asking if one is already set. Both use the same URI rules and pipeline.
+
+## Permissions (#122)
+- The app's **only runtime permission is `RECORD_AUDIO`**, for voice notes. It is requested **only on the first tap of record**, never at start-up. Denied → one calm line with a button to the app's system settings; no repeated prompts.
+- **Settings → Voice notes** (DataStore `voice_notes_enabled`, default on). Off: the mic is hidden everywhere and the app never asks; existing notes still play (playback needs no permission). Turning it off on API 33+ calls `revokeSelfPermissionOnKill(RECORD_AUDIO)`, so the grant is gone once the process ends.
+- Recording **stops and keeps** what it has on `ON_STOP` (app in the background). There is **no foreground service** and no `FOREGROUND_SERVICE*` permission.
+- **Never declare `CAMERA`**: the Round 2 camera button uses `ACTION_IMAGE_CAPTURE`, which needs no permission unless `CAMERA` is declared.
+- `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `INTERNET`, `CAMERA`, `FOREGROUND_SERVICE*`) fails the build.
 
 ## Release signing
 - Release keystore generated once on the owner's Mac and kept outside the repo (plus an offline backup: losing it means users can't update the app in place).
@@ -158,7 +196,7 @@ communis can **receive** one image from other apps. Nothing is ever shared out.
 
 ## Open questions
 - Entry view accent colour: extracted (Palette API) vs user-chosen vs both.
-- Encrypt image files at rest (e.g. Jetpack Security is deprecated; would need own AES-GCM streams)?
+- Encrypt image and audio (#123) files at rest (e.g. Jetpack Security is deprecated; would need own AES-GCM streams)?
 - Keystore key bound to user authentication when lock is on?
 - Backup import replace vs merge; minimum backup password rules.
 - Soft delete / trash.
