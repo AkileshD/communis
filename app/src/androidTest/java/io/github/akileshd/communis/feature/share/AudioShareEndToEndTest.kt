@@ -49,6 +49,10 @@ class AudioShareEndToEndTest {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                 AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
         }
+        // This process learns asynchronously that accessibility is on; Compose windows created before that
+        // expose no tree, so the first test of a class saw an empty screen.
+        val a11y = appContext.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        assertTrue("accessibility never turned on", waitUntil(10_000) { a11y.isEnabled })
         monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
         audioBefore = audioNames()
         importDir.listFiles()?.forEach { it.delete() }
@@ -134,11 +138,38 @@ class AudioShareEndToEndTest {
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
         // Only communis's own windows: never read other apps' screens into test output.
-        instrumentation.uiAutomation.windows.map { it.root }.filter { it?.packageName == appContext.packageName }.forEach(::walk)
+        appRoots().forEach(::walk)
         return out.joinToString(" | ")
     }
 
+    /** communis's window roots; the active window too, as the window list can lag on the first test of a run. */
+    private fun appRoots(): List<android.view.accessibility.AccessibilityNodeInfo> {
+        val automation = instrumentation.uiAutomation
+        return (automation.windows.map { it.root } + automation.rootInActiveWindow)
+            .filterNotNull().filter { it.packageName == appContext.packageName }.distinct()
+    }
+
     private fun importDirEmpty() = importDir.listFiles().orEmpty().isEmpty()
+
+    /** Clicks the node showing exactly [text] (or its nearest clickable parent) in communis's windows. */
+    private fun click(text: String): Boolean {
+        fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (n == null) return null
+            if (n.text?.toString() == text) return n
+            for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
+            return null
+        }
+        val roots = appRoots()
+        var node = roots.firstNotNullOfOrNull { find(it) } ?: return false
+        while (!node.isClickable) node = node.parent ?: return false
+        return node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    /** Discards the draft the share created, so test runs leave no Keep writing bar (or stored file) behind. */
+    private fun discardDraft() {
+        assertTrue("Discard draft; screen: ${screenText()}", waitUntil(10_000) { click(appContext.getString(R.string.editor_discard)) })
+        assertTrue("confirm discard; screen: ${screenText()}", waitUntil(5_000) { click(appContext.getString(R.string.editor_discard_confirm)) })
+    }
 
     private fun accepted(name: String, type: String = "audio/mp4") {
         val main = launchShare(share(TestAudioProvider.uri(name), type))
@@ -146,6 +177,8 @@ class AudioShareEndToEndTest {
         assertTrue("editor should show the voice note; screen: ${screenText()}", waitUntil(30_000) { screenShows("Voice note,") })
         assertTrue("pending file must be deleted", waitUntil(5_000) { importDirEmpty() })
         assertEquals("exactly one stored voice note", 1, (audioNames() - audioBefore).size)
+        discardDraft()
+        assertTrue("the discarded draft's audio is deleted", waitUntil(5_000) { audioNames() == audioBefore })
     }
 
     private fun refused(name: String, type: String, message: Int) {

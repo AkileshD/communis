@@ -151,6 +151,7 @@ class EditorVoiceTest {
         assertEquals(2, s.activePiece)
         assertNull(s.audioImportProgress)
         assertEquals(s.body.text, drafts.drafts.value.values.single().body)
+        assertTrue("Discard draft is offered", s.hasDraft)
     }
 
     @Test fun refusedAudioSaysWhyAndLeavesTheBody() = runTest(dispatcher) {
