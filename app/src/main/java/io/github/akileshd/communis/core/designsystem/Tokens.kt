@@ -22,7 +22,7 @@ data class Spacing(
     val xxl: Dp = 48.dp,
     /** Home's side margin (header logo, section rows, card rows). */
     val gutter: Dp = 20.dp,
-    /** Gap between All entries thumbnails. */
+    /** Gap around 40×56 thumbnails (On this day); each thumbnail's tap area includes it. */
     val thumbGap: Dp = 6.dp,
 )
 
@@ -47,7 +47,7 @@ data class Sizes(
     /** Home "Recent" cover at its reference size; scaled so the card is ≈ [recentCardHeightFraction] of the screen. */
     val recentCoverWidth: Dp = 214.dp,
     val recentCoverHeight: Dp = 272.dp,
-    val recentCardHeightFraction: Float = 0.38f,
+    val recentCardHeightFraction: Float = 0.50f,
     val pinnedChipHeight: Dp = 56.dp,
     val pinnedCoverWidth: Dp = 34.dp,
     val pinnedCoverHeight: Dp = 44.dp,

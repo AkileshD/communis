@@ -20,7 +20,6 @@
     <!-- Home -->
     <string name="home_recent">Recent</string>
     <string name="home_pinned">Pinned</string>
-    <string name="home_all">All entries</string>
     <string name="home_see_all">See all</string>
     <plurals name="home_entry_count">
         <item quantity="one">%1$d entry</item>

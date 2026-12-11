@@ -14,6 +14,10 @@ internal object Grain {
     private const val SEED = 0x636F6D6DL
     private const val MAX_ALPHA = 34
 
+    /** Draw strength: cards and the entry hero vs thumbnails and chip covers. */
+    const val STRENGTH_LARGE = 0.6f
+    const val STRENGTH_SMALL = 0.35f
+
     private val bitmap: ImageBitmap by lazy {
         val rnd = Random(SEED)
         val pixels = IntArray(SIZE * SIZE) {

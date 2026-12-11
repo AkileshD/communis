@@ -31,7 +31,7 @@ sealed interface HomeUiState {
 
     @Immutable
     data class Ready(
-        /** Last [RECENT_LIMIT] entries by "experienced on" (DECISIONS.md #58, #62). */
+        /** Last [RECENT_LIMIT] entries by "experienced on" (DECISIONS.md #58, #62, #118). */
         val recent: List<EntryCardUi>,
         val pinned: List<EntryCardUi>,
         /** Every entry, same order. */
@@ -44,7 +44,7 @@ sealed interface HomeUiState {
     data object Error : HomeUiState
 
     companion object {
-        const val RECENT_LIMIT = 10
+        const val RECENT_LIMIT = 5
     }
 }
 
