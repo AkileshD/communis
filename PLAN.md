@@ -35,11 +35,11 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
   1. **Voice notes:** record in the editor, up to **5 minutes** each, placed where you insert them in the text. The microphone permission is asked **only on the first tap of record**, and a **Voice notes** switch in Settings hides the mic and gives the permission back. Recording stops and keeps what it has when you leave the app.
   2. **Audio shared in:** share a recording from another app into communis; it is re-encoded (metadata dropped) and opens a new entry.
   3. **Voice markers:** tap Mark while recording or playing to drop a timestamp; give it a short label; labels are searchable.
-- **Round 2 Images**
-  4. **Images inside notes:** separate from the cover, laid out with care (full-bleed, pairs, text wrapping); the owner picks a layout from mockups first.
-  5. **Drawing:** paint on a blank page or over an image; drawings **stay editable** (strokes kept), with erase and undo.
-  6. **Camera button:** take a photo with the phone's own camera app; no camera permission.
-  7. **Quote card:** your highlight set large over the cover, inside the app only.
+- **Round 2 Images** (DECISIONS.md #135–145)
+  4. **Images inside notes:** separate from the cover, placed where you insert them. ~~the owner picks a layout from mockups first~~ → every image has its own layout: **Auto** (the default: wide → full width, tall → wrap, two together → pair, otherwise inset), Full, Pair (3 make a strip), Wrap left/right, Inset, Scrapbook. Up to **12 per entry** (provisional), each with an optional caption (searchable). Keyboard and pasted images in the body go inline.
+  5. **Drawing:** paint on a blank page, over an inline image or over the cover; drawings **stay editable** (strokes kept), with a splitting eraser and undo/redo. The original photo is kept, so "Remove drawing" brings it back.
+  6. **Camera button:** take a photo with the phone's own camera app, inline or as the cover; no camera permission.
+  7. **Quote card:** your highlight set large over the cover, in three calm variants, inside the app only (nothing saved or shared).
 - **Round 3 Looking back** (all in Archive)
   8. **Year in covers:** a calendar/grid of a year's covers.
   9. **Memories shuffle:** a random older entry.
@@ -70,7 +70,7 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | 3 | Organise | Pin, folders, long-press menu, delete (with undo?), Archive contents (Pinned, Folders, On this day) |
 | 4 | Find | FTS search + filters (date range, folder, pinned, has photo); share into communis + paste image |
 | R1 | Voice | Voice notes (5 min, mic permission on first record, Settings switch), audio shared in (transcoded), voice markers; schema v4 |
-| R2 | Images | Inline images (layout picked from mockups), drawing (editable strokes), camera button (no permission), quote card |
+| R2 | Images (in progress) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
 | R3 | Looking back | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
 | R4 | Details row | One collapsed editor row: stamps, linked entries, favourite moment, first time / again, unfinished; Comfort pile folder |
 | 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images and drawings |

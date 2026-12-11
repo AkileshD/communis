@@ -49,7 +49,8 @@ communis: a private, offline-first Android journal for thoughts about any media 
 - Database: SQLCipher, key handled as described in `ARCHITECTURE.md` (random DB key wrapped by an Android Keystore key). Never log, hard-code or persist the raw key unwrapped.
 - Images and all user data live in app-private storage (`filesDir`), never in shared storage.
 - Manifest: `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent` that exclude everything. `exported=false` on every component except the launcher activity and the share activity (`ShareReceiverActivity`, one `ACTION_SEND` filter with `image/*` and `audio/*`: it receives one image or one audio file; rules in `ARCHITECTURE.md` → Share target).
-- Pick images with the system Photo Picker / SAF. Do not request storage or media permissions. The only runtime permission is `RECORD_AUDIO` for voice notes (DECISIONS #122), asked only on the first tap of record. Never declare `CAMERA`.
+- Pick images with the system Photo Picker / SAF. Do not request storage or media permissions. The only runtime permission is `RECORD_AUDIO` for voice notes (DECISIONS #122), asked only on the first tap of record. Never declare `CAMERA`: photos come from the system camera app (`ACTION_IMAGE_CAPTURE`).
+- The one allowed content provider is the camera `FileProvider` (DECISIONS #141): `exported=false`, `grantUriPermissions=true`, its paths file allows only `cacheDir/camera/`. No other provider, and the build check fails if one appears.
 - Backups are encrypted (see `ARCHITECTURE.md`). Treat every imported file as hostile: validate size limits, entry counts, paths (no zip-slip, no absolute paths, no `..`), MIME/magic bytes, schema version, and decode images safely with size bounds.
 - `FLAG_SECURE` on all windows while app lock is enabled. Hide content in the recents screen when locked.
 - No user content in logs. Release builds strip `Log` calls via R8 rules.

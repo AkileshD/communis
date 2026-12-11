@@ -11,7 +11,9 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ database/      Room DB, DAOs, entities, migrations, SQLCipher factory
 │  ├─ crypto/        Keystore wrapper, DB key manager, backup cipher
 │  ├─ storage/       image file store (app-private), default covers
-│  │  └─ audio/       AppAudioStore: audio files (app-private), shared-audio import, transcode, validate (#123, #124)
+│  │  ├─ audio/       AppAudioStore: audio files (app-private), shared-audio import, transcode, validate (#123, #124)
+│  │  ├─ drawing/     strokes file codec (CMDR), DrawingStore: strokes files in filesDir/drawings (#142)
+│  │  └─ camera/      CameraFiles: temp capture files in cacheDir/camera + the FileProvider (#141)
 │  ├─ datastore/     preferences (lock enabled, image search enabled, theme, etc.)
 │  ├─ network/
 │  │  └─ imagesearch/  (parked, not created; DECISIONS #109) the ONLY code that would be allowed to touch the network
@@ -20,6 +22,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ home/          Home (Recent, Pinned, Keep writing), See all list
 │  ├─ archive/       Archive tab: Pinned, Folders, On this day
 │  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
+│  │  └─ images/      inline images in the editor: add sheet, layout chip row, caption, move/remove (#136–138)
 │  ├─ voice/         recorder, player, waveform, markers UI, voice block (Round 1, #122–126)
 │  ├─ entry/         entry detail view
 │  ├─ search/        FTS search + filters
@@ -29,7 +32,8 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ backup/        export/import UI and use cases
 │  ├─ lock/          app lock (biometric/PIN)
 │  ├─ keyloss/       shown when the DB key can't be recovered (#55)
-│  ├─ (later) R2: inline images and drawing in editor/ + voice-like body blocks; camera via storage/
+│  ├─ drawing/       full-screen drawing screen: pointer input + Canvas, tools, undo/redo, render (#142, #143)
+│  ├─ quotecard/     full-screen quote card, three variants (#144)
 │  ├─ (later) R3: looking-back screens inside archive/; PDF export in backup/ or its own export/
 │  └─ (later) R4: details row inside editor/; stamps/links in domain/
 └─ domain/          models + use cases shared across features
@@ -69,7 +73,7 @@ EntryFolderCrossRef (entryId, folderId)   // many-to-many (decided); composite P
 
 ImageRef
   id: String (UUID; also the file name)
-  source: DEVICE | IN_APP | SEARCH
+  source: DEVICE | IN_APP | SEARCH | CAMERA | DRAWING   // v5 adds CAMERA, DRAWING (stored by name, no migration needed)
   width, height: Int                // original aspect ratio for entry view
   mimeType, byteSize
   createdAt
@@ -94,10 +98,24 @@ VoiceMarker
 
 EntryAudioCrossRef (entryId, audioId)   // PK both; entryId FK entries CASCADE; audioId FK audio_refs RESTRICT
 DraftAudioCrossRef (draftId, audioId)   // PK both; draftId FK drafts CASCADE;  audioId FK audio_refs RESTRICT
+
+EntryImageCrossRef (entryId, imageId)   // schema v5 (migration 4→5, tested); PK both; entryId FK entries CASCADE; imageId FK image_refs RESTRICT (#139)
+DraftImageCrossRef (draftId, imageId)   // PK both; draftId FK drafts CASCADE; imageId FK image_refs RESTRICT
+
+DrawingRef                          // schema v5, table `drawings` (#142)
+  id: String (UUID; also the strokes file name in filesDir/drawings)
+  baseImageId: String?              // FK image_refs RESTRICT: the untouched original (inline photo or cover); null = blank page
+  renderImageId: String             // FK image_refs RESTRICT: the flattened render (source DRAWING), replaced on every edit
+  aspectRatio: Float                // width / height of the page
+  strokeCount: Int
+  strokesByteSize: Long
+  createdAt, updatedAt: Instant
 ```
-- **Body tokens (#126):** a voice note sits in the Markdown body as a line of its own, exactly `[[voice:<uuid>]]`. Tokens with unknown ids render as nothing; `PlainText` drops token lines. Round 2 adds `[[image:<uuid>|<layout>]]`.
+- **Body tokens (#126, #136):** a voice note sits in the Markdown body as a line of its own, exactly `[[voice:<uuid>]]`. An inline image is a line of its own, `[[image:<uuid>|<layout>|<caption>]]`: layout one of `auto`, `full`, `pair`, `wrap-left`, `wrap-right`, `inset`, `scrap` (unknown → `auto`); caption optional, ≤ 140 characters, percent-escaped (`%`, `|`, `]`, CR/LF) by one codec (`BodyTokens`). A drawing in the body is an image token whose id is the **drawing id**; it renders the drawing's current render. Tokens with unknown ids render as nothing; `PlainText` drops token lines. ~~Round 2 adds `[[image:<uuid>|<layout>]]`.~~
+- **Image groups (#136):** consecutive `pair` tokens group: 2 make a pair, 3 a strip, a 4th starts a new group. `auto` is resolved at render time by the pure `LayoutResolver` (#137).
 - **Cross-refs, not body parsing, decide ownership.** Every entry or draft write parses its body's tokens (`BodyTokens`) and replaces that row's cross-refs **in the same transaction**. `audioId` uses **RESTRICT**: the sweep only deletes audio no cross-ref names, and if a bug ever tried to delete audio still in use the write fails instead of silently unlinking it. Entry/draft deletion cascades to their cross-refs, which leaves the audio for the sweep (after the undo window, #100).
-- **`bodyPlain` = `PlainText(body)`, then the labels of every marker on the body's voice notes (in token order, one per line).** Recomputed on every entry save and whenever a marker label changes, so FTS finds labels.
+- **`bodyPlain` = `PlainText(body)`, then the labels of every marker on the body's voice notes (in token order, one per line), then the image captions (in token order, one per line, #136).** Recomputed on every entry save and whenever a marker label changes, so FTS finds labels and captions.
+- **Image ownership (#139):** the image cross-refs name every image the body uses: inline images directly, and for a drawing token its render and base. Covers are owned by `coverImageId`. An image ref is deleted only when no cover, no image cross-ref and no drawing (render or base) names it. Deleting an entry cascades its cross-refs; its images, drawings and strokes files are removed after the undo window (#100).
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
 - **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
 - **On this day** (Archive): entries whose `experiencedOn` has today's day-of-month in an earlier month or year (day 29–31 in shorter months: open #32, proposed "skip").
@@ -117,6 +135,9 @@ DraftAudioCrossRef (draftId, audioId)   // PK both; draftId FK drafts CASCADE;  
 - **Image loading:** Coil 3 (`coil-compose`) only, **no Coil network module**. Thumbnails are decoded on the fly at the requested size (Coil memory cache only; nothing written to `cacheDir`).
 - Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
 - **Audio (#123, #124):** every stored file is AAC-LC, mono, 44.1 kHz in an MPEG-4 (.m4a) container, in `filesDir/audio/<uuid>`, written to a temp file in `cacheDir/import` and renamed into place. **Recorded:** `MediaRecorder` (MIC, MPEG_4/AAC, 1 channel, 44.1 kHz, 64 kbps), capped at 5 minutes. **Shared in:** bounded copy (50 MB) → magic-byte sniff (MP4/M4A `ftyp`, MP3 ID3 or frame sync, Ogg, WAV RIFF, AMR, FLAC; anything else refused) → `MediaExtractor` (first audio track only; known duration 0.5 s–30 min; sane sample rate and channels) → `MediaCodec` decode → downmix to mono → `MediaCodec` AAC-LC encode → `MediaMuxer`. No metadata is copied (tags, cover art and location are gone). Progress and cancel; any failure deletes every temp file; the pending file is always deleted. The waveform (≤ 128 buckets) is computed at record or import time and stored on the `AudioRef`. **Orphan sweep** (startup, 1 h grace): audio refs no entry or draft names, their files, stray files in `filesDir/audio`, and leftover temp files.
+- **Drawings (#142):** strokes in `filesDir/drawings/<uuid>`, binary `CMDR` v1: magic `CMDR`, u8 version, u32 stroke count, then per stroke: u8 tool (0 brush, 1 eraser is never stored: erasing splits strokes), u8 colour index, f32 width (fraction of the page width), u32 point count, then f32 x/y pairs in 0–1. Limits: ≤ 5,000 strokes, ≤ 200,000 points in all, widths 0.001–0.2, every value finite and in range, no trailing bytes; anything else is refused. Written to a temp file then renamed. The flattened render (≤ 2560 px long edge) goes through the image pipeline with source `DRAWING`. Re-editing replaces the render (the old one is swept); the drawing id stays.
+- **Camera (#141):** captures go to `cacheDir/camera/<uuid>.jpg` (the only path the `FileProvider` serves), then through the image pipeline with source `CAMERA`; the temp file is deleted on success, cancel, failure, and by the cold-start sweep (files older than the process start).
+- **Sweep (#99, #139):** also removes drawings no body names (after the grace), their strokes files, stray strokes files, and `cacheDir/camera` leftovers.
 - **Default covers:** drawn at render time, no image file: a curated palette (from a small set in `core/designsystem`) chosen deterministically from the entry id and stored in `defaultCoverKey`, a multi-stop gradient, a grain texture (a small tiling noise bitmap generated once from a fixed seed), and the title in the display face. Entry view uses the palette for its surround.
 
 ## Encryption
@@ -146,16 +167,19 @@ DraftAudioCrossRef (draftId, audioId)   // PK both; draftId FK drafts CASCADE;  
   manifest.json   // formatVersion, appVersion, createdAt, counts, sha256 per file
   entries.json    // entries, folders, cross refs, image refs, audio refs, voice markers, entry/draft audio cross refs
   images/<uuid>   // image files
-  audio/<uuid>    // audio files (#123); Round 2 adds inline images and drawings (strokes + flattened image)
+  audio/<uuid>    // audio files (#123)
+  drawings/<uuid> // strokes files (#142); renders and bases are ordinary images/<uuid>
   ```
+  `entries.json` also carries `drawings` and the entry/draft image cross-refs (#139).
 - Import validation (all mandatory):
   - Check magic, version, and decrypt/authenticate before parsing anything.
   - Max total size, max file count, max single file size, max decompressed size (zip bomb).
-  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>` and `audio/<uuid>`.
+  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>`, `audio/<uuid>` and `drawings/<uuid>`.
   - Verify sha256 per file against manifest.
   - Strict JSON schema; unknown versions rejected with a clear message.
   - Decode each image with bounds checks before accepting it.
   - Validate each audio file like the share path (magic bytes, `MediaExtractor`: one AAC track, mono, duration within limits) before accepting it.
+  - Validate each strokes file with the same strict `CMDR` parser the app uses (#142); a drawing whose render or strokes are missing or invalid is refused.
   - Import into a temp location, then commit in one DB transaction; on failure, roll back and delete temp files.
 - Import mode: replace all vs merge (duplicates?) is open.
 
@@ -180,13 +204,14 @@ communis can **receive** ~~one image~~ one image or one audio file (#124) from o
 - **Routing:** if an editor launched "Find on the web" and is still open, the image becomes that editor's cover. Otherwise a new entry opens with the image as its cover.
 - **Audio (#124):** a shared `audio/*` file goes through the same copy and hand-off; the app opens a **new entry** whose body starts with the voice note, after `AppAudioStore` has transcoded it (above). The MIME claim only picks the route; the bytes decide whether it is accepted.
 - **Import:** the editor runs the normal pipeline on the pending file (magic bytes, pixel limit, downscale, EXIF orientation, re-encode, metadata dropped) with `ImageRef.source = DEVICE`, and deletes the pending file on success, failure and discard. The cover is stored on the draft (schema v3) so "Keep writing" keeps it. Cold start deletes leftover files in `cacheDir/import` older than the process start.
-- **Paste:** the cover sheet shows "Paste image" only when the clipboard's description has an `image/*` type (reading only the description avoids Android's paste toast); the clip data is read on tap. The editor body accepts images from paste or the keyboard (`Modifier.contentReceiver`); an image becomes the cover after asking if one is already set. Both use the same URI rules and pipeline.
+- **Paste:** the cover sheet shows "Paste image" only when the clipboard's description has an `image/*` type (reading only the description avoids Android's paste toast); the clip data is read on tap. The editor body accepts images from paste or the keyboard (`Modifier.contentReceiver`); ~~an image becomes the cover after asking if one is already set~~ → it becomes an **inline image at the cursor** (#140). Both use the same URI rules and pipeline.
 
 ## Permissions (#122)
 - The app's **only runtime permission is `RECORD_AUDIO`**, for voice notes. It is requested **only on the first tap of record**, never at start-up. Denied → one calm line with a button to the app's system settings; no repeated prompts.
 - **Settings → Voice notes** (DataStore `voice_notes_enabled`, default on). Off: the mic is hidden everywhere and the app never asks; existing notes still play (playback needs no permission). Turning it off on API 33+ calls `revokeSelfPermissionOnKill(RECORD_AUDIO)`, so the grant is gone once the process ends.
 - Recording **stops and keeps** what it has on `ON_STOP` (app in the background). There is **no foreground service** and no `FOREGROUND_SERVICE*` permission.
-- **Never declare `CAMERA`**: the Round 2 camera button uses `ACTION_IMAGE_CAPTURE`, which needs no permission unless `CAMERA` is declared.
+- **Never declare `CAMERA`**: the camera button uses `ACTION_IMAGE_CAPTURE`, which needs no permission unless `CAMERA` is declared (#141).
+- **Camera FileProvider (#141):** `androidx.core.content.FileProvider` (already on the classpath via core-ktx), `exported=false`, `grantUriPermissions=true`, authority `<applicationId>.camera`, paths file `camera_paths.xml` with exactly one `<cache-path path="camera/">`. One `<queries>` entry: `<intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>`, so the Camera option is hidden when nothing handles it. `uses-feature android.hardware.camera required=false`. `check<Variant>ManifestHardening` allows exactly this provider (not exported, grants on, that paths resource) and this queries entry; a second provider, an exported one, `CAMERA` or `INTERNET` fails the build, and a unit-level check of the paths file fails on any other path.
 - `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `INTERNET`, `CAMERA`, `FOREGROUND_SERVICE*`) fails the build.
 
 ## Release signing
