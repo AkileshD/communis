@@ -215,7 +215,7 @@ private fun Hero(state: EntryUiState.Ready) {
 @Composable
 private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp) {
     val sizes = CommunisTheme.sizes
-    val shape = CommunisTheme.shapeTokens.cover
+    val shape = CommunisTheme.shapeTokens.coverLarge
     val aspect = state.coverAspect ?: if (state.cover is CoverUi.Default) sizes.defaultCoverAspect else FALLBACK_ASPECT
     val width = minOf(maxWidth, sizes.heroImageMaxHeight * aspect)
     val height = width / aspect

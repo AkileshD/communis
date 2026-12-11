@@ -105,10 +105,14 @@ data class Motion(
 /** Corner radii per component (DESIGN.md → Visual system). */
 @Immutable
 data class CommunisShapeTokens(
-    val cover: Shape = RoundedCornerShape(6.dp),
+    /**
+     * Large pictures (#115): Recent and See all cards, grid covers, the entry view image. Used
+     * everywhere such a picture is clipped or outlined, so the hairline follows the same curve.
+     */
+    val coverLarge: Shape = RoundedCornerShape(12.dp),
+    /** Small pictures (#115): pinned chip covers and every thumbnail of 56 dp or less. */
+    val coverSmall: Shape = RoundedCornerShape(6.dp),
     val chip: Shape = RoundedCornerShape(8.dp),
-    val chipCover: Shape = RoundedCornerShape(3.dp),
-    val thumb: Shape = RoundedCornerShape(3.dp),
     val keepWriting: Shape = RoundedCornerShape(10.dp),
     val createButton: Shape = RoundedCornerShape(12.dp),
 )
