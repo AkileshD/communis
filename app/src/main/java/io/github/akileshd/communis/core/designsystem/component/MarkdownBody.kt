@@ -24,15 +24,21 @@ import io.github.akileshd.communis.domain.text.Markdown
 /**
  * Renders the provisional Markdown subset (DECISIONS.md #20) for reading: Literata 17/29 in the
  * Reading colour. Quotes are roman Ink with a 22 dp indent and no bar (DESIGN.md: no italic heads);
- * only the user's own _italic_ is slanted.
+ * only the user's own _italic_ is slanted. Voice tokens are drawn by [voice] where they sit.
  */
 @Composable
-fun MarkdownBody(blocks: List<Markdown.Block>, modifier: Modifier = Modifier) {
+fun MarkdownBody(
+    blocks: List<Markdown.Block>,
+    modifier: Modifier = Modifier,
+    /** Draws a voice note in place (#126); unknown ids draw nothing. */
+    voice: @Composable (audioId: String) -> Unit = {},
+) {
     val body = CommunisTheme.type.body
     val palette = CommunisTheme.palette
     Column(modifier, verticalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.xxs)) {
         blocks.forEach { block ->
             when (block) {
+                is Markdown.Block.Voice -> voice(block.audioId)
                 is Markdown.Block.Blank -> Spacer(Modifier.height(CommunisTheme.spacing.xs))
                 is Markdown.Block.Paragraph -> Text(block.spans.annotated(), style = body, color = palette.reading)
                 is Markdown.Block.Bullet -> Row {

@@ -6,11 +6,16 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import io.github.akileshd.communis.core.database.dao.AudioDao
 import io.github.akileshd.communis.core.database.dao.DraftDao
 import io.github.akileshd.communis.core.database.dao.EntryDao
 import io.github.akileshd.communis.core.database.dao.FolderDao
 import io.github.akileshd.communis.core.database.dao.ImageRefDao
+import io.github.akileshd.communis.core.database.entity.AudioRefEntity
+import io.github.akileshd.communis.core.database.entity.DraftAudioCrossRef
 import io.github.akileshd.communis.core.database.entity.DraftEntity
+import io.github.akileshd.communis.core.database.entity.EntryAudioCrossRef
+import io.github.akileshd.communis.core.database.entity.VoiceMarkerEntity
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.EntryFtsEntity
@@ -29,6 +34,10 @@ import io.github.akileshd.communis.core.database.entity.ImageRefEntity
         EntryFolderCrossRef::class,
         ImageRefEntity::class,
         DraftEntity::class,
+        AudioRefEntity::class,
+        VoiceMarkerEntity::class,
+        EntryAudioCrossRef::class,
+        DraftAudioCrossRef::class,
     ],
     version = CommunisDatabase.VERSION,
     exportSchema = true,
@@ -39,9 +48,10 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
     abstract fun imageRefDao(): ImageRefDao
     abstract fun draftDao(): DraftDao
+    abstract fun audioDao(): AudioDao
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */

@@ -45,6 +45,7 @@ class MarkdownTest {
                 is Block.Quote -> b.spans.joinToString("") { it.text }
                 is Block.Bullet -> b.spans.joinToString("") { it.text }
                 Block.Blank -> ""
+                is Block.Voice -> ""
             }
         }
         assertEquals(PlainText.fromMarkdown(md), shown)

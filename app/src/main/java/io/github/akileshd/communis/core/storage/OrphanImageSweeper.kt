@@ -1,6 +1,8 @@
 package io.github.akileshd.communis.core.storage
 
 import io.github.akileshd.communis.core.common.ProcessStart
+import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.domain.repository.AudioRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.io.IOException
 import java.time.Clock
@@ -9,7 +11,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 
 /**
- * Startup sweep for orphaned images (DECISIONS.md #96, #99). If the app dies between storing an
+ * Startup sweep for orphaned images and voice notes (DECISIONS.md #96, #99, #123). If the app dies between storing an
  * image and saving its entry, a ref and/or file can be left behind. Removes refs no entry uses and
  * files no ref names, only when older than [GRACE] so an import in progress is never touched.
  * Import-folder files are removed when they predate this process (cold start sweep, #110).
@@ -17,11 +19,13 @@ import kotlinx.coroutines.CancellationException
 class OrphanImageSweeper @Inject constructor(
     private val refs: ImageRefRepository,
     private val images: ImageStore,
+    private val audioRefs: AudioRepository,
+    private val audio: AudioStore,
     private val clock: Clock,
     private val processStart: ProcessStart,
 ) {
     sealed interface Result {
-        data class Swept(val refs: Int, val files: Int) : Result
+        data class Swept(val refs: Int, val files: Int, val audioRefs: Int = 0, val audioFiles: Int = 0) : Result
 
         /** Nothing user-visible depends on the sweep; the next start tries again. [cause] is never logged with content. */
         data class Failed(val cause: Exception) : Result
@@ -33,7 +37,11 @@ class OrphanImageSweeper @Inject constructor(
         images.delete(orphanRefs)
         // Import temp files (incl. a pending share nobody took) can't outlive their process (#110).
         val strayFiles = images.deleteStrayFiles(refs.allIds(), before, processStart.instant())
-        Result.Swept(orphanRefs.size, strayFiles)
+        // Voice notes (#123): same rules; ownership comes from the cross-refs, never from bodies (#126).
+        val orphanAudio = audioRefs.deleteUnreferencedCreatedBefore(before)
+        audio.delete(orphanAudio)
+        val strayAudio = audio.deleteStrayFiles(audioRefs.allIds(), before)
+        Result.Swept(orphanRefs.size, strayFiles, orphanAudio.size, strayAudio)
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {

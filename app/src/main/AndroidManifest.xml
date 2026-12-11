@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Hardened per CLAUDE.md §5. Verified on every assemble by :app:check<Variant>ManifestHardening.
-  - No permissions. No INTERNET: in-app image search is parked (DECISIONS.md #109).
+  - One permission: RECORD_AUDIO for voice notes, asked only on the first tap of record
+    (DECISIONS.md #122). No INTERNET (image search is parked, #109). Never CAMERA, never
+    FOREGROUND_SERVICE: recording stops when the app leaves the screen.
   - No OS/cloud backup or device-to-device transfer of app data.
   - exported=false on every component except the launcher activity and the share activity
-    (one ACTION_SEND image/* filter, nothing else; DECISIONS.md #108, ARCHITECTURE.md → Share target).
+    (one ACTION_SEND filter, image/* + audio/*, nothing else; DECISIONS.md #108, #124).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Voice notes are optional: phones without a mic can still install and play notes. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:name=".app.CommunisApplication"
@@ -34,7 +40,7 @@
         </activity>
 
         <!--
-          Receives one image from another app's share sheet. No UI; copies the bytes and hands them
+          Receives one image or one audio file from another app's share sheet (#108, #124). No UI; copies the bytes and hands them
           to MainActivity in memory. Exactly this one filter: no SEND_MULTIPLE, VIEW, BROWSABLE or
           data schemes. The build check fails if this changes.
         -->
@@ -48,6 +54,7 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
 

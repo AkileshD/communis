@@ -3,6 +3,7 @@ package io.github.akileshd.communis.domain.usecase
 import io.github.akileshd.communis.core.common.AccessibleTimeout
 import io.github.akileshd.communis.core.common.ApplicationScope
 import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.audio.AudioStore
 import io.github.akileshd.communis.domain.model.DeleteEntryResult
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import java.io.IOException
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 class EntryDeletion @Inject constructor(
     private val entries: EntryRepository,
     private val images: ImageStore,
+    private val audio: AudioStore,
     private val timeout: AccessibleTimeout,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -94,7 +96,10 @@ class EntryDeletion @Inject constructor(
     private suspend fun commit(entryId: String) {
         try {
             val result = entries.delete(entryId)
-            if (result is DeleteEntryResult.Deleted) images.delete(result.orphanedImageIds)
+            if (result is DeleteEntryResult.Deleted) {
+                images.delete(result.orphanedImageIds)
+                audio.delete(result.orphanedAudioIds)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {

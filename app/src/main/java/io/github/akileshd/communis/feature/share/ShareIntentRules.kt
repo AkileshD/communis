@@ -4,8 +4,9 @@ import java.util.Locale
 
 /**
  * What the exported share activity accepts (ARCHITECTURE.md → Share target, DECISIONS.md #108,
- * #110). Pure, so every rule is unit-tested: one image, `ACTION_SEND`, an `image/` type, and a
- * `content://` URI that some other app owns. Never a file path, never our own provider.
+ * #110, #124). Pure, so every rule is unit-tested: one image or one audio file, `ACTION_SEND`, an
+ * `image/` or `audio/` type, and a `content://` URI that some other app owns. Never a file path,
+ * never our own provider. The type only picks the route; the bytes are checked on import.
  */
 object ShareIntentRules {
     const val ACTION_SEND = "android.intent.action.SEND"
@@ -14,10 +15,10 @@ object ShareIntentRules {
     /** A URI's parts, so this file needs no Android classes. */
     data class UriParts(val raw: String, val scheme: String?, val authority: String?)
 
-    enum class Rejection { WrongAction, NotAnImage, NoImage, NotContentUri, OwnAuthority }
+    enum class Rejection { WrongAction, UnsupportedType, NoImage, NotContentUri, OwnAuthority }
 
     sealed interface Decision {
-        data class Accept(val uri: String) : Decision
+        data class Accept(val uri: String, val kind: ShareKind = ShareKind.Image) : Decision
         data class Reject(val why: Rejection) : Decision
     }
 
@@ -27,15 +28,21 @@ object ShareIntentRules {
      */
     fun decide(action: String?, type: String?, stream: UriParts?, clipItems: List<UriParts>, ownPackage: String): Decision {
         if (action != ACTION_SEND) return Decision.Reject(Rejection.WrongAction)
-        if (!isImageType(type)) return Decision.Reject(Rejection.NotAnImage)
+        val kind = when {
+            isImageType(type) -> ShareKind.Image
+            isAudioType(type) -> ShareKind.Audio
+            else -> return Decision.Reject(Rejection.UnsupportedType)
+        }
         val uri = stream ?: clipItems.firstOrNull() ?: return Decision.Reject(Rejection.NoImage)
-        return check(uri, ownPackage)?.let { Decision.Reject(it) } ?: Decision.Accept(uri.raw)
+        return check(uri, ownPackage)?.let { Decision.Reject(it) } ?: Decision.Accept(uri.raw, kind)
     }
 
     /** Also used for pasted and keyboard-inserted images. */
     fun acceptsUri(uri: UriParts, ownPackage: String): Boolean = check(uri, ownPackage) == null
 
     fun isImageType(type: String?): Boolean = type?.lowercase(Locale.ROOT)?.startsWith("image/") == true
+
+    fun isAudioType(type: String?): Boolean = type?.lowercase(Locale.ROOT)?.startsWith("audio/") == true
 
     private fun check(uri: UriParts, ownPackage: String): Rejection? {
         if (!CONTENT.equals(uri.scheme, ignoreCase = true)) return Rejection.NotContentUri
@@ -47,3 +54,6 @@ object ShareIntentRules {
         return null
     }
 }
+
+/** What a share holds (#124): decides where the app sends it. */
+enum class ShareKind { Image, Audio }

@@ -1,6 +1,10 @@
 package io.github.akileshd.communis.core.database
 
+import io.github.akileshd.communis.core.database.entity.AudioRefEntity
 import io.github.akileshd.communis.core.database.entity.DraftEntity
+import io.github.akileshd.communis.core.database.entity.VoiceMarkerEntity
+import io.github.akileshd.communis.domain.model.AudioRef
+import io.github.akileshd.communis.domain.model.VoiceMarker
 import io.github.akileshd.communis.core.database.entity.EntryEntity
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.entity.ImageRefEntity
@@ -61,3 +65,15 @@ internal fun SearchRow.toDomain() = SearchResult(
     pinned = pinned,
     excerpt = excerpt,
 )
+
+internal fun AudioRefEntity.toDomain() = AudioRef(
+    id = id,
+    mimeType = mimeType,
+    byteSize = byteSize,
+    durationMs = durationMs,
+    waveform = waveform.map { it.toInt() and 0xFF },
+    source = source,
+    createdAt = createdAt,
+)
+
+internal fun VoiceMarkerEntity.toDomain() = VoiceMarker(id = id, audioId = audioId, positionMs = positionMs, label = label, createdAt = createdAt)

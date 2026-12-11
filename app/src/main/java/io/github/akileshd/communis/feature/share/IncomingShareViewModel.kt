@@ -23,7 +23,8 @@ class IncomingShareViewModel @Inject constructor(
      */
     fun route(): String? {
         if (!holder.hasPending) return null
-        holder.webWaiter.value?.let { waiting -> if (holder.routeTo(waiting)) return null }
+        // Shared audio always opens a new entry (#124); only images go back to "Find on the web".
+        if (!holder.pendingIsAudio) holder.webWaiter.value?.let { waiting -> if (holder.routeTo(waiting)) return null }
         val key = ids.newId()
         return key.takeIf { holder.routeTo(it) }
     }

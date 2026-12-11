@@ -16,6 +16,13 @@ import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import io.github.akileshd.communis.domain.text.PlainText
 import io.github.akileshd.communis.feature.share.PendingShareHolder
+import io.github.akileshd.communis.feature.share.ShareKind
+import io.github.akileshd.communis.core.storage.audio.AudioImportResult
+import io.github.akileshd.communis.core.storage.audio.AudioRejection
+import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.domain.repository.AudioRepository
+import io.github.akileshd.communis.domain.text.BodyPieces
+import io.github.akileshd.communis.domain.text.BodyTokens
 import java.io.File
 import io.github.akileshd.communis.domain.model.DraftContent
 import io.github.akileshd.communis.domain.model.SaveDraftResult
@@ -41,7 +48,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class EditorError { ImageUnsupported, ImageTooLarge, ImageFailed, SaveFailed, EntryMissing, ClipboardEmpty, WebSearchUnavailable }
+enum class EditorError {
+    ImageUnsupported, ImageTooLarge, ImageFailed, SaveFailed, EntryMissing, ClipboardEmpty, WebSearchUnavailable,
+    AudioNotAudio, AudioTooLarge, AudioTooLong, AudioTooShort, AudioUnreadable,
+}
 
 enum class FormatAction { Bold, Italic, Quote, List }
 
@@ -51,7 +61,16 @@ data class EditorUiState(
     /** True when creating; false when editing an existing entry. */
     val isNew: Boolean = true,
     val title: String = "",
+    /**
+     * The whole Markdown body as [TextFieldValue.text]. Its selection is the cursor **inside text
+     * piece [activePiece]** of [BodyPieces.parse] (#126): voice notes split the body into pieces,
+     * each its own field. With no voice note there is one piece and the selection is global.
+     */
     val body: TextFieldValue = TextFieldValue(""),
+    /** Which text piece the cursor is in (index into [BodyPieces.parse]). */
+    val activePiece: Int = 0,
+    /** Shared audio being transcoded (0..1); null when none (#124). */
+    val audioImportProgress: Float? = null,
     val experiencedOn: LocalDate,
     /** A draft is stored for this editor session (enables "Discard draft"). */
     val hasDraft: Boolean = false,
@@ -73,7 +92,10 @@ data class EditorUiState(
     /** One-shot: the draft was discarded; leave the editor. */
     val closed: Boolean = false,
 ) {
-    val canSave: Boolean get() = !isLoading && !isSaving && (title.isNotBlank() || body.text.isNotBlank())
+    val canSave: Boolean get() = !isLoading && !isSaving && audioImportProgress == null && (title.isNotBlank() || body.text.isNotBlank())
+
+    /** The body split into text pieces and voice notes, for the editor's fields and blocks. */
+    val pieces: List<BodyPieces.Piece> get() = BodyPieces.parse(body.text)
 
     /** The sheet offers "Keep this image" when there is one to keep. */
     val canKeepCover: Boolean get() = cover != null || (!isNew && hasCoverImage)
@@ -103,6 +125,8 @@ class EditorViewModel @Inject constructor(
     private val images: ImageStore,
     private val imageRefs: ImageRefRepository,
     private val shares: PendingShareHolder,
+    private val audio: AudioRepository,
+    private val audioStore: AudioStore,
     ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
@@ -134,7 +158,7 @@ class EditorViewModel @Inject constructor(
             if (_uiState.value.error == EditorError.EntryMissing) return@launch
             // Images routed to this editor (a share that opened it, or one shared back from the web).
             shares.delivery.collect { delivery ->
-                if (delivery?.editorKey == editorKey) shares.claim(editorKey)?.let(::importDelivered)
+                if (delivery?.editorKey == editorKey) shares.claimDelivery(editorKey)?.let(::importDelivered)
             }
         }
     }
@@ -171,23 +195,65 @@ class EditorViewModel @Inject constructor(
 
     fun onTitleChange(title: String) = edit { it.copy(title = title) }
 
+    /** The whole body at once (no voice notes in it): the selection is global. */
     fun onBodyChange(body: TextFieldValue) {
         val textChanged = body.text != _uiState.value.body.text
-        if (textChanged) edit { it.copy(body = body) } else _uiState.update { it.copy(body = body) }
+        if (textChanged) edit { it.copy(body = body, activePiece = 0) } else _uiState.update { it.copy(body = body, activePiece = 0) }
+    }
+
+    /** Text piece [index] changed (typing, or its cursor moved): [value] is that piece alone. */
+    fun onPieceChange(index: Int, value: TextFieldValue) {
+        val s = _uiState.value
+        val piece = s.pieces.getOrNull(index) as? BodyPieces.Piece.Text ?: return
+        if (piece.text == value.text) {
+            _uiState.update { it.copy(body = TextFieldValue(it.body.text, value.selection), activePiece = index) }
+            return
+        }
+        val newBody = BodyPieces.replaceText(s.body.text, index, value.text)
+        edit { it.copy(body = TextFieldValue(newBody, value.selection), activePiece = index) }
+    }
+
+    /** A finished recording (#126): placed at the cursor, on its own line. */
+    fun insertVoice(audioId: String) {
+        val s = _uiState.value
+        if (finished || s.isLoading) return
+        val (newBody, after) = BodyPieces.insertVoice(s.body.text, s.activePiece, s.body.selection.start, audioId)
+        edit { it.copy(body = TextFieldValue(newBody, TextRange(0)), activePiece = after) }
+    }
+
+    /** Long-press → Delete on a voice block (asked first): out of the body, and gone if nothing else uses it. */
+    fun removeVoice(audioId: String) {
+        val s = _uiState.value
+        if (finished || s.isLoading) return
+        val newBody = BodyPieces.removeVoice(s.body.text, audioId)
+        autosaveJob?.cancel()
+        _uiState.update { it.copy(body = TextFieldValue(newBody, TextRange(0)), activePiece = 0) }
+        dirty = true
+        appScope.launch {
+            writes.withLock {
+                persistLocked()
+                // Still in the saved entry? Then it stays until that entry is saved without it.
+                discardAudio(audioId)
+            }
+        }
     }
 
     fun onDateChange(date: LocalDate) = edit { it.copy(experiencedOn = date) }
 
+    /** Formatting applies inside the active text piece. */
     fun onFormat(action: FormatAction) {
-        val body = _uiState.value.body
-        val sel = body.selection
+        val s = _uiState.value
+        val index = s.activePiece.takeIf { s.pieces.getOrNull(it) is BodyPieces.Piece.Text } ?: 0
+        val text = (s.pieces.getOrNull(index) as? BodyPieces.Piece.Text)?.text ?: return
+        val sel = s.body.selection
         val r = when (action) {
-            FormatAction.Bold -> MarkdownEdit.toggleInline(body.text, sel.min, sel.max, "**")
-            FormatAction.Italic -> MarkdownEdit.toggleInline(body.text, sel.min, sel.max, "_")
-            FormatAction.Quote -> MarkdownEdit.toggleLinePrefix(body.text, sel.min, sel.max, "> ")
-            FormatAction.List -> MarkdownEdit.toggleLinePrefix(body.text, sel.min, sel.max, "- ")
+            FormatAction.Bold -> MarkdownEdit.toggleInline(text, sel.min, sel.max, "**")
+            FormatAction.Italic -> MarkdownEdit.toggleInline(text, sel.min, sel.max, "_")
+            FormatAction.Quote -> MarkdownEdit.toggleLinePrefix(text, sel.min, sel.max, "> ")
+            FormatAction.List -> MarkdownEdit.toggleLinePrefix(text, sel.min, sel.max, "- ")
         }
-        edit { it.copy(body = TextFieldValue(r.text, TextRange(r.selectionStart, r.selectionEnd))) }
+        val newBody = BodyPieces.replaceText(s.body.text, index, r.text)
+        edit { it.copy(body = TextFieldValue(newBody, TextRange(r.selectionStart, r.selectionEnd)), activePiece = index) }
     }
 
     private fun edit(change: (EditorUiState) -> EditorUiState) {
@@ -264,6 +330,8 @@ class EditorViewModel @Inject constructor(
                 draftId = null
                 dirty = false
                 _uiState.value.cover?.let { discardImage(it.imageId) }
+                // Voice notes recorded into this draft that the saved entry (if any) doesn't use.
+                BodyTokens.voiceIds(_uiState.value.body.text).forEach { discardAudio(it) }
             }
             _uiState.update { it.copy(hasDraft = false, closed = true, cover = null, coverFile = null) }
         }
@@ -304,9 +372,59 @@ class EditorViewModel @Inject constructor(
     private fun importUri(uri: String) = importWith { images.import(uri, ImageSource.DEVICE) }
 
     /** A pending shared file; the store deletes it whatever happens. */
-    private fun importDelivered(file: File) {
+    private fun importDelivered(delivery: PendingShareHolder.Delivery) {
+        if (delivery.kind == ShareKind.Audio) {
+            importAudio(delivery.file)
+            return
+        }
         savedStateHandle[KEY_AWAITING_WEB] = false
-        importWith { images.importFile(file, ImageSource.DEVICE) }
+        importWith { images.importFile(delivery.file, ImageSource.DEVICE) }
+    }
+
+    private var audioImport: Job? = null
+
+    /**
+     * Shared audio (#124): transcoded with progress, then placed at the top of the body. Runs on
+     * the application scope; [cancelAudioImport] stops it and every temp file is deleted.
+     */
+    private fun importAudio(file: File) {
+        _uiState.update { it.copy(audioImportProgress = 0f) }
+        audioImport = appScope.launch {
+            val result = try {
+                audioStore.importShared(file) { p -> _uiState.update { s -> if (s.audioImportProgress != null) s.copy(audioImportProgress = p) else s } }
+            } finally {
+                _uiState.update { it.copy(audioImportProgress = null) }
+            }
+            writes.withLock {
+                when (result) {
+                    is AudioImportResult.Refused -> _uiState.update { it.copy(error = result.why.toEditorError()) }
+                    is AudioImportResult.Success -> {
+                        val id = result.audio.id
+                        if (finished) {
+                            discardAudio(id)
+                            return@withLock
+                        }
+                        val token = BodyTokens.voiceToken(id)
+                        _uiState.update { s ->
+                            val text = s.body.text
+                            s.copy(body = TextFieldValue(if (text.isEmpty()) token else token + "\n" + text, TextRange(0)), activePiece = 2)
+                        }
+                        dirty = true
+                        persistLocked()
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelAudioImport() {
+        audioImport?.cancel()
+        audioImport = null
+        _uiState.update { it.copy(audioImportProgress = null) }
+    }
+
+    private suspend fun discardAudio(audioId: String) {
+        if (audio.deleteIfUnreferenced(audioId)) audioStore.delete(listOf(audioId))
     }
 
     /**
@@ -348,6 +466,14 @@ class EditorViewModel @Inject constructor(
     override fun onCleared() {
         flush()
         shares.release(editorKey)
+    }
+
+    private fun AudioRejection.toEditorError(): EditorError = when (this) {
+        AudioRejection.NotAudio -> EditorError.AudioNotAudio
+        AudioRejection.TooLarge -> EditorError.AudioTooLarge
+        AudioRejection.TooLong -> EditorError.AudioTooLong
+        AudioRejection.TooShort -> EditorError.AudioTooShort
+        AudioRejection.Unreadable -> EditorError.AudioUnreadable
     }
 
     private fun ImportImageResult.toEditorError(): EditorError = when (this) {

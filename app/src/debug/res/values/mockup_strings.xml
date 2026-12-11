@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: the inline-image layout mockups (DECISIONS.md #127). Never in release. -->
+<resources>
+    <string name="mockup_row">Inline image layouts</string>
+    <string name="mockup_theme_dark">Dark</string>
+    <string name="mockup_theme_light">Light</string>
+    <string name="mockup_a">A · Full-bleed</string>
+    <string name="mockup_b">B · Pair</string>
+    <string name="mockup_c">C · Wrap</string>
+    <string name="mockup_d">D · Inset</string>
+    <string name="mockup_e">E · Scrapbook</string>
+    <string name="mockup_f">F · Auto</string>
+    <string name="mockup_f_editor">F · Editor</string>
+    <string name="mockup_date">SATURDAY 6 DECEMBER 2026</string>
+    <string name="mockup_title">The lighthouse walk</string>
+    <string name="mockup_meta">212 words · Edited today</string>
+    <string name="mockup_p1">We went out after lunch, when the tide was turning and the light had gone soft and silver. The path follows the cliff for a long while before you see anything, and then the lighthouse is just there, smaller than I remembered and much whiter.</string>
+    <string name="mockup_p2">I keep thinking about the keeper\'s cottage. Someone has planted lavender along the wall and left a bench facing away from the sea, towards the hills, as if the view everyone comes for had worn out for them years ago. I sat there for a while and understood it.</string>
+    <string name="mockup_p3">On the way back the wind picked up and we walked without talking. It was the good kind of quiet, the kind you only notice afterwards, when you\'re home with cold hands and realise you haven\'t checked the time all afternoon.</string>
+    <string name="mockup_caption_coast">The first sight of it, from the cliff path.</string>
+    <string name="mockup_caption_pair">The tower, and the keeper\'s lavender.</string>
+    <string name="mockup_caption_strip">On the way down.</string>
+    <string name="mockup_note_inset">The bench faces the hills, not the sea. Someone decided that.</string>
+    <string name="mockup_caption_print1">cliff path</string>
+    <string name="mockup_caption_print2">the bench</string>
+    <string name="mockup_auto_rule">Auto picks per image: wide → full width, tall → wrap, two together → pair, square alone → inset.</string>
+    <string name="mockup_wrap_fallback">At this text size the wrap column would be too narrow, so the image sits above the text.</string>
+    <string name="mockup_editor_title">The lighthouse walk</string>
+    <string name="mockup_layout_label">Layout</string>
+    <string name="mockup_layout_auto">Auto · Wrap</string>
+    <string name="mockup_layout_full">Full width</string>
+    <string name="mockup_layout_pair">Pair</string>
+    <string name="mockup_layout_wrap">Wrap</string>
+    <string name="mockup_layout_inset">Inset</string>
+    <string name="mockup_image_a11y">Sample picture</string>
+</resources>

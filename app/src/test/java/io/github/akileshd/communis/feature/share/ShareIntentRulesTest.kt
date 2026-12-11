@@ -33,10 +33,12 @@ class ShareIntentRulesTest {
     }
 
     @Test fun rejectsNonImageTypes() {
-        assertEquals(Decision.Reject(Rejection.NotAnImage), decide(type = "text/plain"))
-        assertEquals(Decision.Reject(Rejection.NotAnImage), decide(type = "video/mp4"))
-        assertEquals(Decision.Reject(Rejection.NotAnImage), decide(type = "*/*"))
-        assertEquals(Decision.Reject(Rejection.NotAnImage), decide(type = null))
+        assertEquals(Decision.Reject(Rejection.UnsupportedType), decide(type = "text/plain"))
+        assertEquals(Decision.Reject(Rejection.UnsupportedType), decide(type = "video/mp4"))
+        assertEquals(Decision.Accept(media.raw, ShareKind.Audio), decide(type = "audio/mpeg"))
+        assertEquals(Decision.Accept(media.raw, ShareKind.Audio), decide(type = "AUDIO/*"))
+        assertEquals(Decision.Reject(Rejection.UnsupportedType), decide(type = "*/*"))
+        assertEquals(Decision.Reject(Rejection.UnsupportedType), decide(type = null))
     }
 
     @Test fun rejectsAMissingExtra() = assertEquals(Decision.Reject(Rejection.NoImage), decide(stream = null))
