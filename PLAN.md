@@ -29,10 +29,35 @@ A private journal for what you watch, read, hear and experience: movies, episode
 - **Image search (opt-in) — parked, undecided (owner leaning no; DECISIONS.md #109):** search online for a cover image. Off by default, enabled in Settings; only the query leaves the device. The rest of the app never uses the network.
 - **App lock (optional):** biometric or PIN, off by default.
 
+### Moments (DECISIONS.md #121–132; built in four rounds before Phase 5)
+Rules: Home stays exactly as it is; looking-back features live in Archive; per-entry marks fold into one collapsed **Details** row in the editor; no new libraries expected; review with the owner after each round.
+- **Round 1 Voice**
+  1. **Voice notes:** record in the editor, up to **5 minutes** each, placed where you insert them in the text. The microphone permission is asked **only on the first tap of record**, and a **Voice notes** switch in Settings hides the mic and gives the permission back. Recording stops and keeps what it has when you leave the app.
+  2. **Audio shared in:** share a recording from another app into communis; it is re-encoded (metadata dropped) and opens a new entry.
+  3. **Voice markers:** tap Mark while recording or playing to drop a timestamp; give it a short label; labels are searchable.
+- **Round 2 Images**
+  4. **Images inside notes:** separate from the cover, laid out with care (full-bleed, pairs, text wrapping); the owner picks a layout from mockups first.
+  5. **Drawing:** paint on a blank page or over an image; drawings **stay editable** (strokes kept), with erase and undo.
+  6. **Camera button:** take a photo with the phone's own camera app; no camera permission.
+  7. **Quote card:** your highlight set large over the cover, inside the app only.
+- **Round 3 Looking back** (all in Archive)
+  8. **Year in covers:** a calendar/grid of a year's covers.
+  9. **Memories shuffle:** a random older entry.
+  10. **Then and now:** an entry beside an older one (same title or folder).
+  11. **A letter to later:** written now, opens on a chosen date (still findable in search).
+  12. **Printable export:** a PDF saved where you choose, **only when you tap it**; the screen says it isn't encrypted.
+- **Round 4 Details row** (per entry, one collapsed row in the editor)
+  13. **Stamps or mood:** a small designed set plus your own words; never ratings.
+  14. **Linked entries:** a rewatch or the next episode, so a series reads as one thread.
+  15. **Favourite moment:** a timestamp in the film or episode (e.g. 1:12:40).
+  16. **First time / again.**
+  17. **Unfinished.**
+  18. **Comfort pile:** a built-in special folder, not a new screen.
+
 ### Later / undecided
 - Curated in-app image library.
 - Categories or tags.
-- Inline images inside the entry body.
+- ~~Inline images inside the entry body.~~ → Round 2 (Moments).
 - Profile contents beyond Settings (stats? name/avatar?).
 - Widgets, themes, reminders.
 
@@ -44,10 +69,14 @@ A private journal for what you watch, read, hear and experience: movies, episode
 | 2 | Write & read | Five-item bottom bar (Archive and Profile as shells), editor with autosaved drafts, save flow with image pick (downscale/re-encode) + default cover, entry view, Home (Recent, Pinned, All entries, Keep writing), See all list, key-loss screen |
 | 3 | Organise | Pin, folders, long-press menu, delete (with undo?), Archive contents (Pinned, Folders, On this day) |
 | 4 | Find | FTS search + filters (date range, folder, pinned, has photo); share into communis + paste image |
-| 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation |
+| R1 | Voice | Voice notes (5 min, mic permission on first record, Settings switch), audio shared in (transcoded), voice markers; schema v4 |
+| R2 | Images | Inline images (layout picked from mockups), drawing (editable strokes), camera button (no permission), quote card |
+| R3 | Looking back | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
+| R4 | Details row | One collapsed editor row: stamps, linked entries, favourite moment, first time / again, unfinished; Comfort pile folder |
+| 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images and drawings |
 | 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |
 | 7 | Image search (parked, owner leaning no) | ~~Isolated network package, provider integration, settings toggle, browser/share import as extra~~ Parked (#109); browser/share import moved to Phase 4 |
-| 8+ | Extras | In-app images, categories, inline images (each needs a decision first) |
+| 8+ | Extras | In-app images, categories, ~~inline images~~ (→ R2) (each needs a decision first) |
 
 Distribution: the owner's phone via USB, plus signed APKs on GitHub Releases. No Play Store for now.
 

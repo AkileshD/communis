@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-11 · **Phase:** 4 (Find + share into communis) built and tested, plus a UI polish; owner's hands-on share/paste checks pending; next is Phase 5 (Protect)
+**Last updated:** 2026-12-11 · **Phase:** Round 1 Voice (Moments, DECISIONS.md #121–132; four rounds before Phase 5). Phase 4 and UI polish done; owner's hands-on share checks still open
 
 ## Done
 - **Home revamp and smoother covers** (`DECISIONS.md` #118–120; owner picked from on-device trials):
@@ -85,8 +85,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. Finish the hands-on checks above; fix anything they find.
-2. **Phase 5 Protect** (app lock, `FLAG_SECURE`, encrypted backup/restore) plus leftovers: release keystore (#34), API 26 run.
+1. Finish the owner's hands-on share checks (In progress); fix anything they find.
+2. Owner picks an inline-image layout from the mockups (see In progress / Done).
+3. **Round 2 Images** (inline images, drawing, camera, quote card), then Rounds 3–4, then Phase 5 Protect.
 
 ## Blockers / notes
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
