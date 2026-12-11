@@ -2,9 +2,16 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-10 · **Phase:** 4 (Find + share into communis) built and tested; owner's hands-on share/paste checks pending; next is Phase 5 (Protect)
+**Last updated:** 2026-12-11 · **Phase:** 4 (Find + share into communis) built and tested, plus a UI polish; owner's hands-on share/paste checks pending; next is Phase 5 (Protect)
 
 ## Done
+- **UI polish** (`DECISIONS.md` #115–117; owner-approved; no schema, route, size, colour or type changes; logo assets untouched):
+  - **Picture corners:** new tokens `shapeTokens.coverLarge` (12 dp: Recent and See all cards, See all / folder grid covers, entry view image incl. its shadow) and `coverSmall` (6 dp: pinned chip covers, All entries / On this day / Search thumbnails, editor 40×56 preview); old `cover`/`chipCover`/`thumb` removed. Clip, hairline, designed-cover gradient/grain/title and the photo placeholder all share one shape.
+  - **Recent gap** 12 → 16 dp (`spacing.sm` → `spacing.md`), also before See all.
+  - **Search #38:** reopening Search from the bar (from another tab) now starts fresh: the code used to restore the old search; the bar now drops Search's saved stack (`openTabFromBar`). Back from a result and re-tapping Search keep it.
+  - **Search #39:** active chips first (`FilterChipOrder`, pure, on `SearchUiState.chips`), then Clear, then the rest; the row scrolls back to its start when a filter changes (jump with animations off); at font scale ≥ 130% it **wraps** instead (owner's choice after the 200% check).
+  - **Tests:** 186 unit (+ chip order, tap order) and 75 instrumented (+ `TabNavigationTest`: a real `NavHostController` with the bar logic; proven to fail without the fix) — all passing on the Galaxy S25. `./gradlew clean check assembleDebug assembleRelease assembleDebugAndroidTest` ✅, lint clean, no dependency change. Release APK 5,687,022 → 5,687,022 bytes unsigned (no change: page-aligned entries absorbed the small dex change).
+  - **Checked on the S25** (debug build, 8 re-seeded test entries: the debug app had been uninstalled by an earlier test run): Home, See all, Archive, Books, entry view, Search, editor preview and cover sheet in dark and light; corners clean at full resolution, hairline follows the curve, Recent gap measured 45 px = 16 dp, second card peeks; card → entry transition at 10× slow-motion and with animations off keeps round corners; 200% font: Has photo, then Date + Pinned, active chips and Clear visible without scrolling; Search empty after leaving it with filters and reopening from the bar; back from a result keeps query + filters. Phone left in dark, font 1.0, animations 1.0. Screenshots in `~/communis-shots/ui-polish/` (not in the repo).
 - **Phase 4 Find + share into communis** (`DECISIONS.md` #107–114):
   - **Search:** field (focused when opened from the bar), chips Date (range picker, inclusive) · Folder (one) · Pinned · Has photo, Clear; results with count, 40×56 thumbs, date · pin, one-line excerpt with matches in the stronger weight; FTS4 + `snippet()`, newest experienced first; debounce 200 ms, nothing shown for the first 300 ms; no search history.
   - **Share into communis:** `ShareReceiverActivity` (only new exported component; SEND · DEFAULT · `image/*`), content:// only, ≤ 50 MB copy to `cacheDir/import`, hand-off through the in-memory `PendingShareHolder`; `MainActivity` reads no extras; routing only after the gate; the editor imports via the image pipeline and deletes the pending file in every outcome; cold-start sweep of `cacheDir/import`.
@@ -74,10 +81,11 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Next
 1. Finish the hands-on checks above; fix anything they find.
-2. Answer open #38–39 (Search state from the bar; off-screen active chips at large font).
-3. **Phase 5 Protect** (app lock, `FLAG_SECURE`, encrypted backup/restore) plus leftovers: release keystore (#34), API 26 run.
+2. **Phase 5 Protect** (app lock, `FLAG_SECURE`, encrypted backup/restore) plus leftovers: release keystore (#34), API 26 run.
 
 ## Blockers / notes
+- `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost; seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
+- Found during the polish, not fixed (out of scope): at 200% font the Search date range picker's header wraps the end date one character per line; Home's Pinned row keeps its scroll offset when a new pin is added (Recent and All entries scroll back to the start).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
 - `apkanalyzer` isn't installed (no SDK cmdline-tools); `aapt2 dump xmltree` from build-tools 36.0.0 reads the same manifest.
 - Release APKs build unsigned: no `keystore.properties` on the Mac yet (open #34).
@@ -97,6 +105,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 | Date | Summary |
 |---|---|
+| 2026-12-11 | UI polish: 12/6 dp picture corners, Recent gap 16 dp, Search fresh from the bar (#38 → #116), active chips first + wrap at large font (#39 → #117). 186 unit + 75 instrumented green on the S25; screenshots in both themes. |
 | 2026-12-10 | Phase 4: search filters + UI, share into communis, paste, Find on the web, drafts cover (v3), stricter manifest check; 178 unit + 72 instrumented green on the S25; scripted phone checks done, hands-on share checks left to the owner. |
 | 2026-12-09 | Undo bar: accessibility-aware time + close button (#106); kept the empty Pinned note (#105). |
 | 2026-12-09 | Home light/dark switch replaces the avatar; Archive: On this day only when present, larger pinned chips and folder rows. |
