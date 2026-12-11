@@ -16,7 +16,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  │  └─ imagesearch/  (parked, not created; DECISIONS #109) the ONLY code that would be allowed to touch the network
 │  └─ common/        result types, dispatchers, time utils
 ├─ feature/
-│  ├─ home/          Home (Recent, Pinned, All entries, Keep writing), See all list
+│  ├─ home/          Home (Recent, Pinned, Keep writing), See all list
 │  ├─ archive/       Archive tab: Pinned, Folders, On this day
 │  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
 │  ├─ entry/         entry detail view

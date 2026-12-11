@@ -16,7 +16,7 @@ A private journal for what you watch, read, hear and experience: movies, episode
 ## Features
 ### Core (v1)
 - **Bottom bar:** Home · Search · (+) · Archive · Profile. The (+) create button is the prominent one. Settings live inside Profile.
-- **Home:** top to bottom: the logo, centred + profile avatar (right); **Recent**, a horizontal row of large cards (about 35–40% of screen height) with the last 10 entries, ending in a "See all" card; **Pinned**, a small row shown only when something is pinned; **All entries**, a scrollable strip of tiny thumbnails (tap opens the entry); **Keep writing**, a small pop-up near the bottom, shown only when a draft exists (tap resumes it). Sorted by "experienced on", newest first.
+- **Home:** top to bottom: the logo, centred + profile avatar (right); **Recent**, a horizontal row of large cards (about 50% of screen height) with the last 5 entries, ending in a "See all" card (the full list); **Pinned**, a row of chips shown only when something is pinned; **Keep writing**, a small pop-up near the bottom, shown only when a draft exists (tap resumes it). Sorted by "experienced on", newest first.
 - **Archive:** Pinned, Folders, and On this day (entries experienced on the same date in past months and years).
 - **Pinned:** the one "favourite" concept. There is no separate favourite flag.
 - **Create / edit:** minimal editor with lightweight formatting (provisional: bold, italic, quote, list). Optional title + body + editable "experienced on" date. Unfinished entries are autosaved as drafts.
