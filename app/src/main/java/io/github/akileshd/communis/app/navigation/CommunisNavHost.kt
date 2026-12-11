@@ -126,11 +126,25 @@ fun CommunisNavHost(
     }
 }
 
-/** Switch tabs keeping each tab's own back stack. */
-fun NavHostController.navigateToTab(route: Any) {
+/** Switch tabs keeping each tab's own back stack ([restoreState] false: open it as new). */
+fun NavHostController.navigateToTab(route: Any, restoreState: Boolean = true) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
-        restoreState = true
+        this.restoreState = restoreState
+    }
+}
+
+/**
+ * Bottom bar tap (DECISIONS.md #116). Opening Search from another tab starts a new search: its
+ * saved back stack (query, filters, scroll, ViewModel) is dropped instead of restored. Back from an
+ * opened result doesn't come through here, so it keeps everything. Every other tap is [navigateToTab].
+ */
+fun NavHostController.openTabFromBar(route: Any, fromAnotherTab: Boolean) {
+    if (route == SearchRoute && fromAnotherTab) {
+        clearBackStack<SearchRoute>()
+        navigateToTab(route, restoreState = false)
+    } else {
+        navigateToTab(route)
     }
 }

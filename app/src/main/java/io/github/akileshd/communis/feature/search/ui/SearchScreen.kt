@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +40,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -80,6 +83,7 @@ import io.github.akileshd.communis.core.designsystem.cover.EntryCover
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.designsystem.motion.coverKey
+import io.github.akileshd.communis.core.designsystem.motion.rememberReducedMotion
 import io.github.akileshd.communis.core.designsystem.motion.sharedCover
 import io.github.akileshd.communis.domain.model.SearchExcerpt
 import io.github.akileshd.communis.domain.model.SearchFilters
@@ -141,6 +145,7 @@ fun SearchScreen(
         )
         FilterChips(
             filters = state.filters,
+            chips = state.chips,
             folderName = state.folderName,
             onDate = { showDates = true },
             onFolder = { showFolders = true },
@@ -284,9 +289,14 @@ private fun SearchField(
     }
 }
 
+/**
+ * Draws [chips] in the order it gets (#117): one scrolling row that goes back to its start whenever a
+ * filter changes, or, at large font sizes, a row that wraps.
+ */
 @Composable
 private fun FilterChips(
     filters: SearchFilters,
+    chips: List<FilterChipSlot>,
     folderName: String?,
     onDate: () -> Unit,
     onFolder: () -> Unit,
@@ -304,23 +314,46 @@ private fun FilterChips(
     }
     val on = stringResource(R.string.search_filter_on)
     val off = stringResource(R.string.search_filter_off)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = spacing.gutter, vertical = spacing.xs),
-    ) {
-        val dateActive = filters.from != null || filters.to != null
-        FilterChip(dateLabel, dateActive, CommunisIcons.Calendar, Role.Button, if (dateActive) on else off, onDate)
-        val folderActive = filters.folderId != null
-        FilterChip(folderName ?: stringResource(R.string.search_filter_folder), folderActive, CommunisIcons.Folder, Role.Button, if (folderActive) on else off, onFolder)
-        FilterChip(stringResource(R.string.search_filter_pinned), filters.pinnedOnly, CommunisIcons.Pin, Role.Switch, if (filters.pinnedOnly) on else off, onPinnedToggle)
-        FilterChip(stringResource(R.string.search_filter_photo), filters.hasPhoto, null, Role.Switch, if (filters.hasPhoto) on else off, onHasPhotoToggle)
-        if (!filters.isEmpty) {
-            FilterChip(stringResource(R.string.search_filter_clear), active = false, icon = CommunisIcons.Close, role = Role.Button, state = null, onClick = onClearFilters)
+    val chipContent: @Composable () -> Unit = {
+        chips.forEach { chip ->
+            val state = if (chip.active) on else off
+            key(chip.kind) {
+                when (chip.kind) {
+                    FilterChipKind.Date -> FilterChip(dateLabel, chip.active, CommunisIcons.Calendar, Role.Button, state, onDate)
+                    FilterChipKind.Folder -> FilterChip(
+                        folderName ?: stringResource(R.string.search_filter_folder), chip.active, CommunisIcons.Folder, Role.Button, state, onFolder,
+                    )
+                    FilterChipKind.Pinned -> FilterChip(stringResource(R.string.search_filter_pinned), chip.active, CommunisIcons.Pin, Role.Switch, state, onPinnedToggle)
+                    FilterChipKind.HasPhoto -> FilterChip(stringResource(R.string.search_filter_photo), chip.active, null, Role.Switch, state, onHasPhotoToggle)
+                    FilterChipKind.Clear -> FilterChip(
+                        stringResource(R.string.search_filter_clear), active = false, icon = CommunisIcons.Close, role = Role.Button, state = null, onClick = onClearFilters,
+                    )
+                }
+            }
         }
+    }
+    val rowModifier = Modifier
+        .fillMaxWidth()
+    val rowPadding = Modifier.padding(horizontal = spacing.gutter, vertical = spacing.xs)
+    if (LocalDensity.current.fontScale >= CommunisTheme.sizes.chipWrapFontScale) {
+        // Large font (#117): wrap onto more lines, so every active chip and Clear stays visible.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            modifier = rowModifier.then(rowPadding),
+        ) { chipContent() }
+    } else {
+        val scroll = rememberScrollState()
+        val reducedMotion = rememberReducedMotion()
+        // Active chips now lead the row; bring its start back into view when a filter changes.
+        LaunchedEffect(filters) {
+            if (reducedMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0)
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = rowModifier.horizontalScroll(scroll).then(rowPadding),
+        ) { chipContent() }
     }
 }
 
@@ -621,4 +654,12 @@ private fun SearchNothingDarkPreview() {
 @Composable
 private fun SearchIdleLargeFontPreview() {
     CommunisTheme(darkTheme = false) { PreviewScreen(SearchUiState()) }
+}
+
+/** #117: at 200% font two active chips and Clear lead the row, visible without scrolling. */
+@Preview(showBackground = true, heightDp = 640, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchTwoFiltersLargeFontPreview() {
+    val filters = SearchFilters(from = LocalDate.of(2026, 1, 1), to = LocalDate.of(2026, 3, 31), pinnedOnly = true)
+    CommunisTheme(darkTheme = true) { PreviewScreen(previewState(previewResults(), filters)) }
 }

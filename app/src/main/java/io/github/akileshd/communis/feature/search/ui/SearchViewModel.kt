@@ -77,6 +77,9 @@ data class SearchUiState(
     val folders: List<FolderOption> = emptyList(),
     val content: SearchContent = SearchContent.Idle,
 ) {
+    /** The chip row in display order: active filters first (#117). */
+    val chips: List<FilterChipSlot> get() = FilterChipOrder.of(filters)
+
     /** Name of the folder filter, for its chip; null when none (or it was deleted). */
     val folderName: String? get() = filters.folderId?.let { id -> folders.firstOrNull { it.id == id }?.name }
 }

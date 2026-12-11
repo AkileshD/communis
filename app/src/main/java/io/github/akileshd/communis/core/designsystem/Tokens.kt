@@ -77,6 +77,8 @@ data class Sizes(
     /** Minimum card width in the "See all" grid. */
     val gridCardMinWidth: Dp = 156.dp,
     val hairline: Dp = 1.dp,
+    /** From this font scale up, the Search chip row wraps instead of scrolling (#117). */
+    val chipWrapFontScale: Float = 1.3f,
 )
 
 /** Elevation is used sparingly: Home has no shadows; only the entry hero image and menus lift. */

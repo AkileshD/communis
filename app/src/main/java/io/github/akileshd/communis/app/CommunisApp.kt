@@ -24,7 +24,7 @@ import io.github.akileshd.communis.app.navigation.EditorRoute
 import io.github.akileshd.communis.app.navigation.HomeRoute
 import io.github.akileshd.communis.app.navigation.ProfileRoute
 import io.github.akileshd.communis.app.navigation.SearchRoute
-import io.github.akileshd.communis.app.navigation.navigateToTab
+import io.github.akileshd.communis.app.navigation.openTabFromBar
 import io.github.akileshd.communis.core.database.DatabaseOpenResult
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.BottomTab
@@ -91,7 +91,7 @@ private fun AppShell(
                 CommunisBottomBar(
                     selected = currentTab,
                     onSelect = { tab ->
-                        navController.navigateToTab(tab.route())
+                        navController.openTabFromBar(tab.route(), fromAnotherTab = tab != currentTab)
                         // Opening Search from the bar focuses its field; coming back from an entry doesn't.
                         if (tab == BottomTab.Search) navController.currentBackStackEntry?.savedStateHandle?.set(SearchViewModel.KEY_FOCUS, true)
                     },
