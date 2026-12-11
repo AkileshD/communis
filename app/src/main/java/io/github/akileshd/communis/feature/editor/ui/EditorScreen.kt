@@ -479,7 +479,7 @@ private fun PendingCover(file: java.io.File?, adding: Boolean) {
                 titleSize = CoverTitle.None,
                 modifier = Modifier
                     .size(sizes.thumbWidth, sizes.thumbHeight)
-                    .coverFrame(CommunisTheme.shapeTokens.thumb)
+                    .coverFrame(CommunisTheme.shapeTokens.coverSmall)
                     .semantics { contentDescription = label },
             )
         }

@@ -118,7 +118,8 @@ fun HomeScreen(
                     LazyRow(
                         state = recentState,
                         contentPadding = PaddingValues(horizontal = spacing.gutter),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        // One step up the scale (#115): 16 dp between cards and before See all.
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
                     ) {
                         items(ready.recent, key = { it.id }) { entry ->
                             RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) })

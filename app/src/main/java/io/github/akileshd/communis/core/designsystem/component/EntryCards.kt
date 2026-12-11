@@ -119,7 +119,7 @@ internal fun Modifier.openEntry(
 }
 
 /**
- * Home "Recent" card (DECISIONS.md #84): the cover alone (6 dp corners, inner hairline, no
+ * Home "Recent" card (DECISIONS.md #84, #115): the cover alone (12 dp corners, inner hairline, no
  * shadow), then title and meta below. Default covers also carry their serif title.
  */
 @Composable
@@ -138,7 +138,7 @@ fun RecentCard(entry: EntryCardUi, section: String, coverWidth: Dp, coverHeight:
             modifier = Modifier
                 .sharedCover(coverKey(section, entry.id))
                 .size(coverWidth, coverHeight)
-                .coverFrame(CommunisTheme.shapeTokens.cover),
+                .coverFrame(CommunisTheme.shapeTokens.coverLarge),
         )
         Spacer(Modifier.height(CommunisTheme.spacing.xs))
         Text(
@@ -164,7 +164,7 @@ fun SeeAllCard(count: Int, coverWidth: Dp, coverHeight: Dp, onClick: () -> Unit,
     val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        shape = CommunisTheme.shapeTokens.cover,
+        shape = CommunisTheme.shapeTokens.coverLarge,
         color = CommunisTheme.palette.raised,
         contentColor = CommunisTheme.palette.ink,
         border = BorderStroke(CommunisTheme.sizes.hairline, CommunisTheme.palette.chipStroke),
@@ -232,7 +232,7 @@ fun PinnedChip(
                         Modifier.size(sizes.pinnedCoverWidth, sizes.pinnedCoverHeight)
                     },
                 )
-                .coverFrame(CommunisTheme.shapeTokens.chipCover),
+                .coverFrame(CommunisTheme.shapeTokens.coverSmall),
         )
         Spacer(Modifier.width(if (large) CommunisTheme.spacing.md else CommunisTheme.spacing.sm))
         Text(
@@ -266,7 +266,7 @@ fun EntryThumbnail(entry: EntryCardUi, section: String, onClick: () -> Unit, mod
             modifier = Modifier
                 .sharedCover(coverKey(section, entry.id))
                 .size(sizes.thumbWidth, sizes.thumbHeight)
-                .coverFrame(CommunisTheme.shapeTokens.thumb),
+                .coverFrame(CommunisTheme.shapeTokens.coverSmall),
         )
     }
 }
@@ -288,7 +288,7 @@ fun GridCard(entry: EntryCardUi, section: String, onClick: () -> Unit, modifier:
                 .sharedCover(coverKey(section, entry.id))
                 .fillMaxWidth()
                 .aspectRatio(CommunisTheme.sizes.defaultCoverAspect)
-                .coverFrame(CommunisTheme.shapeTokens.cover),
+                .coverFrame(CommunisTheme.shapeTokens.coverLarge),
         )
         Spacer(Modifier.height(CommunisTheme.spacing.xs))
         Text(
@@ -346,7 +346,7 @@ private fun CardsPreviewContent() {
         Modifier.padding(CommunisTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.md),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CommunisTheme.spacing.md)) {
             RecentCard(cards[0], "p", sizes.recentCoverWidth * 0.7f, sizes.recentCoverHeight * 0.7f, {})
             SeeAllCard(42, sizes.recentCoverWidth * 0.7f, sizes.recentCoverHeight * 0.7f, {})
         }

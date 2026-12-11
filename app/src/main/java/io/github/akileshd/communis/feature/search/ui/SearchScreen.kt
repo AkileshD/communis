@@ -393,7 +393,7 @@ private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
             modifier = Modifier
                 .sharedCover(coverKey(CoverSection.SEARCH, item.id))
                 .size(sizes.thumbWidth, sizes.thumbHeight)
-                .coverFrame(CommunisTheme.shapeTokens.thumb),
+                .coverFrame(CommunisTheme.shapeTokens.coverSmall),
         )
         Spacer(Modifier.width(spacing.sm))
         Column(Modifier.weight(1f)) {
