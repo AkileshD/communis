@@ -12,6 +12,9 @@ object Markdown {
         data class Paragraph(val spans: List<Span>) : Block
         data class Quote(val spans: List<Span>) : Block
         data class Bullet(val spans: List<Span>) : Block
+
+        /** A voice note token on its own line (#126); rendered as a voice block, or nothing if unknown. */
+        data class Voice(val audioId: String) : Block
         data object Blank : Block
     }
 
@@ -24,6 +27,7 @@ object Markdown {
     fun parse(markdown: String): List<Block> = markdown.lines().map { line ->
         when {
             line.isBlank() -> Block.Blank
+            BodyTokens.isTokenLine(line) -> Block.Voice(BodyTokens.voiceIdOf(line).orEmpty())
             quotePrefix.containsMatchIn(line) -> Block.Quote(inline(line.replace(quotePrefix, "")))
             listPrefix.containsMatchIn(line) -> Block.Bullet(inline(line.replace(listPrefix, "")))
             else -> Block.Paragraph(inline(line))

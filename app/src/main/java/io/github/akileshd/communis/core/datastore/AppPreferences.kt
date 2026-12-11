@@ -18,6 +18,10 @@ data class AppPreferences(
     val appLockEnabled: Boolean = false,
     val imageSearchEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Settings → Voice notes (DECISIONS.md #122): shows the mic. Default on. */
+    val voiceNotesEnabled: Boolean = true,
+    /** The mic permission has been asked once; after a denial the app never asks again by itself. */
+    val micPermissionAsked: Boolean = false,
 )
 
 /** Light/dark choice from the Home header switch (DECISIONS.md #103). SYSTEM until first switched. */
@@ -37,6 +41,8 @@ class AppPreferencesRepository @Inject constructor(
                 imageSearchEnabled = prefs[IMAGE_SEARCH_ENABLED] ?: false,
                 // Unknown stored values fall back to following the system (harmless, unlike app lock).
                 themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[THEME_MODE] } ?: ThemeMode.SYSTEM,
+                voiceNotesEnabled = prefs[VOICE_NOTES_ENABLED] ?: true,
+                micPermissionAsked = prefs[MIC_PERMISSION_ASKED] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -53,10 +59,20 @@ class AppPreferencesRepository @Inject constructor(
         dataStore.edit { it[THEME_MODE] = mode.name }
     }
 
+    suspend fun setVoiceNotesEnabled(enabled: Boolean) {
+        dataStore.edit { it[VOICE_NOTES_ENABLED] = enabled }
+    }
+
+    suspend fun setMicPermissionAsked() {
+        dataStore.edit { it[MIC_PERMISSION_ASKED] = true }
+    }
+
     private companion object {
         // Keys are persisted: never rename.
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val IMAGE_SEARCH_ENABLED = booleanPreferencesKey("image_search_enabled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val VOICE_NOTES_ENABLED = booleanPreferencesKey("voice_notes_enabled")
+        val MIC_PERMISSION_ASKED = booleanPreferencesKey("mic_permission_asked")
     }
 }

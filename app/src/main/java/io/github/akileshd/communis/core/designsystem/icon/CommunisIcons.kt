@@ -58,8 +58,14 @@ object CommunisIcons {
     val Moon: ImageVector = lineIcon("Moon", "M20 14.5A8 8 0 1 1 9.5 4a7.5 7.5 0 0 0 10.5 10.5z")
     val Trash: ImageVector = lineIcon("Trash", "M4.75 7h14.5M9.5 7V4.75h5V7M6.25 7l1 12.25h9.5l1-12.25M10.25 10.5v5.5M13.75 10.5v5.5")
 
+    /** Round 1 voice notes, same line style (DESIGN.md → Icons). Play and Pause are outlines. */
+    val Mic: ImageVector = lineIcon("Mic", "M9.25 6.75a2.75 2.75 0 0 1 5.5 0v4.5a2.75 2.75 0 0 1-5.5 0zM6 11.25a6 6 0 0 0 12 0M12 17.25v3M9 20.25h6")
+    val Play: ImageVector = lineIcon("Play", "M8 5.25v13.5L18.5 12z")
+    val Pause: ImageVector = lineIcon("Pause", "M7.25 5.25h3v13.5h-3zM13.75 5.25h3v13.5h-3z")
+    val Marker: ImageVector = lineIcon("Marker", "M7 20.25V3.75M7 4.75h10.5l-2.5 3.5 2.5 3.5H7")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

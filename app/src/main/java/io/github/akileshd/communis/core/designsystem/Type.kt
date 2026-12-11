@@ -54,6 +54,12 @@ data class CommunisType(
     val coverTitle: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.01).em),
     val coverTitleSmall: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp),
     val coverInitial: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp),
+    /** Recording sheet timer (Round 1): the display serif, tabular figures. */
+    val recordTimer: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 48.sp, lineHeight = 56.sp, fontFeatureSettings = "tnum"),
+    /** Voice block times: Meta with tabular figures. */
+    val voiceTime: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"),
+    /** Marker rows under a voice block. */
+    val markerRow: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
 )
 
 internal val LocalCommunisType = staticCompositionLocalOf { CommunisType() }

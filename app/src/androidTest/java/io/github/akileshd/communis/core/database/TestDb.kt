@@ -29,3 +29,17 @@ class MutableClock(var now: Instant = Instant.parse("2026-12-08T10:00:00Z")) : C
         now = now.plus(seconds, ChronoUnit.SECONDS)
     }
 }
+
+/**
+ * A context whose filesDir and cacheDir are fresh folders under the real cacheDir, so storage
+ * tests (and sweeps) never see the app's own files: the debug app on the owner's phone keeps
+ * real test entries.
+ */
+class SandboxContext(name: String) : android.content.ContextWrapper(appContext) {
+    val root = java.io.File(appContext.cacheDir, "sandbox-$name").apply { deleteRecursively() }
+    private val files = java.io.File(root, "files").apply { mkdirs() }
+    private val cache = java.io.File(root, "cache").apply { mkdirs() }
+    override fun getFilesDir(): java.io.File = files
+    override fun getCacheDir(): java.io.File = cache
+    fun delete() = root.deleteRecursively()
+}

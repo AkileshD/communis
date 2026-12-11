@@ -14,6 +14,8 @@ import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
+import io.github.akileshd.communis.testing.FakeAudioRepository
+import io.github.akileshd.communis.testing.FakeAudioStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
 import java.io.File
@@ -54,6 +56,8 @@ class EditorIncomingImageTest {
         }
     }
     private val images = FakeImageStore(refs).apply { succeedWith(ACCENT) }
+    private val audioRepo = FakeAudioRepository()
+    private val audioStore = FakeAudioStore(audioRepo)
     private val shares = PendingShareHolder(appScope)
     private val tmp: File = Files.createTempDirectory("share").toFile()
     private var ids = 0
@@ -68,7 +72,7 @@ class EditorIncomingImageTest {
 
     private fun TestScope.vm(shareKey: String? = null, handle: SavedStateHandle = SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey))) =
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images), images, refs, shares, { "key-${ids++}" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore), images, refs, shares, audioRepo, audioStore, { "key-${ids++}" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         ).also { advanceUntilIdle() }
 
@@ -195,7 +199,7 @@ class EditorIncomingImageTest {
         val fresh = PendingShareHolder(appScope)
         // A new process: new holder, the editor is recreated from its saved state.
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images), images, refs, fresh, { "unused" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore), images, refs, fresh, audioRepo, audioStore, { "unused" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         )
         assertNotNull(fresh.webWaiter.value)

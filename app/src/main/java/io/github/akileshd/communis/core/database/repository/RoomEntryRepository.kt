@@ -15,7 +15,6 @@ import io.github.akileshd.communis.domain.model.SearchQuery
 import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import io.github.akileshd.communis.domain.repository.EntryRepository
-import io.github.akileshd.communis.domain.text.PlainText
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
@@ -31,6 +30,7 @@ class RoomEntryRepository @Inject constructor(
     private val entries = db.entryDao()
     private val images = db.imageRefDao()
     private val drafts = db.draftDao()
+    private val indexing = AudioIndexing(db.audioDao())
 
     override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = when (sort) {
         EntrySort.EXPERIENCED_ON -> entries.observeAllByExperiencedOn()
@@ -66,11 +66,12 @@ class RoomEntryRepository @Inject constructor(
     override suspend fun create(content: EntryContent, draftId: String?): Entry = db.withTransaction {
         val now = now()
         val id = ids.newId()
+        val voiceIds = indexing.knownVoiceIds(content.body)
         val entity = EntryEntity(
             id = id,
             title = content.normalisedTitle(),
             body = content.body,
-            bodyPlain = PlainText.fromMarkdown(content.body),
+            bodyPlain = indexing.bodyPlain(content.body, voiceIds),
             coverImageId = content.coverImageId,
             // Always assigned, so the cover stays stable if the image is removed later (#63).
             defaultCoverKey = content.defaultCoverKey ?: DefaultCoverKeys.forId(id),
@@ -82,16 +83,19 @@ class RoomEntryRepository @Inject constructor(
             pinnedAt = null,
         )
         entries.insert(entity)
+        // Cross-refs first, then the draft goes: its notes are never unowned in between (#126).
+        indexing.replaceEntryRefs(id, voiceIds)
         draftId?.let { drafts.deleteById(it) }
         entity.toDomain()
     }
 
     override suspend fun update(id: String, content: EntryContent, draftId: String?): UpdateEntryResult = db.withTransaction {
         val existing = entries.getById(id) ?: return@withTransaction UpdateEntryResult.NotFound
+        val voiceIds = indexing.knownVoiceIds(content.body)
         val updated = existing.copy(
             title = content.normalisedTitle(),
             body = content.body,
-            bodyPlain = PlainText.fromMarkdown(content.body),
+            bodyPlain = indexing.bodyPlain(content.body, voiceIds),
             coverImageId = content.coverImageId,
             defaultCoverKey = content.defaultCoverKey ?: existing.defaultCoverKey ?: DefaultCoverKeys.forId(id),
             accentColor = content.accentColor,
@@ -99,10 +103,14 @@ class RoomEntryRepository @Inject constructor(
             updatedAt = now(),
         )
         entries.update(updated)
+        val droppedAudio = indexing.replaceEntryRefs(id, voiceIds)
+        val draftAudio = draftId?.let { db.audioDao().audioIdsForDraft(it) }.orEmpty()
         draftId?.let { drafts.deleteById(it) }
         val oldCover = existing.coverImageId?.takeIf { it != updated.coverImageId }
         val orphaned = oldCover?.let { removeIfUnreferenced(it) }
-        UpdateEntryResult.Updated(updated.toDomain(), listOfNotNull(orphaned))
+        // Notes taken out of the body (or recorded into the draft and removed again) that nothing else uses.
+        val orphanedAudio = indexing.removeUnreferenced((droppedAudio + draftAudio).distinct())
+        UpdateEntryResult.Updated(updated.toDomain(), listOfNotNull(orphaned), orphanedAudio)
     }
 
     override suspend fun setPinned(id: String, pinned: Boolean): Boolean =
@@ -110,9 +118,11 @@ class RoomEntryRepository @Inject constructor(
 
     override suspend fun delete(id: String): DeleteEntryResult = db.withTransaction {
         val existing = entries.getById(id) ?: return@withTransaction DeleteEntryResult.NotFound
-        entries.deleteById(id)
+        val audioIds = db.audioDao().audioIdsForEntry(id) +
+            drafts.getByEntryId(id)?.let { db.audioDao().audioIdsForDraft(it.id) }.orEmpty()
+        entries.deleteById(id) // cascades: folder memberships, its draft, audio cross-refs
         val orphaned = existing.coverImageId?.let { removeIfUnreferenced(it) }
-        DeleteEntryResult.Deleted(listOfNotNull(orphaned))
+        DeleteEntryResult.Deleted(listOfNotNull(orphaned), indexing.removeUnreferenced(audioIds.distinct()))
     }
 
     /** Returns [imageId] if its ref was removed. */

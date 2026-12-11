@@ -148,4 +148,52 @@ class MigrationTest {
         db.close()
         appContext.deleteDatabase(name)
     }
+
+    /**
+     * 3 -> 4 adds voice notes (#123): entries and drafts survive; cross-refs cascade with their
+     * entry or draft, markers cascade with their audio, and audio in use can't be deleted (RESTRICT).
+     */
+    @Test fun migrate3To4KeepsDataAndAddsVoiceNotes() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 3).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'T', 'b', 'b', NULL, NULL, NULL, 20000, 1000, 1000, 0, NULL)",
+            )
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor) " +
+                    "VALUES ('d1', NULL, NULL, 'draft', 20001, 2000, 2001, NULL, NULL)",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 4, true, Migrations.MIGRATION_3_4)
+        db.query("SELECT (SELECT COUNT(*) FROM entries), (SELECT COUNT(*) FROM drafts)").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+            assertEquals(1, c.getInt(1))
+        }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO audio_refs (id, mimeType, byteSize, durationMs, waveform, source, createdAt) VALUES ('a1', 'audio/mp4', 10, 5000, X'00FF', 'RECORDED', 3000)")
+        db.execSQL("INSERT INTO audio_refs (id, mimeType, byteSize, durationMs, waveform, source, createdAt) VALUES ('a2', 'audio/mp4', 10, 5000, X'00', 'SHARED', 3000)")
+        db.execSQL("INSERT INTO voice_markers (id, audioId, positionMs, label, createdAt) VALUES ('m1', 'a2', 100, 'x', 3000)")
+        db.execSQL("INSERT INTO entry_audio_cross_ref (entryId, audioId) VALUES ('e1', 'a1')")
+        db.execSQL("INSERT INTO draft_audio_cross_ref (draftId, audioId) VALUES ('d1', 'a1')")
+        val restricted = runCatching { db.execSQL("DELETE FROM audio_refs WHERE id = 'a1'") }
+        assertTrue("audio in use can't be deleted", restricted.isFailure)
+        db.execSQL("DELETE FROM entries WHERE id = 'e1'")
+        db.execSQL("DELETE FROM drafts WHERE id = 'd1'")
+        db.query("SELECT (SELECT COUNT(*) FROM entry_audio_cross_ref), (SELECT COUNT(*) FROM draft_audio_cross_ref)").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+            assertEquals(0, c.getInt(1))
+        }
+        db.execSQL("DELETE FROM audio_refs WHERE id = 'a2'")
+        db.query("SELECT COUNT(*) FROM voice_markers").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
 }

@@ -48,5 +48,41 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * v4 adds voice notes (DECISIONS.md #122–#126): `audio_refs`, `voice_markers` (CASCADE with
+     * their audio) and the entry/draft cross-refs (CASCADE with the entry/draft, RESTRICT on the
+     * audio). New tables only: no existing row changes (no body holds a token yet). SQL copied
+     * from the exported 4.json.
+     */
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `audio_refs` (`id` TEXT NOT NULL, `mimeType` TEXT NOT NULL, " +
+                    "`byteSize` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `waveform` BLOB NOT NULL, " +
+                    "`source` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `voice_markers` (`id` TEXT NOT NULL, `audioId` TEXT NOT NULL, " +
+                    "`positionMs` INTEGER NOT NULL, `label` TEXT, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`audioId`) REFERENCES `audio_refs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_voice_markers_audioId` ON `voice_markers` (`audioId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `entry_audio_cross_ref` (`entryId` TEXT NOT NULL, `audioId` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`entryId`, `audioId`), " +
+                    "FOREIGN KEY(`entryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`audioId`) REFERENCES `audio_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_audio_cross_ref_audioId` ON `entry_audio_cross_ref` (`audioId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `draft_audio_cross_ref` (`draftId` TEXT NOT NULL, `audioId` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`draftId`, `audioId`), " +
+                    "FOREIGN KEY(`draftId`) REFERENCES `drafts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`audioId`) REFERENCES `audio_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_draft_audio_cross_ref_audioId` ON `draft_audio_cross_ref` (`audioId`)")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

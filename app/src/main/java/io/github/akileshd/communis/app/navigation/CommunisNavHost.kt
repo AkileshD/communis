@@ -21,7 +21,7 @@ import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestinati
 import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDestination
 import io.github.akileshd.communis.feature.home.ui.AllEntriesRoute as AllEntriesDestination
 import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
-import io.github.akileshd.communis.feature.profile.ui.ProfileScreen
+import io.github.akileshd.communis.feature.profile.ui.ProfileRoute as ProfileScreenRoute
 import io.github.akileshd.communis.feature.search.ui.SearchRoute as SearchDestination
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 
@@ -91,7 +91,7 @@ fun CommunisNavHost(
                     FolderDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
                 }
             }
-            composable<ProfileRoute> { ProfileScreen() }
+            composable<ProfileRoute> { ProfileScreenRoute() }
             composable<AllEntriesRoute>(
                 exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
                 popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },

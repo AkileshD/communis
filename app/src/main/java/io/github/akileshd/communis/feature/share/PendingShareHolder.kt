@@ -25,10 +25,11 @@ import kotlinx.coroutines.launch
 class PendingShareHolder @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
 ) {
-    data class Delivery(val editorKey: String, val file: File)
+    data class Delivery(val editorKey: String, val file: File, val kind: ShareKind = ShareKind.Image)
 
     private val lock = Any()
     private var pending: File? = null
+    private var pendingKind: ShareKind = ShareKind.Image
 
     private val _arrivals = MutableStateFlow(0)
 
@@ -47,9 +48,15 @@ class PendingShareHolder @Inject constructor(
 
     val hasPending: Boolean get() = synchronized(lock) { pending != null }
 
+    /** Audio always opens a new entry (#124); images may go to an editor waiting on the web. */
+    val pendingIsAudio: Boolean get() = synchronized(lock) { pending != null && pendingKind == ShareKind.Audio }
+
     /** A new share replaces (and deletes) any earlier pending file. */
-    fun hold(file: File) {
-        val old = synchronized(lock) { pending.also { pending = file } }
+    fun hold(file: File, kind: ShareKind = ShareKind.Image) {
+        val old = synchronized(lock) {
+            pendingKind = kind
+            pending.also { pending = file }
+        }
         delete(old)
         _arrivals.update { it + 1 }
     }
@@ -60,7 +67,7 @@ class PendingShareHolder @Inject constructor(
             val file = pending ?: return false
             pending = null
             val previous = _delivery.value?.file
-            _delivery.value = Delivery(editorKey, file)
+            _delivery.value = Delivery(editorKey, file, pendingKind)
             previous
         }
         delete(dropped)
@@ -68,11 +75,14 @@ class PendingShareHolder @Inject constructor(
     }
 
     /** The file routed to [editorKey], once; the caller must import and delete it. */
-    fun claim(editorKey: String): File? = synchronized(lock) {
+    fun claim(editorKey: String): File? = claimDelivery(editorKey)?.file
+
+    /** Like [claim], with what kind of file it is. */
+    fun claimDelivery(editorKey: String): Delivery? = synchronized(lock) {
         val d = _delivery.value?.takeIf { it.editorKey == editorKey } ?: return null
         _delivery.value = null
-        if (_webWaiter.value == editorKey) _webWaiter.value = null
-        d.file
+        if (d.kind == ShareKind.Image && _webWaiter.value == editorKey) _webWaiter.value = null
+        d
     }
 
     fun awaitWeb(editorKey: String) {

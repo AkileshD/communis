@@ -108,6 +108,15 @@ _Update at the end of every session. Newest information at the top of each secti
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+
+### Session 2026-12-11 (Round 1 Voice) — saved mid-session, near the usage limit
+- **Built (uncommitted parts now committed):** voice notes end to end: schema v4 + tested migration, `AudioRepository`/cross-refs/`bodyPlain` with labels, recorder state machine, `AppAudioStore` (record commit, hostile-file import with magic bytes, limits, transcode to AAC mono, cancel, temp cleanup), `VoicePlayer` (focus, noisy receiver), `VoiceBlock` (incl. "can't be played" line), recording sheet, mic in the editor, voice in the entry view, Profile → Voice notes switch, shared audio via the share sheet, audio orphan sweep.
+- **Tests:** unit 249 + new audio sweep test, all green; instrumented **103/103 green on the S25** (migration 3→4, repository, real 3 s recording, m4a/mp3-with-ID3/video imports, refusals, cancel, sweep, entry delete, audio share end to end). Manifest check proven to fail on CAMERA, FOREGROUND_SERVICE(_MICROPHONE), INTERNET, `*/*`, `video/*`.
+- **Build:** `clean check assembleDebug assembleRelease assembleDebugAndroidTest` green, lint clean. Release APK 5,687,854 → 5,771,190 bytes (+83,336, +1.5%).
+- **Inline-image mockups:** debug-only `InlineImageMockupActivity` (src/debug) from a debug row in Profile; pages A–F + F editor. Screenshots in `~/communis-shots/inline-images/` (`<page>-<dark|light>-{1,2,3}.png`). Owner: keep them all, user picks per image (#135).
+- **Not done yet (next session):** (1) 200% font screenshots of C and F (C falls back to picture-above-text when the wrap column is under 16 chars/line); (2) prove the mockup classes are absent from the release APK (grep the release dex for `InlineImageMockup`); (3) the on-device voice checks: permission prompt on first tap only, deny + settings line, ~20 s recording with 2 markers, play/seek/rename, search finds a label, 5-min cap (shortened debug cap), Home during recording keeps it, Voice notes off → mic hidden + permission revoked after kill, adb share of audio; screenshots to `~/communis-shots/voice/` (only `profile-voice-notes-dark.png` so far); (4) split this work into smaller commits is no longer possible — it is one commit.
+- **Owner hands-on (unchanged):** the share checks already listed; plus Samsung Voice Recorder share and Bluetooth headphones (pause on disconnect).
+- **Keep writing bar:** the instrumented share tests (image and audio) run in the debug app and leave "Untitled" drafts behind, which is why Keep writing keeps appearing in the debug build. Not a release bug. Discard those drafts in the debug app, or (next session) make the e2e tests discard the draft they create.
 | Date | Summary |
 |---|---|
 | 2026-12-11 | Home revamp: All entries off Home, Recent last 5 at 50%, larger pinned chips, softer grain and hairline (#118, #119); date headline at 200% and Pinned scroll fixed (#120). 186 unit + 75 instrumented green on the S25. |

@@ -2,6 +2,7 @@ package io.github.akileshd.communis.feature.editor.domain
 
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.ImportImageResult
+import io.github.akileshd.communis.core.storage.audio.AudioStore
 import io.github.akileshd.communis.domain.model.DraftCover
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
@@ -57,6 +58,7 @@ class SaveEntry @Inject constructor(
     private val entries: EntryRepository,
     private val imageRefs: ImageRefRepository,
     private val images: ImageStore,
+    private val audio: AudioStore,
 ) {
     suspend operator fun invoke(request: SaveRequest): SaveEntryResult {
         val existing: Entry? = request.entryId?.let { entries.getEntry(it) ?: return SaveEntryResult.EntryMissing }
@@ -90,6 +92,7 @@ class SaveEntry @Inject constructor(
                 when (val r = entries.update(existing.id, content, request.draftId)) {
                     is UpdateEntryResult.Updated -> {
                         images.delete(r.orphanedImageIds)
+                        audio.delete(r.orphanedAudioIds)
                         SaveEntryResult.Saved(r.entry.id)
                     }
                     UpdateEntryResult.NotFound -> {

@@ -3,6 +3,11 @@ package io.github.akileshd.communis.core.storage
 import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.testing.FakeImageRefRepository
+import io.github.akileshd.communis.domain.model.AudioSource
+import io.github.akileshd.communis.domain.model.NewAudioRef
+import io.github.akileshd.communis.testing.FakeAudioRepository
+import io.github.akileshd.communis.testing.T0
+import io.github.akileshd.communis.testing.FakeAudioStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import java.time.Clock
 import java.time.Duration
@@ -33,7 +38,7 @@ class OrphanImageSweeperTest {
             "no-ref-old" to now - Duration.ofDays(1),
             "no-ref-new" to now - Duration.ofMinutes(1),
         )
-        val result = OrphanImageSweeper(refs, store, clock) { now - Duration.ofSeconds(30) }.sweep()
+        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), clock) { now - Duration.ofSeconds(30) }.sweep()
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 1, files = 1), result)
         assertEquals(setOf("used", "orphan-new"), refs.refs.keys)
         assertEquals(listOf("orphan-old"), store.deleted)
@@ -48,9 +53,25 @@ class OrphanImageSweeperTest {
             "earlier-process" to started - Duration.ofSeconds(1),
             "this-process" to started + Duration.ofSeconds(5),
         )
-        val result = OrphanImageSweeper(refs, store, clock) { started }.sweep()
+        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), clock) { started }.sweep()
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 0, files = 1), result)
         assertEquals(started, store.lastImportBefore)
         assertEquals(setOf("this-process"), store.importFiles.keys)
+    }
+
+    /** Voice notes follow the same rules: old unreferenced refs and old stray files go (#123). */
+    @Test fun removesOldUnreferencedAudio() = runTest {
+        val audioRefs = FakeAudioRepository()
+        val audio = FakeAudioStore(audioRefs)
+        val used = audioRefs.add(NewAudioRef("audio/mp4", 1, 1000, emptyList(), AudioSource.RECORDED), emptyList()).id
+        val orphan = audioRefs.add(NewAudioRef("audio/mp4", 1, 1000, emptyList(), AudioSource.SHARED), emptyList()).id
+        audioRefs.referenced = { it == used }
+        audio.files += mapOf(used to T0, orphan to T0, "stray-old" to now - Duration.ofHours(2), "stray-new" to now - Duration.ofMinutes(1))
+        // FakeAudioRepository stamps T0, which is more than the grace time before now.
+        val result = OrphanImageSweeper(refs, store, audioRefs, audio, clock) { now }.sweep()
+        assertEquals(OrphanImageSweeper.Result.Swept(refs = 0, files = 0, audioRefs = 1, audioFiles = 1), result)
+        assertEquals(setOf(used), audioRefs.refs.keys)
+        assertEquals(listOf(orphan), audio.deleted)
+        assertEquals(setOf(used, "stray-new"), audio.files.keys)
     }
 }

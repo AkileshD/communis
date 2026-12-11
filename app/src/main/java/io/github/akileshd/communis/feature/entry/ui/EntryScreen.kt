@@ -81,6 +81,12 @@ import io.github.akileshd.communis.core.designsystem.motion.coverKey
 import io.github.akileshd.communis.core.designsystem.motion.sharedCover
 import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.Markdown
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.akileshd.communis.feature.voice.ui.VoiceActions
+import io.github.akileshd.communis.feature.voice.ui.VoiceBlock
+import io.github.akileshd.communis.feature.voice.ui.VoiceUiState
+import io.github.akileshd.communis.feature.voice.ui.VoiceViewModel
 import java.time.Instant
 import java.time.LocalDate
 
@@ -89,8 +95,15 @@ fun EntryRoute(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     viewModel: EntryViewModel = hiltViewModel(),
+    voice: VoiceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val voiceState by voice.uiState.collectAsStateWithLifecycle()
+    val ready = state as? EntryUiState.Ready
+    LaunchedEffect(ready?.blocks) {
+        voice.setBodyVoiceIds(ready?.blocks.orEmpty().filterIsInstance<Markdown.Block.Voice>().map { it.audioId }.distinct())
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.onBackground() }
     LightStatusBarIcons()
     val actions = LocalEntryActions.current
     EntryScreen(
@@ -103,6 +116,8 @@ fun EntryRoute(
             actions.delete(id, title)
             onBack()
         },
+        voice = voiceState,
+        voiceActions = VoiceActions.of(voice),
     )
 }
 
@@ -140,6 +155,8 @@ fun EntryScreen(
     modifier: Modifier = Modifier,
     onAddToFolder: (String) -> Unit = {},
     onDelete: (String, String?) -> Unit = { _, _ -> },
+    voice: VoiceUiState = VoiceUiState(),
+    voiceActions: VoiceActions = VoiceActions(),
 ) {
     val spacing = CommunisTheme.spacing
     Box(modifier.fillMaxSize()) {
@@ -157,7 +174,7 @@ fun EntryScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Hero(state)
-                Body(state)
+                Body(state, voice, voiceActions)
             }
         }
         Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onDelete)
@@ -241,7 +258,7 @@ private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp) {
 
 /** Below the field, on the page background with 24 dp sides: date, title, meta, hairline, body. */
 @Composable
-private fun Body(state: EntryUiState.Ready) {
+private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceActions) {
     val spacing = CommunisTheme.spacing
     val palette = CommunisTheme.palette
     Column(
@@ -284,7 +301,25 @@ private fun Body(state: EntryUiState.Ready) {
             Spacer(Modifier.height(spacing.md))
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             Spacer(Modifier.height(spacing.lg))
-            MarkdownBody(state.blocks)
+            MarkdownBody(state.blocks) { id ->
+                // Voice notes sit where they were recorded; Mark while playing adds a marker (#125).
+                voice.notes[id]?.let { note ->
+                    val p = voice.playback
+                    val mine = p.audioId == id
+                    VoiceBlock(
+                        note = note,
+                        isPlaying = mine && p.playing,
+                        positionMs = if (mine) p.positionMs else 0,
+                        onTogglePlay = { actions.togglePlay(id) },
+                        onSeek = { actions.seek(id, it) },
+                        onRenameMarker = actions.renameMarker,
+                        onDeleteMarker = actions.deleteMarker,
+                        onMark = { actions.markAtPlayback(id) },
+                        unavailable = mine && p.error,
+                        modifier = Modifier.padding(vertical = spacing.xs),
+                    )
+                }
+            }
         }
     }
 }

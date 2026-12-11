@@ -1,6 +1,17 @@
 package io.github.akileshd.communis.testing
 
 import io.github.akileshd.communis.core.storage.ImageStore
+import io.github.akileshd.communis.core.storage.audio.AudioImportResult
+import io.github.akileshd.communis.core.storage.audio.AudioRejection
+import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.core.storage.audio.CommitResult
+import io.github.akileshd.communis.domain.model.AudioRef
+import io.github.akileshd.communis.domain.model.AudioSource
+import io.github.akileshd.communis.domain.model.NewAudioRef
+import io.github.akileshd.communis.domain.model.NewMarker
+import io.github.akileshd.communis.domain.model.VoiceMarker
+import io.github.akileshd.communis.domain.model.VoiceNote
+import io.github.akileshd.communis.domain.repository.AudioRepository
 import io.github.akileshd.communis.core.storage.ImportImageResult
 import io.github.akileshd.communis.domain.model.DefaultCoverKeys
 import io.github.akileshd.communis.domain.model.DeleteEntryResult
@@ -192,4 +203,83 @@ class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepo
     }
 
     override fun newImportFile(): File = File("/nonexistent/import", "pending-${next++}")
+}
+
+/** In-memory voice notes; [referenced] decides what an entry or draft still uses. */
+class FakeAudioRepository : AudioRepository {
+    val refs = mutableMapOf<String, AudioRef>()
+    val markers = MutableStateFlow<List<VoiceMarker>>(emptyList())
+    var referenced: (String) -> Boolean = { false }
+    private var next = 0
+
+    override suspend fun add(audio: NewAudioRef, markers: List<NewMarker>): AudioRef {
+        val ref = AudioRef("00000000-0000-4000-8000-0000000a%04d".format(next++), audio.mimeType, audio.byteSize, audio.durationMs, audio.waveform, audio.source, T0)
+        refs[ref.id] = ref
+        this.markers.value = this.markers.value + markers.mapIndexed { i, m -> VoiceMarker("m-${ref.id}-$i", ref.id, m.positionMs, m.label, T0) }
+        return ref
+    }
+
+    override suspend fun get(id: String): AudioRef? = refs[id]
+    override fun observeNotes(ids: List<String>): Flow<Map<String, VoiceNote>> = markers.map { ms ->
+        ids.mapNotNull { id -> refs[id]?.let { id to VoiceNote(it, ms.filter { m -> m.audioId == id }.sortedBy { m -> m.positionMs }) } }.toMap()
+    }
+
+    override suspend fun addMarker(audioId: String, positionMs: Long, label: String?): VoiceMarker? {
+        val ref = refs[audioId] ?: return null
+        val m = VoiceMarker("m${next++}", audioId, positionMs.coerceIn(0, ref.durationMs), VoiceMarker.cleanLabel(label), T0)
+        markers.value = markers.value + m
+        return m
+    }
+
+    override suspend fun renameMarker(markerId: String, label: String?): Boolean {
+        val m = markers.value.firstOrNull { it.id == markerId } ?: return false
+        markers.value = markers.value - m + m.copy(label = VoiceMarker.cleanLabel(label))
+        return true
+    }
+
+    override suspend fun deleteMarker(markerId: String): Boolean {
+        val before = markers.value.size
+        markers.value = markers.value.filterNot { it.id == markerId }
+        return markers.value.size < before
+    }
+
+    override suspend fun deleteIfUnreferenced(id: String): Boolean = !referenced(id) && refs.remove(id) != null
+    override suspend fun allIds(): Set<String> = refs.keys.toSet()
+    override suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String> =
+        refs.values.filter { it.createdAt < before && !referenced(it.id) }.map { it.id }.onEach { refs.remove(it) }
+}
+
+class FakeAudioStore(private val repo: FakeAudioRepository = FakeAudioRepository()) : AudioStore {
+    val deleted = mutableListOf<String>()
+    var importResult: suspend (File) -> AudioImportResult = { AudioImportResult.Refused(AudioRejection.NotAudio) }
+    var commitResult: (suspend (List<Int>, List<NewMarker>) -> CommitResult)? = null
+    val imported = mutableListOf<File>()
+    val committedMarkers = mutableListOf<List<NewMarker>>()
+    val files = mutableMapOf<String, Instant>()
+
+    override fun fileFor(id: String): File = File("/nonexistent/audio", id)
+    override fun newRecordingFile(): File = File("/nonexistent/import", "rec-${files.size}.m4a")
+
+    override suspend fun commitRecording(temp: File, peaks: List<Int>, markers: List<NewMarker>): CommitResult {
+        committedMarkers += markers
+        commitResult?.let { return it(peaks, markers) }
+        return CommitResult.Saved(repo.add(NewAudioRef("audio/mp4", 1, 20_000, peaks.take(4), AudioSource.RECORDED), markers))
+    }
+
+    override suspend fun importShared(file: File, onProgress: (Float) -> Unit): AudioImportResult {
+        imported += file
+        onProgress(0.5f)
+        return importResult(file)
+    }
+
+    override suspend fun delete(ids: Collection<String>) {
+        deleted += ids
+        ids.forEach { files.remove(it) }
+    }
+
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int {
+        val stray = files.filter { (name, modified) -> name !in knownIds && modified < before }.keys
+        stray.forEach { files.remove(it) }
+        return stray.size
+    }
 }

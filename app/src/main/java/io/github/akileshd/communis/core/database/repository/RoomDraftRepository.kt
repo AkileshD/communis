@@ -21,6 +21,7 @@ class RoomDraftRepository @Inject constructor(
 ) : DraftRepository {
     private val drafts = db.draftDao()
     private val entries = db.entryDao()
+    private val indexing = AudioIndexing(db.audioDao())
 
     override fun observeLatest(): Flow<Draft?> = drafts.observeLatest().map { it?.toDomain() }
 
@@ -49,6 +50,7 @@ class RoomDraftRepository @Inject constructor(
             coverAccentColor = content.cover?.accentColor,
         )
         drafts.upsert(entity)
+        indexing.replaceDraftRefs(entity.id, indexing.knownVoiceIds(content.body))
         SaveDraftResult.Saved(entity.toDomain())
     }
 

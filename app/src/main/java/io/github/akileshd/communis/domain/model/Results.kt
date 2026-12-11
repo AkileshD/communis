@@ -2,13 +2,22 @@ package io.github.akileshd.communis.domain.model
 
 sealed interface UpdateEntryResult {
     /** [orphanedImageIds]: image refs removed because nothing references them any more; their files must be deleted. */
-    data class Updated(val entry: Entry, val orphanedImageIds: List<String>) : UpdateEntryResult
+    data class Updated(
+        val entry: Entry,
+        val orphanedImageIds: List<String>,
+        /** Voice notes removed from the body that nothing else uses: refs already deleted; delete the files. */
+        val orphanedAudioIds: List<String> = emptyList(),
+    ) : UpdateEntryResult
     data object NotFound : UpdateEntryResult
 }
 
 sealed interface DeleteEntryResult {
     /** [orphanedImageIds]: image refs removed because nothing references them any more; their files must be deleted. */
-    data class Deleted(val orphanedImageIds: List<String>) : DeleteEntryResult
+    data class Deleted(
+        val orphanedImageIds: List<String>,
+        /** The entry's voice notes nothing else uses: refs (and markers) already deleted; delete the files. */
+        val orphanedAudioIds: List<String> = emptyList(),
+    ) : DeleteEntryResult
     data object NotFound : DeleteEntryResult
 }
 

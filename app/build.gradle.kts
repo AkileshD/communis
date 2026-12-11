@@ -248,9 +248,10 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
 
 /**
  * Verifies the merged manifest: no unexpected permissions (and never INTERNET while image search is
- * parked, DECISIONS.md #109), backups off, and exactly two exported components, each with exactly
- * its expected intent filter: the launcher (MAIN/LAUNCHER) and the share activity (SEND, DEFAULT,
- * mimeType "image/" + "*"), DECISIONS.md #108.
+ * parked, DECISIONS.md #109; the only permissions are RECORD_AUDIO and AndroidX's signature one,
+ * #122), backups off, and exactly two exported components, each with exactly its expected intent
+ * filter: the launcher (MAIN/LAUNCHER) and the share activity (SEND, DEFAULT, mimeTypes
+ * "image/" + "*" and "audio/" + "*"), DECISIONS.md #108, #124.
  */
 abstract class CheckMergedManifestTask : DefaultTask() {
     @get:InputFile
@@ -298,6 +299,8 @@ abstract class CheckMergedManifestTask : DefaultTask() {
             for (i in 0 until perms.length) {
                 val name = (perms.item(i) as Element).getAttributeNS(ns, "name")
                 if (name == "android.permission.INTERNET") violations += "INTERNET must not be declared (image search is parked, #109)"
+                if (name == "android.permission.CAMERA") violations += "CAMERA must never be declared (#122, #129)"
+                if (name.startsWith("android.permission.FOREGROUND_SERVICE")) violations += "$name: no foreground service (#122)"
                 if (name !in allowedPermissions.get()) violations += "unexpected permission: $name"
             }
         }
@@ -316,6 +319,7 @@ abstract class CheckMergedManifestTask : DefaultTask() {
             shareActivity.get() to listOf(
                 "action:name=android.intent.action.SEND",
                 "category:name=android.intent.category.DEFAULT",
+                "data:mimeType=audio/*",
                 "data:mimeType=image/*",
             ),
         )
@@ -378,8 +382,9 @@ androidComponents {
             description = "Merged manifest hardening for ${variant.name} (CLAUDE.md §5)."
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             // No INTERNET: in-app image search is parked (DECISIONS.md #109); the task also rejects it by name.
+            // RECORD_AUDIO is the one runtime permission (voice notes, #122).
             allowedPermissions.set(
-                variant.applicationId.map { setOf("$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") },
+                variant.applicationId.map { setOf("android.permission.RECORD_AUDIO", "$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") },
             )
             launcherActivity.set("io.github.akileshd.communis.app.MainActivity")
             shareActivity.set("io.github.akileshd.communis.feature.share.ShareReceiverActivity")

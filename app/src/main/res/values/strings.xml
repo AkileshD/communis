@@ -15,7 +15,6 @@
     <string name="screen_profile">Profile</string>
     <string name="screen_placeholder">Nothing here yet.</string>
     <string name="profile_settings">Settings</string>
-    <string name="profile_settings_empty">Nothing to set yet.</string>
 
     <!-- Home -->
     <string name="home_recent">Recent</string>
@@ -186,4 +185,62 @@
     <string name="editor_replace_cover_title">Replace the cover?</string>
     <string name="editor_replace_cover_body">This image becomes the entry\'s cover instead of the one you chose.</string>
     <string name="editor_replace_cover_confirm">Replace</string>
+
+    <!-- Voice notes (Round 1, DECISIONS.md #122–#126) -->
+    <string name="voice_record">Record a voice note</string>
+    <string name="voice_play">Play voice note</string>
+    <string name="voice_pause">Pause voice note</string>
+    <string name="voice_mark">Mark</string>
+    <string name="voice_mark_label">Add a marker here</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_cancel">Cancel</string>
+    <string name="voice_of_cap">of %1$s</string>
+    <string name="voice_near_end">30 seconds left</string>
+    <string name="voice_recording">Recording</string>
+    <string name="voice_discard_title">Discard this recording?</string>
+    <string name="voice_discard_body">What you recorded so far will be deleted.</string>
+    <string name="voice_discard_confirm">Discard</string>
+    <string name="voice_keep_recording">Keep recording</string>
+    <string name="voice_mic_denied">Voice notes need the microphone.</string>
+    <string name="voice_open_settings">Open settings</string>
+    <string name="voice_error_mic_busy">The microphone is busy. Try again after the call or other recording.</string>
+    <string name="voice_error_failed">Couldn\'t save the recording.</string>
+    <string name="voice_error_empty">Nothing was recorded.</string>
+    <string name="voice_elapsed">%1$s / %2$s</string>
+    <string name="voice_marker_unlabelled">Marker</string>
+    <string name="voice_marker_rename">Name marker</string>
+    <string name="voice_marker_delete">Delete marker</string>
+    <string name="voice_marker_label_hint">Label</string>
+    <string name="voice_marker_save">Save</string>
+    <string name="voice_marker_a11y">Marker at %1$s, %2$s</string>
+    <string name="voice_seek">Position in voice note</string>
+    <string name="voice_delete_title">Delete this voice note?</string>
+    <string name="voice_delete_body">The recording and its markers will be removed from this entry.</string>
+    <string name="voice_delete_confirm">Delete</string>
+    <string name="voice_delete_action">Delete voice note</string>
+    <string name="voice_unavailable">This voice note can\'t be played.</string>
+    <plurals name="voice_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="voice_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="voice_markers">
+        <item quantity="one">%d marker</item>
+        <item quantity="other">%d markers</item>
+    </plurals>
+    <string name="voice_a11y">Voice note, %1$s</string>
+    <string name="voice_importing">Adding the voice note… %1$d%%</string>
+    <string name="voice_import_cancel">Stop</string>
+    <string name="share_failed_audio">Couldn\'t read that audio file</string>
+    <string name="error_audio_too_large">That audio file is too large (50 MB at most).</string>
+    <string name="error_audio_not_audio">That file isn\'t audio communis can read.</string>
+    <string name="error_audio_too_long">That recording is longer than 30 minutes.</string>
+    <string name="error_audio_too_short">That recording is too short.</string>
+    <string name="error_audio_unreadable">Couldn\'t read that audio file.</string>
+    <!-- Settings -->
+    <string name="settings_voice_notes">Voice notes</string>
+    <string name="settings_voice_notes_hint">Shows the mic in the editor. Turning it off removes the microphone permission.</string>
 </resources>

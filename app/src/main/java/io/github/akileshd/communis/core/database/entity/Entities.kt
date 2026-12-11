@@ -6,6 +6,7 @@ import androidx.room.Fts4
 import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.akileshd.communis.domain.model.AudioSource
 import io.github.akileshd.communis.domain.model.ImageSource
 import java.time.Instant
 import java.time.LocalDate
@@ -137,3 +138,70 @@ data class EntryFolderCrossRef(
     val entryId: String,
     val folderId: String,
 )
+
+/** A stored voice note file (schema v4, DECISIONS.md #122–#124). [waveform]: ≤ 128 amplitude bytes. */
+@Entity(tableName = "audio_refs")
+data class AudioRefEntity(
+    @PrimaryKey val id: String,
+    val mimeType: String,
+    val byteSize: Long,
+    val durationMs: Long,
+    val waveform: ByteArray,
+    val source: AudioSource,
+    val createdAt: Instant,
+) {
+    // ByteArray needs content equality for a data class.
+    override fun equals(other: Any?): Boolean = other is AudioRefEntity && id == other.id && mimeType == other.mimeType &&
+        byteSize == other.byteSize && durationMs == other.durationMs && waveform.contentEquals(other.waveform) &&
+        source == other.source && createdAt == other.createdAt
+
+    override fun hashCode(): Int = id.hashCode() * 31 + waveform.contentHashCode()
+}
+
+/** A timestamp on a voice note (#125); deleted with its audio. */
+@Entity(
+    tableName = "voice_markers",
+    foreignKeys = [
+        ForeignKey(
+            entity = AudioRefEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["audioId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("audioId")],
+)
+data class VoiceMarkerEntity(
+    @PrimaryKey val id: String,
+    val audioId: String,
+    val positionMs: Long,
+    val label: String?,
+    val createdAt: Instant,
+)
+
+/**
+ * Which entry's body holds which voice note (#126). Rewritten with every entry save. RESTRICT on the
+ * audio: audio still named here can't be deleted, so the sweep can never unlink a note in use.
+ */
+@Entity(
+    tableName = "entry_audio_cross_ref",
+    primaryKeys = ["entryId", "audioId"],
+    foreignKeys = [
+        ForeignKey(entity = EntryEntity::class, parentColumns = ["id"], childColumns = ["entryId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = AudioRefEntity::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("audioId")],
+)
+data class EntryAudioCrossRef(val entryId: String, val audioId: String)
+
+/** Same for drafts; rewritten with every draft save, gone with the draft. */
+@Entity(
+    tableName = "draft_audio_cross_ref",
+    primaryKeys = ["draftId", "audioId"],
+    foreignKeys = [
+        ForeignKey(entity = DraftEntity::class, parentColumns = ["id"], childColumns = ["draftId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = AudioRefEntity::class, parentColumns = ["id"], childColumns = ["audioId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("audioId")],
+)
+data class DraftAudioCrossRef(val draftId: String, val audioId: String)

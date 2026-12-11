@@ -17,6 +17,7 @@ import io.github.akileshd.communis.feature.search.ui.FilterChipKind
 import io.github.akileshd.communis.feature.search.ui.SearchContent
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 import io.github.akileshd.communis.testing.FakeEntryRepository
+import io.github.akileshd.communis.testing.FakeAudioStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
 import java.time.LocalDate
@@ -52,7 +53,7 @@ class SearchViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel {
-        val vm = SearchViewModel(handle, entries, folders, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), { it }, backgroundScope))
+        val vm = SearchViewModel(handle, entries, folders, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), FakeAudioStore(), { it }, backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
     }
@@ -210,7 +211,7 @@ class SearchViewModelTest {
         val vm = SearchViewModel(SavedStateHandle(), object : io.github.akileshd.communis.domain.repository.EntryRepository by entries {
             override fun search(query: SearchQuery): Flow<List<SearchResult>> =
                 if (query is SearchQuery.Run) kotlinx.coroutines.flow.flow { slow.collect { if (it != null) emit(it) } } else entries.search(query)
-        }, folders, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), { it }, backgroundScope))
+        }, folders, FakeImageStore(), EntryDeletion(entries, FakeImageStore(), FakeAudioStore(), { it }, backgroundScope))
         backgroundScope.launch { vm.uiState.collect {} }
         vm.onPinnedToggle()
         advanceTimeBy(SearchViewModel.LOADING_DELAY_MS - 1)

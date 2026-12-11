@@ -53,21 +53,23 @@ class ShareReceiverActivity : ComponentActivity() {
             clipItems = intent?.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri?.parts() } }.orEmpty(),
             ownPackage = packageName,
         )
-        val uri = (decision as? ShareIntentRules.Decision.Accept)?.uri
-        if (uri == null) {
+        val accepted = decision as? ShareIntentRules.Decision.Accept
+        if (accepted == null) {
             fail(R.string.share_failed)
             return
         }
+        val uri = accepted.uri
+        val failMessage = if (accepted.kind == ShareKind.Audio) R.string.share_failed_audio else R.string.share_failed
         lifecycleScope.launch {
             val target = images.newImportFile()
             var handedOff = false
             try {
-                val message = withContext(io) { copy(uri.toUri(), target) }
+                val message = withContext(io) { copy(uri.toUri(), target, failMessage) }
                 if (message != null) {
                     fail(message)
                     return@launch
                 }
-                holder.hold(target)
+                holder.hold(target, accepted.kind)
                 handedOff = true
                 startActivity(Intent(this@ShareReceiverActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 finish()
@@ -78,18 +80,19 @@ class ShareReceiverActivity : ComponentActivity() {
     }
 
     /** Null on success, else the message to show. */
-    private fun copy(uri: Uri, target: File): Int? = try {
+    private fun copy(uri: Uri, target: File, failMessage: Int): Int? = try {
         val input = contentResolver.openInputStream(uri) ?: throw IOException("no input")
+        // Same 50 MB bound for images and audio (#74, #124).
         input.use { BoundedCopy.copy(it, target, AppImageStore.MAX_INPUT_BYTES) }
         null
     } catch (e: ImageTooLargeException) {
-        R.string.error_image_too_large
+        if (failMessage == R.string.share_failed_audio) R.string.error_audio_too_large else R.string.error_image_too_large
     } catch (e: IOException) {
-        R.string.share_failed
+        failMessage
     } catch (e: SecurityException) {
-        R.string.share_failed
+        failMessage
     } catch (e: IllegalArgumentException) {
-        R.string.share_failed
+        failMessage
     }
 
     private fun fail(message: Int) {

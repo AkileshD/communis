@@ -14,12 +14,23 @@ object PlainText {
     /** Search excerpts mark matches with these (SearchExcerpt); they must never occur in stored text. */
     private val excerptMarkers = Regex("""[\u0002\u0003]""")
 
+    /** Media token lines (#126) are dropped; everything else keeps its line. */
     fun fromMarkdown(markdown: String): String =
-        markdown.replace(excerptMarkers, "").lineSequence().joinToString("\n") { line ->
+        markdown.replace(excerptMarkers, "").lineSequence().filterNot(BodyTokens::isTokenLine).joinToString("\n") { line ->
             var text = line.replace(quotePrefix, "")
             text = text.replace(listPrefix, "")
             text = text.replace(bold, "$2")
             text = text.replace(italicStar, "$1")
             text.replace(italicUnderscore, "$1")
         }
+
+    /**
+     * What is stored in `bodyPlain` and indexed (ARCHITECTURE.md → Data model): the plain body,
+     * then each non-blank marker label (#125) on a line of its own, in the order given.
+     */
+    fun forIndex(markdown: String, markerLabels: List<String>): String {
+        val labels = markerLabels.map { it.replace(excerptMarkers, "").trim() }.filter { it.isNotEmpty() }
+        val plain = fromMarkdown(markdown)
+        return (listOf(plain).filter { it.isNotEmpty() } + labels).joinToString("\n")
+    }
 }

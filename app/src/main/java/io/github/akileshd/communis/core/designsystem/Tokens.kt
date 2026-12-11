@@ -77,6 +77,14 @@ data class Sizes(
     /** Minimum card width in the "See all" grid. */
     val gridCardMinWidth: Dp = 156.dp,
     val hairline: Dp = 1.dp,
+    /** Voice block (Round 1): play button, waveform height, bar width/gap, marker tick. */
+    val voicePlay: Dp = 40.dp,
+    val waveformHeight: Dp = 40.dp,
+    val waveformBar: Dp = 2.dp,
+    val waveformGap: Dp = 2.dp,
+    val markerTick: Dp = 6.dp,
+    /** Recording sheet's live waveform. */
+    val liveWaveformHeight: Dp = 64.dp,
     /** From this font scale up, the Search chip row wraps instead of scrolling (#117). */
     val chipWrapFontScale: Float = 1.3f,
 )

@@ -1,6 +1,25 @@
 package io.github.akileshd.communis.feature.editor.ui
 
+import android.Manifest
 import android.app.SearchManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.TextRange
+import io.github.akileshd.communis.domain.text.BodyPieces
+import io.github.akileshd.communis.domain.text.BodyTokens
+import io.github.akileshd.communis.feature.voice.domain.MicAction
+import io.github.akileshd.communis.feature.voice.ui.DeleteVoiceDialog
+import io.github.akileshd.communis.feature.voice.ui.RecordingSheet
+import io.github.akileshd.communis.feature.voice.ui.VoiceActions
+import io.github.akileshd.communis.feature.voice.ui.VoiceBlock
+import io.github.akileshd.communis.feature.voice.ui.VoiceError
+import io.github.akileshd.communis.feature.voice.ui.VoiceUiState
+import io.github.akileshd.communis.feature.voice.ui.VoiceViewModel
+import kotlinx.coroutines.launch
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
@@ -85,9 +104,26 @@ fun EditorRoute(
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
     viewModel: EditorViewModel = hiltViewModel(),
+    voice: VoiceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
+    val voiceState by voice.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        viewModel.flush()
+        // Stop and keep (#122): the note is placed when it has been stored.
+        voice.onBackground()
+    }
+    LaunchedEffect(state.body.text) { voice.setBodyVoiceIds(BodyTokens.voiceIds(state.body.text)) }
+    LaunchedEffect(voiceState.committedAudioId) {
+        voiceState.committedAudioId?.let { id ->
+            viewModel.insertVoice(id)
+            voice.onCommittedConsumed()
+        }
+    }
+    val scope = rememberCoroutineScope()
+    val micPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        voice.onPermissionResult(granted)
+    }
     LaunchedEffect(state.savedEntryId, state.closed) {
         state.savedEntryId?.let { id ->
             viewModel.onNavigated()
@@ -153,6 +189,25 @@ fun EditorRoute(
         onImageReceived = viewModel::onImageReceived,
         onConfirmReplaceCover = viewModel::onConfirmReplaceCover,
         onCancelReplaceCover = viewModel::onCancelReplaceCover,
+        onPieceChange = viewModel::onPieceChange,
+        onCancelAudioImport = viewModel::cancelAudioImport,
+        voice = voiceState,
+        voiceActions = VoiceActions.of(
+            voice,
+            micTap = {
+                scope.launch {
+                    // First tap ever: the system prompt, once (#122).
+                    if (voice.onMicTapped() == MicAction.Ask) micPrompt.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            openAppSettings = {
+                voice.onMicDeniedDismissed()
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+            },
+            removeVoice = viewModel::removeVoice,
+        ),
     )
 }
 
@@ -179,11 +234,16 @@ fun EditorScreen(
     onImageReceived: (String) -> Unit = {},
     onConfirmReplaceCover: () -> Unit = {},
     onCancelReplaceCover: () -> Unit = {},
+    onPieceChange: (Int, TextFieldValue) -> Unit = { i, v -> if (i == 0) onBodyChange(v) },
+    onCancelAudioImport: () -> Unit = {},
+    voice: VoiceUiState = VoiceUiState(),
+    voiceActions: VoiceActions = VoiceActions(),
 ) {
     val spacing = CommunisTheme.spacing
     val ownPackage = LocalContext.current.packageName
     val colors = CommunisTheme.colors
-    var bodyFocused by remember { mutableStateOf(false) }
+    val focusedPieces = remember { mutableStateMapOf<Int, Boolean>() }
+    val bodyFocused by remember { derivedStateOf { focusedPieces.values.any { it } } }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -194,6 +254,14 @@ fun EditorScreen(
             onErrorShown()
         }
     }
+    val voiceError = voice.error?.let { stringResource(it.messageRes()) }
+    LaunchedEffect(voiceError) {
+        if (voiceError != null) {
+            snackbar.showSnackbar(voiceError)
+            voiceActions.errorShown()
+        }
+    }
+    var confirmRemoveVoice by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(modifier.fillMaxSize()) {
         Column(
@@ -251,6 +319,7 @@ fun EditorScreen(
                     Spacer(Modifier.weight(1f))
                     PendingCover(state.coverFile, state.isAddingImage)
                 }
+                state.audioImportProgress?.let { p -> AudioImportRow(p, onCancelAudioImport) }
                 Spacer(Modifier.height(spacing.lg))
                 BasicTextField(
                     value = state.title,
@@ -273,30 +342,68 @@ fun EditorScreen(
                     },
                 )
                 Spacer(Modifier.height(spacing.md))
-                BodyField(
-                    value = state.body,
-                    onValueChange = onBodyChange,
-                    onImage = onImageReceived,
-                    ownPackage = ownPackage,
-                    textStyle = CommunisTheme.type.body.copy(color = CommunisTheme.palette.reading),
-                    cursorBrush = SolidColor(colors.primary),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = CommunisTheme.sizes.touchTarget * 4)
-                        .onFocusChanged { bodyFocused = it.isFocused },
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.editor_body_hint),
-                            style = CommunisTheme.type.body,
-                            color = colors.outline,
-                        )
-                    },
-                )
+                // The body as text pieces with voice blocks between them (#126).
+                val pieces = state.pieces
+                pieces.forEachIndexed { index, piece ->
+                    key(index) {
+                        when (piece) {
+                            is BodyPieces.Piece.Text -> {
+                                val active = index == state.activePiece
+                                val len = piece.text.length
+                                val selection = if (active) {
+                                    TextRange(state.body.selection.start.coerceIn(0, len), state.body.selection.end.coerceIn(0, len))
+                                } else {
+                                    TextRange(len)
+                                }
+                                val last = index == pieces.lastIndex
+                                BodyField(
+                                    value = TextFieldValue(piece.text, selection),
+                                    onValueChange = { onPieceChange(index, it) },
+                                    onImage = onImageReceived,
+                                    ownPackage = ownPackage,
+                                    textStyle = CommunisTheme.type.body.copy(color = CommunisTheme.palette.reading),
+                                    cursorBrush = SolidColor(colors.primary),
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = if (pieces.size == 1) CommunisTheme.sizes.touchTarget * 4 else if (last) CommunisTheme.sizes.touchTarget * 2 else CommunisTheme.sizes.touchTarget)
+                                        .onFocusChanged { focusedPieces[index] = it.isFocused },
+                                    placeholder = {
+                                        if (pieces.size == 1) {
+                                            Text(
+                                                stringResource(R.string.editor_body_hint),
+                                                style = CommunisTheme.type.body,
+                                                color = colors.outline,
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                            is BodyPieces.Piece.Voice -> voice.notes[piece.id]?.let { note ->
+                                val p = voice.playback
+                                val mine = p.audioId == piece.id
+                                VoiceBlock(
+                                    note = note,
+                                    isPlaying = mine && p.playing,
+                                    positionMs = if (mine) p.positionMs else 0,
+                                    onTogglePlay = { voiceActions.togglePlay(piece.id) },
+                                    onSeek = { voiceActions.seek(piece.id, it) },
+                                    onRenameMarker = voiceActions.renameMarker,
+                                    onDeleteMarker = voiceActions.deleteMarker,
+                                    onMark = { voiceActions.markAtPlayback(piece.id) },
+                                    onLongPress = { confirmRemoveVoice = piece.id },
+                                    unavailable = mine && p.error,
+                                    modifier = Modifier.padding(vertical = spacing.xs),
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(spacing.xxl))
             }
+            if (voice.showMicDenied) MicDeniedLine(voiceActions.openAppSettings, voiceActions.dismissMicDenied)
             // Formatting appears only while writing the body (DESIGN.md: controls only when needed).
-            if (bodyFocused) FormatBar(onFormat)
+            if (bodyFocused) FormatBar(onFormat, showMic = voice.voiceEnabled, onMic = voiceActions.micTap)
         }
         SnackbarHost(
             hostState = snackbar,
@@ -362,6 +469,20 @@ fun EditorScreen(
         )
     }
 
+    if (voice.sheetOpen) {
+        RecordingSheet(voice.recording, onMark = voiceActions.mark, onDone = voiceActions.done, onCancel = voiceActions.cancel)
+    }
+
+    confirmRemoveVoice?.let { id ->
+        DeleteVoiceDialog(
+            onConfirm = {
+                confirmRemoveVoice = null
+                voiceActions.removeVoice(id)
+            },
+            onDismiss = { confirmRemoveVoice = null },
+        )
+    }
+
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
@@ -402,7 +523,7 @@ private fun DateChip(date: LocalDate, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FormatBar(onFormat: (FormatAction) -> Unit) {
+private fun FormatBar(onFormat: (FormatAction) -> Unit, showMic: Boolean = false, onMic: () -> Unit = {}) {
     val colors = CommunisTheme.colors
     Column {
         Box(Modifier.fillMaxWidth().height(CommunisTheme.sizes.hairline).background(colors.outlineVariant))
@@ -417,6 +538,18 @@ private fun FormatBar(onFormat: (FormatAction) -> Unit) {
             FormatButton("I", stringResource(R.string.format_italic), type.copy(fontStyle = FontStyle.Italic)) { onFormat(FormatAction.Italic) }
             FormatButton("“", stringResource(R.string.format_quote), type) { onFormat(FormatAction.Quote) }
             FormatButton("•", stringResource(R.string.format_list), type) { onFormat(FormatAction.List) }
+            // Voice notes (#122): last in the row; hidden when Settings → Voice notes is off.
+            if (showMic) {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onMic) {
+                    Icon(
+                        CommunisIcons.Mic,
+                        contentDescription = stringResource(R.string.voice_record),
+                        tint = colors.onBackground,
+                        modifier = Modifier.size(CommunisTheme.sizes.icon),
+                    )
+                }
+            }
         }
     }
 }
@@ -501,7 +634,67 @@ private fun SheetOption(title: String, hint: String?, onClick: () -> Unit) {
     }
 }
 
+/** One calm line after the mic permission was refused (#122), with a way to the app's settings. */
+@Composable
+private fun MicDeniedLine(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    val palette = CommunisTheme.palette
+    Column {
+        Box(Modifier.fillMaxWidth().height(CommunisTheme.sizes.hairline).background(palette.hairline))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = CommunisTheme.spacing.lg, end = CommunisTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.voice_mic_denied),
+                style = CommunisTheme.type.metaLarge,
+                color = palette.muted,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.voice_open_settings), style = CommunisTheme.typography.labelLarge, color = palette.accentText)
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(CommunisIcons.Close, contentDescription = stringResource(R.string.editor_close), tint = palette.faint, modifier = Modifier.size(CommunisTheme.sizes.icon))
+            }
+        }
+    }
+}
+
+/** Shared audio being re-encoded (#124): progress and a Stop. */
+@Composable
+private fun AudioImportRow(progress: Float, onCancel: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = CommunisTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.voice_importing, (progress * 100).toInt()),
+            style = CommunisTheme.type.metaLarge,
+            color = CommunisTheme.palette.faint,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        TextButton(onClick = onCancel) {
+            Text(stringResource(R.string.voice_import_cancel), style = CommunisTheme.typography.labelLarge, color = CommunisTheme.palette.muted)
+        }
+    }
+}
+
+private fun VoiceError.messageRes(): Int = when (this) {
+    VoiceError.MicBusy -> R.string.voice_error_mic_busy
+    VoiceError.RecordingFailed -> R.string.voice_error_failed
+    VoiceError.NothingRecorded -> R.string.voice_error_empty
+}
+
 private fun EditorError.messageRes(): Int = when (this) {
+    EditorError.AudioNotAudio -> R.string.error_audio_not_audio
+    EditorError.AudioTooLarge -> R.string.error_audio_too_large
+    EditorError.AudioTooLong -> R.string.error_audio_too_long
+    EditorError.AudioTooShort -> R.string.error_audio_too_short
+    EditorError.AudioUnreadable -> R.string.error_audio_unreadable
     EditorError.ClipboardEmpty -> R.string.cover_paste_none
     EditorError.WebSearchUnavailable -> R.string.cover_find_web_none
     EditorError.ImageUnsupported -> R.string.error_image_unsupported
