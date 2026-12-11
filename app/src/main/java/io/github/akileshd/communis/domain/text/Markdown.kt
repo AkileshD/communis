@@ -15,6 +15,9 @@ object Markdown {
 
         /** A voice note token on its own line (#126); rendered as a voice block, or nothing if unknown. */
         data class Voice(val audioId: String) : Block
+
+        /** An inline image or drawing token on its own line (#136); drawn by its layout, or nothing if unknown. */
+        data class Image(val token: io.github.akileshd.communis.domain.model.ImageToken) : Block
         data object Blank : Block
     }
 
@@ -27,7 +30,8 @@ object Markdown {
     fun parse(markdown: String): List<Block> = markdown.lines().map { line ->
         when {
             line.isBlank() -> Block.Blank
-            BodyTokens.isTokenLine(line) -> Block.Voice(BodyTokens.voiceIdOf(line).orEmpty())
+            BodyTokens.voiceIdOf(line) != null -> Block.Voice(BodyTokens.voiceIdOf(line).orEmpty())
+            BodyTokens.imageOf(line) != null -> Block.Image(requireNotNull(BodyTokens.imageOf(line)))
             quotePrefix.containsMatchIn(line) -> Block.Quote(inline(line.replace(quotePrefix, "")))
             listPrefix.containsMatchIn(line) -> Block.Bullet(inline(line.replace(listPrefix, "")))
             else -> Block.Paragraph(inline(line))

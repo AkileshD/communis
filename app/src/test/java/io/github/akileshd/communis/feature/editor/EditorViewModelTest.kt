@@ -15,6 +15,7 @@ import io.github.akileshd.communis.testing.FakeEntryRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
+import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
 import java.time.Clock
@@ -51,6 +52,7 @@ class EditorViewModelTest {
     private val images = FakeImageStore(refs)
     private val audioRepo = FakeAudioRepository()
     private val audioStore = FakeAudioStore(audioRepo)
+    private val drawingStore = FakeDrawingStore()
     private val clock = Clock.fixed(T0, ZoneOffset.UTC)
     // 10:00 UTC on 8 Dec is already 9 Dec in Kiritimati (UTC+14): the default date is local.
     private val zone = ZoneId.of("Pacific/Kiritimati")
@@ -72,7 +74,7 @@ class EditorViewModelTest {
         SavedStateHandle(
             mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId, EditorViewModel.ARG_SHARE_KEY to shareKey),
         ),
-        entries, drafts, SaveEntry(entries, refs, images, audioStore), images, refs, shares, audioRepo, audioStore, { "editor-${ids++}" }, clock, zone, appScope,
+        entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 
     private fun body(text: String) = TextFieldValue(text, TextRange(text.length))

@@ -20,7 +20,13 @@ import io.github.akileshd.communis.domain.text.Markdown
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
+import io.github.akileshd.communis.core.storage.toUi
+import io.github.akileshd.communis.domain.model.InlineImage
+import io.github.akileshd.communis.domain.text.BodyTokens
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +54,8 @@ sealed interface EntryUiState {
         val highlight: String?,
         val field: EntryField,
         val blocks: List<Markdown.Block>,
+        /** Inline pictures by token id (#136); unknown ids are absent and draw nothing. */
+        val images: Map<String, InlineImageUi> = emptyMap(),
     ) : EntryUiState
 }
 
@@ -79,8 +87,15 @@ class EntryViewModel @Inject constructor(
 ) : ViewModel() {
     private val entryId: String? = savedStateHandle[ARG_ENTRY_ID]
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<EntryUiState> = (entryId?.let(entries::observeEntry) ?: flowOf(null))
-        .map { entry -> entry?.let { toUi(it) } ?: EntryUiState.Missing }
+        .flatMapLatest { entry ->
+            if (entry == null) {
+                flowOf(EntryUiState.Missing)
+            } else {
+                imageRefs.observeInline(BodyTokens.imageIds(entry.body)).map { inline -> toUi(entry, inline) }
+            }
+        }
         .catch { emit(EntryUiState.Missing) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntryUiState.Loading)
 
@@ -90,7 +105,7 @@ class EntryViewModel @Inject constructor(
         viewModelScope.launch { entries.setPinned(ready.id, !ready.pinned) }
     }
 
-    private suspend fun toUi(entry: Entry): EntryUiState.Ready {
+    private suspend fun toUi(entry: Entry, inline: Map<String, InlineImage>): EntryUiState.Ready {
         val cover = images.coverFor(entry)
         val aspect = when (cover) {
             is CoverUi.Default -> null
@@ -111,6 +126,7 @@ class EntryViewModel @Inject constructor(
             highlight = EntryText.highlight(entry.body),
             field = EntryField.from(EntryField.baseFor(cover)),
             blocks = Markdown.parse(entry.body),
+            images = inline.toUi(images),
         )
     }
 

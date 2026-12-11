@@ -10,6 +10,7 @@ import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.core.storage.AppImageStore
 import io.github.akileshd.communis.core.storage.OrphanImageSweeper
+import io.github.akileshd.communis.core.storage.drawing.AppDrawingStore
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.text.BodyTokens
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
@@ -82,7 +83,7 @@ class AudioCleanupTest {
     @Test fun deletingAnEntryRemovesItsAudioAfterTheUndoWindow() = runBlocking {
         val id = shared()
         val e = entries.create(EntryContent("T", "x\n${BodyTokens.voiceToken(id)}", LocalDate.of(2026, 1, 1)))
-        val deletion = EntryDeletion(entries, images, store, { 300L }, scope)
+        val deletion = EntryDeletion(entries, images, store, AppDrawingStore(sandbox, Dispatchers.IO), { 300L }, scope)
         deletion.request(e.id, e.title)
         Thread.sleep(100)
         assertTrue("kept during the undo window", store.fileFor(id).exists())
@@ -96,7 +97,7 @@ class AudioCleanupTest {
     @Test fun undoKeepsTheAudio() = runBlocking {
         val id = shared()
         val e = entries.create(EntryContent("T", BodyTokens.voiceToken(id), LocalDate.of(2026, 1, 1)))
-        val deletion = EntryDeletion(entries, images, store, { 300L }, scope)
+        val deletion = EntryDeletion(entries, images, store, AppDrawingStore(sandbox, Dispatchers.IO), { 300L }, scope)
         deletion.request(e.id, e.title)
         deletion.undo(e.id)
         Thread.sleep(800)

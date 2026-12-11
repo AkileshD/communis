@@ -8,6 +8,9 @@ import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.ImageSource
+import io.github.akileshd.communis.domain.model.ImageLayout
+import io.github.akileshd.communis.domain.model.ImageToken
+import io.github.akileshd.communis.domain.text.BodyTokens
 import io.github.akileshd.communis.feature.entry.ui.EntryUiState
 import io.github.akileshd.communis.feature.entry.ui.EntryViewModel
 import io.github.akileshd.communis.testing.FakeEntryRepository
@@ -67,6 +70,21 @@ class EntryViewModelTest {
         val ink = CommunisColors.FieldInk.toArgb()
         assertTrue(ColorMath.contrast(ink, s.field.color.toArgb()) >= 7.0)
         assertTrue(ColorMath.contrast(s.field.label.toArgb(), s.field.color.toArgb()) >= 4.5)
+    }
+
+    @Test fun inlineImagesAreResolvedAndUnknownIdsLeftOut() = runTest(dispatcher) {
+        val known = "00000000-0000-4000-8000-000000000002"
+        val unknown = "00000000-0000-4000-8000-000000000009"
+        refs.refs[known] = ImageRef(known, ImageSource.CAMERA, 600, 900, "image/jpeg", 1, T0)
+        val body = "Text\n" + BodyTokens.imageToken(ImageToken(known, ImageLayout.Scrap, "the bench")) + "\n" + BodyTokens.imageToken(ImageToken(unknown))
+        val e = entries.create(EntryContent("Walk", body, LocalDate.of(2026, 12, 6)))
+        val vm = vm(e.id)
+        backgroundScope.launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+        val s = vm.uiState.value as EntryUiState.Ready
+        assertEquals(setOf(known), s.images.keys)
+        assertEquals(600f / 900f, s.images.getValue(known).aspect, 0.001f)
+        assertEquals(3, s.blocks.size)
     }
 
     @Test fun defaultCoverUsesPaletteDeepAndNoHighlight() = runTest(dispatcher) {

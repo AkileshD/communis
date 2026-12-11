@@ -205,3 +205,54 @@ data class EntryAudioCrossRef(val entryId: String, val audioId: String)
     indices = [Index("audioId")],
 )
 data class DraftAudioCrossRef(val draftId: String, val audioId: String)
+
+/**
+ * Which images an entry's body uses (schema v5, DECISIONS.md #139): inline images directly, and a
+ * drawing's render and base. Rewritten with every entry save; RESTRICT on the image like audio.
+ */
+@Entity(
+    tableName = "entry_image_cross_ref",
+    primaryKeys = ["entryId", "imageId"],
+    foreignKeys = [
+        ForeignKey(entity = EntryEntity::class, parentColumns = ["id"], childColumns = ["entryId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ImageRefEntity::class, parentColumns = ["id"], childColumns = ["imageId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("imageId")],
+)
+data class EntryImageCrossRef(val entryId: String, val imageId: String)
+
+/** Same for drafts; rewritten with every draft save, gone with the draft. */
+@Entity(
+    tableName = "draft_image_cross_ref",
+    primaryKeys = ["draftId", "imageId"],
+    foreignKeys = [
+        ForeignKey(entity = DraftEntity::class, parentColumns = ["id"], childColumns = ["draftId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ImageRefEntity::class, parentColumns = ["id"], childColumns = ["imageId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("imageId")],
+)
+data class DraftImageCrossRef(val draftId: String, val imageId: String)
+
+/**
+ * An editable drawing (schema v5, #142). Its strokes live in `filesDir/drawings/<strokesFile>`;
+ * [renderImageId] is the flattened picture (replaced on every edit), [baseImageId] the untouched
+ * photo it was drawn on (null for a blank page). Both RESTRICT: images a drawing names stay.
+ */
+@Entity(
+    tableName = "drawings",
+    foreignKeys = [
+        ForeignKey(entity = ImageRefEntity::class, parentColumns = ["id"], childColumns = ["baseImageId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(entity = ImageRefEntity::class, parentColumns = ["id"], childColumns = ["renderImageId"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("baseImageId"), Index("renderImageId")],
+)
+data class DrawingEntity(
+    @PrimaryKey val id: String,
+    val baseImageId: String?,
+    val renderImageId: String,
+    val aspectRatio: Float,
+    val strokesFile: String,
+    val strokeCount: Int,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)

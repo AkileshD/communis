@@ -26,11 +26,12 @@ object PlainText {
 
     /**
      * What is stored in `bodyPlain` and indexed (ARCHITECTURE.md → Data model): the plain body,
-     * then each non-blank marker label (#125) on a line of its own, in the order given.
+     * then each non-blank marker label (#125), then each image caption (#136), one per line, in the
+     * order given.
      */
-    fun forIndex(markdown: String, markerLabels: List<String>): String {
-        val labels = markerLabels.map { it.replace(excerptMarkers, "").trim() }.filter { it.isNotEmpty() }
+    fun forIndex(markdown: String, markerLabels: List<String>, captions: List<String> = emptyList()): String {
+        val extra = (markerLabels + captions).map { it.replace(excerptMarkers, "").trim() }.filter { it.isNotEmpty() }
         val plain = fromMarkdown(markdown)
-        return (listOf(plain).filter { it.isNotEmpty() } + labels).joinToString("\n")
+        return (listOf(plain).filter { it.isNotEmpty() } + extra).joinToString("\n")
     }
 }

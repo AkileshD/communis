@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -42,12 +43,15 @@ internal fun BodyField(
     cursorBrush: Brush,
     keyboardOptions: KeyboardOptions,
     modifier: Modifier = Modifier,
+    /** The field gained focus, with its own cursor: the ViewModel learns which piece is active. */
+    onFocused: (TextRange) -> Unit = {},
     placeholder: @Composable () -> Unit,
 ) {
     val state = rememberTextFieldState(value.text, value.selection)
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
     val latestOnImage by rememberUpdatedState(onImage)
+    val latestOnFocused by rememberUpdatedState(onFocused)
 
     // ViewModel → field (load, formatting buttons).
     LaunchedEffect(value.text, value.selection) { state.syncFrom(value) }
@@ -65,7 +69,7 @@ internal fun BodyField(
         cursorBrush = cursorBrush,
         keyboardOptions = keyboardOptions,
         lineLimits = TextFieldLineLimits.MultiLine(),
-        modifier = modifier.contentReceiver { content ->
+        modifier = modifier.onFocusChanged { if (it.isFocused) latestOnFocused(state.selection) }.contentReceiver { content ->
             if (!content.hasMediaType(MediaType.Image)) return@contentReceiver content
             var taken = false
             content.consume { item ->

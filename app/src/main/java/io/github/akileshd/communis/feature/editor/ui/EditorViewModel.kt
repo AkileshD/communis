@@ -20,6 +20,7 @@ import io.github.akileshd.communis.feature.share.ShareKind
 import io.github.akileshd.communis.core.storage.audio.AudioImportResult
 import io.github.akileshd.communis.core.storage.audio.AudioRejection
 import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.core.storage.drawing.DrawingStore
 import io.github.akileshd.communis.domain.repository.AudioRepository
 import io.github.akileshd.communis.domain.text.BodyPieces
 import io.github.akileshd.communis.domain.text.BodyTokens
@@ -44,12 +45,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
+import io.github.akileshd.communis.core.storage.toUi
+import io.github.akileshd.communis.domain.model.ImageLayout
+import io.github.akileshd.communis.domain.model.ImageLimit
+import io.github.akileshd.communis.domain.model.ImageToken
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 enum class EditorError {
     ImageUnsupported, ImageTooLarge, ImageFailed, SaveFailed, EntryMissing, ClipboardEmpty, WebSearchUnavailable,
+    ImageLimitReached, CameraFailed, CameraUnavailable, DrawingFailed,
     AudioNotAudio, AudioTooLarge, AudioTooLong, AudioTooShort, AudioUnreadable,
 }
 
@@ -80,10 +91,14 @@ data class EditorUiState(
     val cover: DraftCover? = null,
     /** Its file, for the editor's thumbnail. */
     val coverFile: File? = null,
-    /** An incoming image is being imported. */
+    /** An incoming cover image is being imported. */
     val isAddingImage: Boolean = false,
-    /** A pasted/keyboard image waiting for "Replace the cover?" (one is already set). */
-    val confirmReplaceUri: String? = null,
+    /** Inline images being imported (#136); shown as a quiet line. */
+    val addingInline: Int = 0,
+    /** Inline pictures in the body by token id (#136); unknown ids are absent. */
+    val images: Map<String, InlineImageUi> = emptyMap(),
+    /** The tapped inline image (a piece index); its chip row shows under it. */
+    val selectedImage: Int? = null,
     val showCoverSheet: Boolean = false,
     val isSaving: Boolean = false,
     val error: EditorError? = null,
@@ -96,6 +111,11 @@ data class EditorUiState(
 
     /** The body split into text pieces and voice notes, for the editor's fields and blocks. */
     val pieces: List<BodyPieces.Piece> get() = BodyPieces.parse(body.text)
+
+    /** Pictures in the body, counted against the per-entry limit (#138). */
+    val imageCount: Int get() = BodyTokens.imageCount(body.text)
+
+    val imagesLeft: Int get() = ImageLimit.remaining(imageCount)
 
     /** The sheet offers "Keep this image" when there is one to keep. */
     val canKeepCover: Boolean get() = cover != null || (!isNew && hasCoverImage)
@@ -116,6 +136,7 @@ data class EditorUiState(
  * the last keystrokes; a mutex keeps autosave and save in order, and nothing autosaves after a save
  * or discard.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
@@ -127,6 +148,7 @@ class EditorViewModel @Inject constructor(
     private val shares: PendingShareHolder,
     private val audio: AudioRepository,
     private val audioStore: AudioStore,
+    private val drawingFiles: DrawingStore,
     ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
@@ -151,6 +173,12 @@ class EditorViewModel @Inject constructor(
     private var finished = false
 
     init {
+        // Inline pictures follow the body's tokens (#136); drawings follow their renders.
+        viewModelScope.launch {
+            _uiState.map { BodyTokens.imageIds(it.body.text) }.distinctUntilChanged()
+                .flatMapLatest { ids -> imageRefs.observeInline(ids) }
+                .collect { inline -> _uiState.update { it.copy(images = inline.toUi(images)) } }
+        }
         // Still waiting for an image from the browser after process death: register again (#112).
         if (savedStateHandle.get<Boolean>(KEY_AWAITING_WEB) == true) shares.awaitWeb(editorKey)
         viewModelScope.launch {
@@ -206,11 +234,24 @@ class EditorViewModel @Inject constructor(
         val s = _uiState.value
         val piece = s.pieces.getOrNull(index) as? BodyPieces.Piece.Text ?: return
         if (piece.text == value.text) {
-            _uiState.update { it.copy(body = TextFieldValue(it.body.text, value.selection), activePiece = index) }
+            _uiState.update { it.copy(body = TextFieldValue(it.body.text, value.selection), activePiece = index, selectedImage = null) }
             return
         }
         val newBody = BodyPieces.replaceText(s.body.text, index, value.text)
-        edit { it.copy(body = TextFieldValue(newBody, value.selection), activePiece = index) }
+        edit { it.copy(body = TextFieldValue(newBody, value.selection), activePiece = index, selectedImage = null) }
+    }
+
+    /**
+     * Text piece [index] gained focus with its own cursor at [selection]. Needed because tapping at
+     * the end of a piece that wasn't active reports the same cursor the editor already assumed for
+     * it, so no change arrives, and images or voice notes went into the previously active piece.
+     */
+    fun onPieceFocused(index: Int, selection: TextRange) {
+        val s = _uiState.value
+        val piece = s.pieces.getOrNull(index) as? BodyPieces.Piece.Text ?: return
+        val len = piece.text.length
+        val sel = TextRange(selection.start.coerceIn(0, len), selection.end.coerceIn(0, len))
+        _uiState.update { it.copy(body = TextFieldValue(it.body.text, sel), activePiece = index, selectedImage = null) }
     }
 
     /** A finished recording (#126): placed at the cursor, on its own line. */
@@ -332,6 +373,8 @@ class EditorViewModel @Inject constructor(
                 _uiState.value.cover?.let { discardImage(it.imageId) }
                 // Voice notes recorded into this draft that the saved entry (if any) doesn't use.
                 BodyTokens.voiceIds(_uiState.value.body.text).forEach { discardAudio(it) }
+                // Same for inline images and drawings (#139).
+                discardInline(BodyTokens.imageIds(_uiState.value.body.text))
             }
             _uiState.update { it.copy(hasDraft = false, closed = true, cover = null, coverFile = null) }
         }
@@ -339,20 +382,109 @@ class EditorViewModel @Inject constructor(
 
     // --- Incoming images: share sheet, paste, keyboard, "Find on the web" (DECISIONS.md #110-#112) ---
 
-    /** An image pasted or inserted from the keyboard into the body ([uri] already checked by the UI). */
-    fun onImageReceived(uri: String) {
+    /**
+     * An image pasted, dragged or inserted from the keyboard into the body ([uri] already checked
+     * by the UI): an inline image at the cursor (#140), no longer the cover.
+     */
+    fun onImageReceived(uri: String) = addImages(listOf(uri))
+
+    // --- Inline images (DECISIONS.md #136–#140) ---
+
+    /**
+     * Picked (or received) images: each goes through the image pipeline, then all are placed at
+     * the cursor, in order, each on its own line. Only as many as the limit allows (#138); the
+     * rest are refused with a message.
+     */
+    fun addImages(uris: List<String>, source: ImageSource = ImageSource.DEVICE) {
         val s = _uiState.value
-        if (finished || s.isLoading) return
-        if (s.canKeepCover) _uiState.update { it.copy(confirmReplaceUri = uri) } else importUri(uri)
+        if (finished || s.isLoading || uris.isEmpty()) return
+        val take = uris.take(s.imagesLeft)
+        if (take.size < uris.size) _uiState.update { it.copy(error = EditorError.ImageLimitReached) }
+        if (take.isEmpty()) return
+        importInline(take.size) { take.map { images.import(it, source) } }
     }
 
-    fun onConfirmReplaceCover() {
-        val uri = _uiState.value.confirmReplaceUri ?: return
-        _uiState.update { it.copy(confirmReplaceUri = null) }
-        importUri(uri)
+    /** Runs [run] (imports) on the application scope, then inserts what succeeded at the cursor. */
+    private fun importInline(count: Int, run: suspend () -> List<ImportImageResult>) {
+        _uiState.update { it.copy(addingInline = it.addingInline + count) }
+        appScope.launch {
+            val results = try {
+                run()
+            } finally {
+                _uiState.update { it.copy(addingInline = (it.addingInline - count).coerceAtLeast(0)) }
+            }
+            writes.withLock {
+                val ok = results.filterIsInstance<ImportImageResult.Success>().map { it.image.id }
+                results.firstOrNull { it !is ImportImageResult.Success }?.let { failed -> _uiState.update { it.copy(error = failed.toEditorError()) } }
+                if (finished) {
+                    ok.forEach { discardImage(it) }
+                    return@withLock
+                }
+                // The body may have changed while importing: check the limit again.
+                val room = _uiState.value.imagesLeft
+                ok.drop(room).forEach { discardImage(it) }
+                val placed = ok.take(room)
+                if (placed.size < ok.size) _uiState.update { it.copy(error = EditorError.ImageLimitReached) }
+                if (placed.isEmpty()) return@withLock
+                insertTokensLocked(placed.map { ImageToken(it) })
+            }
+        }
     }
 
-    fun onCancelReplaceCover() = _uiState.update { it.copy(confirmReplaceUri = null) }
+    /** Call with [writes] held: places [tokens] at the cursor and stores the draft. */
+    private suspend fun insertTokensLocked(tokens: List<ImageToken>) {
+        _uiState.update { s ->
+            val (newBody, after) = BodyPieces.insertImages(s.body.text, s.activePiece, s.body.selection.start, tokens)
+            s.copy(body = TextFieldValue(newBody, TextRange(0)), activePiece = after, selectedImage = null)
+        }
+        dirty = true
+        persistLocked()
+    }
+
+    /** Tap on an inline image: shows its chip row (tap again or elsewhere to hide). */
+    fun selectImage(index: Int?) = _uiState.update { s ->
+        s.copy(selectedImage = index?.takeIf { s.pieces.getOrNull(it) is BodyPieces.Piece.Image && it != s.selectedImage })
+    }
+
+    private fun tokenAt(index: Int): ImageToken? = (_uiState.value.pieces.getOrNull(index) as? BodyPieces.Piece.Image)?.token
+
+    fun setImageLayout(index: Int, layout: ImageLayout) {
+        val token = tokenAt(index) ?: return
+        edit { it.copy(body = TextFieldValue(BodyPieces.replaceImage(it.body.text, index, token.copy(layout = layout)), TextRange(0))) }
+    }
+
+    fun setImageCaption(index: Int, caption: String?) {
+        val token = tokenAt(index) ?: return
+        edit { it.copy(body = TextFieldValue(BodyPieces.replaceImage(it.body.text, index, token.copy(caption = BodyTokens.cleanCaption(caption))), TextRange(0))) }
+    }
+
+    fun moveImage(index: Int, up: Boolean) {
+        val s = _uiState.value
+        val (newBody, newIndex) = BodyPieces.moveImage(s.body.text, index, up) ?: return
+        edit { it.copy(body = TextFieldValue(newBody, TextRange(0)), activePiece = 0, selectedImage = newIndex) }
+    }
+
+    /** Remove (asked first): out of the body, and its files go if nothing else uses them. */
+    fun removeImage(index: Int) {
+        val token = tokenAt(index) ?: return
+        if (finished) return
+        autosaveJob?.cancel()
+        _uiState.update { it.copy(body = TextFieldValue(BodyPieces.removeImageAt(it.body.text, index), TextRange(0)), activePiece = 0, selectedImage = null) }
+        dirty = true
+        appScope.launch {
+            writes.withLock {
+                persistLocked()
+                // Still in the saved entry? Then it stays until that entry is saved without it.
+                discardInline(listOf(token.id))
+            }
+        }
+    }
+
+    private suspend fun discardInline(tokenIds: Collection<String>) {
+        val removed = imageRefs.removeUnusedInline(tokenIds)
+        images.delete(removed.imageIds)
+        drawingFiles.delete(removed.drawingIds)
+    }
 
     fun onPasteUnavailable() = _uiState.update { it.copy(error = EditorError.ClipboardEmpty) }
 
@@ -368,8 +500,6 @@ class EditorViewModel @Inject constructor(
         savedStateHandle[KEY_AWAITING_WEB] = true
         shares.awaitWeb(editorKey)
     }
-
-    private fun importUri(uri: String) = importWith { images.import(uri, ImageSource.DEVICE) }
 
     /** A pending shared file; the store deletes it whatever happens. */
     private fun importDelivered(delivery: PendingShareHolder.Delivery) {

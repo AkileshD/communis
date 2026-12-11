@@ -182,9 +182,6 @@
     <string name="cover_paste_none">The clipboard has no image.</string>
     <string name="editor_cover_label">Cover image</string>
     <string name="editor_cover_adding">Adding image…</string>
-    <string name="editor_replace_cover_title">Replace the cover?</string>
-    <string name="editor_replace_cover_body">This image becomes the entry\'s cover instead of the one you chose.</string>
-    <string name="editor_replace_cover_confirm">Replace</string>
 
     <!-- Voice notes (Round 1, DECISIONS.md #122–#126) -->
     <string name="voice_record">Record a voice note</string>
@@ -243,4 +240,57 @@
     <!-- Settings -->
     <string name="settings_voice_notes">Voice notes</string>
     <string name="settings_voice_notes_hint">Shows the mic in the editor. Turning it off removes the microphone permission.</string>
+
+    <!-- Round 2 Images (DECISIONS.md #136–#145) -->
+    <string name="caption_join">" · "</string>
+    <string name="inline_image_a11y">Picture</string>
+    <string name="inline_drawing_a11y">Drawing</string>
+    <string name="inline_image_open">Open picture</string>
+    <string name="viewer_close">Close picture</string>
+    <string name="editor_add_image">Add an image</string>
+    <string name="add_image_title">Add an image</string>
+    <string name="add_image_count">%1$d of %2$d</string>
+    <plurals name="add_image_full">
+        <item quantity="one">An entry holds up to %1$d picture.</item>
+        <item quantity="other">An entry holds up to %1$d pictures.</item>
+    </plurals>
+    <string name="add_image_photos">From your photos</string>
+    <string name="add_image_camera">Camera</string>
+    <string name="add_image_paste">Paste image</string>
+    <string name="add_image_draw">Draw on a blank page</string>
+    <string name="image_adding">Adding the picture…</string>
+    <plurals name="image_limit_reached">
+        <item quantity="one">That\'s %1$d picture, the most an entry holds.</item>
+        <item quantity="other">That\'s %1$d pictures, the most an entry holds.</item>
+    </plurals>
+    <string name="layout_label">Layout</string>
+    <string name="layout_auto">Auto</string>
+    <string name="layout_auto_chosen">Auto · %1$s</string>
+    <string name="layout_full">Full</string>
+    <string name="layout_pair">Pair</string>
+    <string name="layout_wrap_left">Wrap ◀</string>
+    <string name="layout_wrap_right">Wrap ▶</string>
+    <string name="layout_wrap_left_a11y">Wrap, picture on the left</string>
+    <string name="layout_wrap_right_a11y">Wrap, picture on the right</string>
+    <string name="layout_inset">Inset</string>
+    <string name="layout_scrap">Scrapbook</string>
+    <string name="image_caption">Caption</string>
+    <string name="image_caption_hint">A few words about it</string>
+    <string name="image_caption_count">%1$d / %2$d</string>
+    <string name="image_caption_save">Done</string>
+    <string name="image_draw_on">Draw on it</string>
+    <string name="image_edit_drawing">Edit drawing</string>
+    <string name="image_remove_drawing">Remove drawing</string>
+    <string name="image_move_up">Move up</string>
+    <string name="image_move_down">Move down</string>
+    <string name="image_remove">Remove</string>
+    <string name="image_remove_title">Remove this picture?</string>
+    <string name="image_remove_body">It comes out of this entry. This can\'t be undone after you save.</string>
+    <string name="image_remove_confirm">Remove</string>
+    <string name="drawing_remove_title">Remove the drawing?</string>
+    <string name="drawing_remove_body">The photo underneath goes back in its place.</string>
+    <string name="drawing_remove_confirm">Remove drawing</string>
+    <string name="error_camera_failed">The camera didn\'t return a photo.</string>
+    <string name="error_camera_none">No camera app on this phone.</string>
+    <string name="drawing_failed">Couldn\'t save the drawing.</string>
 </resources>

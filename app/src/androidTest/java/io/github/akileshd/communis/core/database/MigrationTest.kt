@@ -196,4 +196,65 @@ class MigrationTest {
         db.close()
         appContext.deleteDatabase(name)
     }
+
+    /** 4 -> 5 adds image cross-refs and drawings (#139, #142): data kept, FKs as designed, RESTRICT holds. */
+    @Test fun migrate4To5KeepsDataAndAddsImagesAndDrawings() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 4).apply {
+            execSQL("INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) VALUES ('cover', 'DEVICE', 10, 20, 'image/jpeg', 5, 1000)")
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'T', 'b\n[[voice:a1]]', 'b', 'cover', NULL, 7, 20000, 1000, 1000, 1, 1000)",
+            )
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor) " +
+                    "VALUES ('d1', NULL, NULL, 'draft', 20001, 2000, 2001, 'cover', 3)",
+            )
+            execSQL("INSERT INTO audio_refs (id, mimeType, byteSize, durationMs, waveform, source, createdAt) VALUES ('a1', 'audio/mp4', 10, 5000, X'00FF', 'RECORDED', 3000)")
+            execSQL("INSERT INTO entry_audio_cross_ref (entryId, audioId) VALUES ('e1', 'a1')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 5, true, Migrations.MIGRATION_4_5)
+        db.query("SELECT (SELECT COUNT(*) FROM entries), (SELECT COUNT(*) FROM drafts), (SELECT COUNT(*) FROM entry_audio_cross_ref), (SELECT coverImageId FROM entries), (SELECT pinned FROM entries)").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+            assertEquals(1, c.getInt(1))
+            assertEquals(1, c.getInt(2))
+            assertEquals("cover", c.getString(3))
+            assertEquals(1, c.getInt(4))
+        }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) VALUES ('i1', 'CAMERA', 10, 20, 'image/jpeg', 5, 4000)")
+        db.execSQL("INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) VALUES ('r1', 'DRAWING', 30, 40, 'image/jpeg', 5, 4000)")
+        db.execSQL("INSERT INTO entry_image_cross_ref (entryId, imageId) VALUES ('e1', 'i1')")
+        db.execSQL("INSERT INTO draft_image_cross_ref (draftId, imageId) VALUES ('d1', 'i1')")
+        db.execSQL(
+            "INSERT INTO drawings (id, baseImageId, renderImageId, aspectRatio, strokesFile, strokeCount, createdAt, updatedAt) " +
+                "VALUES ('dr1', 'i1', 'r1', 0.75, 'dr1', 3, 4000, 4000)",
+        )
+        // RESTRICT: images named by a body or a drawing can't be deleted.
+        assertTrue("image in a body", runCatching { db.execSQL("DELETE FROM image_refs WHERE id = 'i1'") }.isFailure)
+        assertTrue("drawing render", runCatching { db.execSQL("DELETE FROM image_refs WHERE id = 'r1'") }.isFailure)
+        // A drawing can't name an image that doesn't exist.
+        assertTrue(
+            runCatching {
+                db.execSQL("INSERT INTO drawings (id, baseImageId, renderImageId, aspectRatio, strokesFile, strokeCount, createdAt, updatedAt) VALUES ('dr2', NULL, 'nope', 1, 'dr2', 0, 1, 1)")
+            }.isFailure,
+        )
+        // CASCADE: cross-refs go with their entry / draft.
+        db.execSQL("DELETE FROM entries WHERE id = 'e1'")
+        db.execSQL("DELETE FROM drafts WHERE id = 'd1'")
+        db.query("SELECT (SELECT COUNT(*) FROM entry_image_cross_ref), (SELECT COUNT(*) FROM draft_image_cross_ref)").use { c ->
+            c.moveToFirst()
+            assertEquals(0, c.getInt(0))
+            assertEquals(0, c.getInt(1))
+        }
+        // Still held by the drawing until it goes.
+        assertTrue(runCatching { db.execSQL("DELETE FROM image_refs WHERE id = 'i1'") }.isFailure)
+        db.execSQL("DELETE FROM drawings WHERE id = 'dr1'")
+        db.execSQL("DELETE FROM image_refs WHERE id IN ('i1', 'r1')")
+        db.close()
+        appContext.deleteDatabase(name)
+    }
 }

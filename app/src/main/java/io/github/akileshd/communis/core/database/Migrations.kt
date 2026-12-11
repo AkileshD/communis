@@ -84,5 +84,40 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * v5 adds inline images and drawings (DECISIONS.md #136–#142): the entry/draft image cross-refs
+     * (CASCADE with the entry/draft, RESTRICT on the image) and `drawings` (RESTRICT on its render
+     * and base). New tables only: no v4 body holds an image token yet, so nothing is back-filled.
+     * `ImageRef.source` gains CAMERA and DRAWING, stored by name: no column change. SQL copied from
+     * the exported 5.json.
+     */
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `entry_image_cross_ref` (`entryId` TEXT NOT NULL, `imageId` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`entryId`, `imageId`), " +
+                    "FOREIGN KEY(`entryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`imageId`) REFERENCES `image_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_image_cross_ref_imageId` ON `entry_image_cross_ref` (`imageId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `draft_image_cross_ref` (`draftId` TEXT NOT NULL, `imageId` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`draftId`, `imageId`), " +
+                    "FOREIGN KEY(`draftId`) REFERENCES `drafts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`imageId`) REFERENCES `image_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_draft_image_cross_ref_imageId` ON `draft_image_cross_ref` (`imageId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `drawings` (`id` TEXT NOT NULL, `baseImageId` TEXT, `renderImageId` TEXT NOT NULL, " +
+                    "`aspectRatio` REAL NOT NULL, `strokesFile` TEXT NOT NULL, `strokeCount` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`baseImageId`) REFERENCES `image_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , " +
+                    "FOREIGN KEY(`renderImageId`) REFERENCES `image_refs`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_drawings_baseImageId` ON `drawings` (`baseImageId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_drawings_renderImageId` ON `drawings` (`renderImageId`)")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

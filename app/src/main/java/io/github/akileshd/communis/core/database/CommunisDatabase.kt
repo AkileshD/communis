@@ -13,6 +13,10 @@ import io.github.akileshd.communis.core.database.dao.FolderDao
 import io.github.akileshd.communis.core.database.dao.ImageRefDao
 import io.github.akileshd.communis.core.database.entity.AudioRefEntity
 import io.github.akileshd.communis.core.database.entity.DraftAudioCrossRef
+import io.github.akileshd.communis.core.database.entity.DraftImageCrossRef
+import io.github.akileshd.communis.core.database.entity.DrawingEntity
+import io.github.akileshd.communis.core.database.entity.EntryImageCrossRef
+import io.github.akileshd.communis.core.database.dao.DrawingDao
 import io.github.akileshd.communis.core.database.entity.DraftEntity
 import io.github.akileshd.communis.core.database.entity.EntryAudioCrossRef
 import io.github.akileshd.communis.core.database.entity.VoiceMarkerEntity
@@ -38,6 +42,9 @@ import io.github.akileshd.communis.core.database.entity.ImageRefEntity
         VoiceMarkerEntity::class,
         EntryAudioCrossRef::class,
         DraftAudioCrossRef::class,
+        EntryImageCrossRef::class,
+        DraftImageCrossRef::class,
+        DrawingEntity::class,
     ],
     version = CommunisDatabase.VERSION,
     exportSchema = true,
@@ -49,9 +56,10 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun imageRefDao(): ImageRefDao
     abstract fun draftDao(): DraftDao
     abstract fun audioDao(): AudioDao
+    abstract fun drawingDao(): DrawingDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */

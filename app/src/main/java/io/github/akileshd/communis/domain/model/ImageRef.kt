@@ -14,7 +14,7 @@ data class ImageRef(
 )
 
 /** Values are persisted by name: never rename or remove one without a migration. */
-enum class ImageSource { DEVICE, IN_APP, SEARCH }
+enum class ImageSource { DEVICE, IN_APP, SEARCH, CAMERA, DRAWING }
 
 /** What callers provide when registering a newly stored image file. */
 data class NewImageRef(
