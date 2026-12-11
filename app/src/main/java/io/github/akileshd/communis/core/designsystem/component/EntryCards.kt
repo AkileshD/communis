@@ -319,7 +319,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-private const val COVER_EDGE_ALPHA = 0.09f
+private const val COVER_EDGE_ALPHA = 0.06f
 
 /** Fake data for previews: "Frieren, episode 10" and "Perfect Days" lead. */
 internal fun previewCards(): List<EntryCardUi> = listOf(

@@ -35,7 +35,7 @@ class HomeViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    @Test fun recentIsLastTenByExperiencedOnAndDraftShown() = runTest(dispatcher) {
+    @Test fun recentIsLastFiveByExperiencedOnAndDraftShown() = runTest(dispatcher) {
         repeat(12) { i -> entries.create(EntryContent("E$i", "body", LocalDate.of(2026, 1, 1).plusDays(i.toLong()))) }
         entries.create(EntryContent(null, "has image", LocalDate.of(2025, 1, 1), coverImageId = "00000000-0000-4000-8000-000000000001"))
         drafts.save(null, DraftContent(null, null, "**Unfinished** thought", LocalDate.of(2026, 2, 1)))
@@ -43,8 +43,8 @@ class HomeViewModelTest {
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
         val s = vm.uiState.value as HomeUiState.Ready
-        assertEquals(10, s.recent.size)
-        assertEquals((11 downTo 2).map { "E$it" }, s.recent.map { it.title })
+        assertEquals(5, s.recent.size)
+        assertEquals((11 downTo 7).map { "E$it" }, s.recent.map { it.title })
         assertEquals(13, s.all.size)
         assertTrue(s.all.last().cover is CoverUi.Image)
         assertTrue(s.recent.first().cover is CoverUi.Default)

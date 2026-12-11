@@ -44,7 +44,6 @@ class CoverOrigin {
 object CoverSection {
     const val RECENT = "recent"
     const val PINNED = "pinned"
-    const val ALL = "all"
     const val GRID = "grid"
     const val ARCHIVE = "archive"
     const val FOLDER = "folder"

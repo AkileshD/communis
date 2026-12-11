@@ -77,8 +77,8 @@ fun HomeRoute(
 }
 
 /**
- * Home (DECISIONS.md #58, #79, #84): header (logo left, light/dark switch right, #103), Recent, Pinned (only if
- * any), All entries, Keep writing. "Projector" treatment: covers carry the colour, UI is greyscale.
+ * Home (DECISIONS.md #58, #79, #84, #118): header (logo left, light/dark switch right, #103), Recent (last 5
+ * and See all), Pinned (larger chips, only if any), Keep writing. "Projector" treatment: covers carry the colour, UI is greyscale.
  */
 @Composable
 fun HomeScreen(
@@ -106,12 +106,10 @@ fun HomeScreen(
                     // Lazy rows anchor on the first visible key; when a newer entry is added in
                     // front, scroll back so the newest is what you see.
                     val recentState = rememberLazyListState()
-                    val allState = rememberLazyListState()
                     val pinnedState = rememberLazyListState()
                     val newestId = ready.recent.firstOrNull()?.id
                     LaunchedEffect(newestId) {
                         recentState.scrollToItem(0)
-                        allState.scrollToItem(0)
                     }
                     // A new pin goes first; show it instead of keeping the old scroll anchor.
                     val newestPinId = ready.pinned.firstOrNull()?.id
@@ -122,8 +120,8 @@ fun HomeScreen(
                     LazyRow(
                         state = recentState,
                         contentPadding = PaddingValues(horizontal = spacing.gutter),
-                        // One step up the scale (#115): 16 dp between cards and before See all.
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        // 24 dp between cards and before See all.
+                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
                     ) {
                         items(ready.recent, key = { it.id }) { entry ->
                             RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) })
@@ -138,26 +136,8 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                         ) {
                             items(ready.pinned, key = { it.id }) { entry ->
-                                PinnedChip(entry, CoverSection.PINNED, onClick = { onOpenEntry(entry.id) })
+                                PinnedChip(entry, CoverSection.PINNED, onClick = { onOpenEntry(entry.id) }, large = true)
                             }
-                        }
-                    }
-                    SectionRow(stringResource(R.string.home_all)) {
-                        val countLabel = pluralStringResource(R.plurals.home_entry_count, ready.all.size, ready.all.size)
-                        Text(
-                            text = ready.all.size.toString(),
-                            style = CommunisTheme.type.metaLarge,
-                            color = CommunisTheme.palette.faint,
-                            modifier = Modifier.semantics { contentDescription = countLabel },
-                        )
-                    }
-                    LazyRow(
-                        state = allState,
-                        // Each thumbnail carries half the 6 dp gap on each side.
-                        contentPadding = PaddingValues(horizontal = spacing.gutter - spacing.thumbGap / 2),
-                    ) {
-                        items(ready.all, key = { it.id }) { entry ->
-                            EntryThumbnail(entry, CoverSection.ALL, onClick = { onOpenEntry(entry.id) })
                         }
                     }
                 }
@@ -179,7 +159,7 @@ fun HomeScreen(
 }
 
 /**
- * Recent cover size: 214×272 dp at the reference screen, scaled so cover + title + meta is ≈ 38% of
+ * Recent cover size: 214×272 dp at the reference screen, scaled so cover + title + meta is ≈ 50% (#118) of
  * the window height. Larger text shrinks the cover rather than the text.
  */
 @Composable

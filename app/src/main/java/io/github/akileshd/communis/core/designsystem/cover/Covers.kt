@@ -87,6 +87,8 @@ fun DefaultCover(
     modifier: Modifier = Modifier,
 ) {
     val text = title ?: stringResource(R.string.entry_untitled)
+    // Grain has a fixed pixel size, so it is fainter on small covers where it would read as static.
+    val grain = if (titleSize == CoverTitle.Large || titleSize == CoverTitle.Medium) Grain.STRENGTH_LARGE else Grain.STRENGTH_SMALL
     Box(
         modifier = modifier.drawWithCache {
             val diagonal = Brush.linearGradient(
@@ -104,7 +106,7 @@ fun DefaultCover(
             onDrawBehind {
                 drawRect(diagonal)
                 drawRect(bloom)
-                drawRect(Grain.brush)
+                drawRect(Grain.brush, alpha = grain)
             }
         },
     ) {
