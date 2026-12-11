@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -97,6 +98,14 @@ import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.designsystem.cover.EntryCover
 import io.github.akileshd.communis.feature.share.ShareIntentRules
 import io.github.akileshd.communis.feature.editor.domain.CoverChoice
+import io.github.akileshd.communis.domain.model.ImageLimit
+import io.github.akileshd.communis.feature.editor.images.AddImageSheet
+import io.github.akileshd.communis.feature.editor.images.AddingImagesLine
+import io.github.akileshd.communis.feature.editor.images.EditorImage
+import io.github.akileshd.communis.feature.editor.images.EditorImageActions
+import io.github.akileshd.communis.feature.editor.images.editorPlacements
+import io.github.akileshd.communis.feature.editor.images.groupedTail
+import androidx.compose.ui.platform.LocalDensity
 import java.time.LocalDate
 
 @Composable
@@ -138,6 +147,13 @@ fun EditorRoute(
         // Null = the user backed out of the picker; the sheet is simply closed.
         uri?.let { viewModel.onCoverChosen(CoverChoice.Picked(it.toString())) }
     }
+    // Inline images (#136, #138): multi-select up to what's left (the multi picker needs at least 2).
+    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { viewModel.addImages(listOf(it.toString())) }
+    }
+    val pickMany = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(state.imagesLeft.coerceAtLeast(2)),
+    ) { uris -> viewModel.addImages(uris.map { it.toString() }) }
     val context = LocalContext.current
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     // Only the clip *description* is read to decide whether to offer Paste (no paste toast).
@@ -187,9 +203,29 @@ fun EditorRoute(
             }
         },
         onImageReceived = viewModel::onImageReceived,
-        onConfirmReplaceCover = viewModel::onConfirmReplaceCover,
-        onCancelReplaceCover = viewModel::onCancelReplaceCover,
+        onPickImages = {
+            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            if (state.imagesLeft == 1) pickOne.launch(request) else if (state.imagesLeft > 1) pickMany.launch(request)
+        },
+        clipboardHasImage = { clipboard?.primaryClipDescription?.hasMimeType("image/*") == true },
+        onPasteInline = {
+            // The clip data itself is read only now, on the user's tap.
+            val uri = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            if (uri != null && ShareIntentRules.acceptsUri(ShareIntentRules.UriParts(uri.toString(), uri.scheme, uri.authority), context.packageName)) {
+                viewModel.onImageReceived(uri.toString())
+            } else {
+                viewModel.onPasteUnavailable()
+            }
+        },
+        imageActions = EditorImageActions(
+            select = viewModel::selectImage,
+            setLayout = viewModel::setImageLayout,
+            setCaption = viewModel::setImageCaption,
+            move = viewModel::moveImage,
+            remove = viewModel::removeImage,
+        ),
         onPieceChange = viewModel::onPieceChange,
+        onPieceFocused = viewModel::onPieceFocused,
         onCancelAudioImport = viewModel::cancelAudioImport,
         voice = voiceState,
         voiceActions = VoiceActions.of(
@@ -232,9 +268,16 @@ fun EditorScreen(
     canFindOnWeb: Boolean = true,
     onFindOnWeb: () -> Unit = {},
     onImageReceived: (String) -> Unit = {},
-    onConfirmReplaceCover: () -> Unit = {},
-    onCancelReplaceCover: () -> Unit = {},
+    onPickImages: () -> Unit = {},
+    clipboardHasImage: () -> Boolean = { false },
+    onPasteInline: () -> Unit = {},
+    canCamera: Boolean = false,
+    onCamera: () -> Unit = {},
+    canDraw: Boolean = false,
+    onDrawBlank: () -> Unit = {},
+    imageActions: EditorImageActions = EditorImageActions(),
     onPieceChange: (Int, TextFieldValue) -> Unit = { i, v -> if (i == 0) onBodyChange(v) },
+    onPieceFocused: (Int, TextRange) -> Unit = { _, _ -> },
     onCancelAudioImport: () -> Unit = {},
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
@@ -247,7 +290,9 @@ fun EditorScreen(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val errorText = state.error?.let { stringResource(it.messageRes()) }
+    val errorText = state.error?.let {
+        it.messageRes()?.let { res -> stringResource(res) } ?: pluralStringResource(R.plurals.image_limit_reached, ImageLimit.PER_ENTRY, ImageLimit.PER_ENTRY)
+    }
     LaunchedEffect(errorText) {
         if (errorText != null) {
             snackbar.showSnackbar(errorText)
@@ -262,6 +307,8 @@ fun EditorScreen(
         }
     }
     var confirmRemoveVoice by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAddImage by rememberSaveable { mutableStateOf(false) }
+    val fontScale = LocalDensity.current.fontScale
 
     Box(modifier.fillMaxSize()) {
         Column(
@@ -320,6 +367,7 @@ fun EditorScreen(
                     PendingCover(state.coverFile, state.isAddingImage)
                 }
                 state.audioImportProgress?.let { p -> AudioImportRow(p, onCancelAudioImport) }
+                if (state.addingInline > 0) AddingImagesLine()
                 Spacer(Modifier.height(spacing.lg))
                 BasicTextField(
                     value = state.title,
@@ -344,7 +392,10 @@ fun EditorScreen(
                 Spacer(Modifier.height(spacing.md))
                 // The body as text pieces with voice blocks between them (#126).
                 val pieces = state.pieces
+                val placements = remember(pieces, state.images, fontScale) { editorPlacements(pieces, state.images, fontScale) }
+                val grouped = remember(placements) { groupedTail(placements) }
                 pieces.forEachIndexed { index, piece ->
+                    if (index in grouped) return@forEachIndexed
                     key(index) {
                         when (piece) {
                             is BodyPieces.Piece.Text -> {
@@ -359,6 +410,7 @@ fun EditorScreen(
                                 BodyField(
                                     value = TextFieldValue(piece.text, selection),
                                     onValueChange = { onPieceChange(index, it) },
+                                    onFocused = { sel -> onPieceFocused(index, sel) },
                                     onImage = onImageReceived,
                                     ownPackage = ownPackage,
                                     textStyle = CommunisTheme.type.body.copy(color = CommunisTheme.palette.reading),
@@ -396,6 +448,7 @@ fun EditorScreen(
                                     modifier = Modifier.padding(vertical = spacing.xs),
                                 )
                             }
+                            is BodyPieces.Piece.Image -> EditorImage(index, pieces, placements, state.images, state.selectedImage, imageActions)
                         }
                     }
                 }
@@ -403,7 +456,9 @@ fun EditorScreen(
             }
             if (voice.showMicDenied) MicDeniedLine(voiceActions.openAppSettings, voiceActions.dismissMicDenied)
             // Formatting appears only while writing the body (DESIGN.md: controls only when needed).
-            if (bodyFocused) FormatBar(onFormat, showMic = voice.voiceEnabled, onMic = voiceActions.micTap)
+            if (bodyFocused) {
+                FormatBar(onFormat, showMic = voice.voiceEnabled, onMic = voiceActions.micTap, onImage = { showAddImage = true })
+            }
         }
         SnackbarHost(
             hostState = snackbar,
@@ -453,19 +508,30 @@ fun EditorScreen(
         ) { DatePicker(state = pickerState) }
     }
 
-    if (state.confirmReplaceUri != null) {
-        AlertDialog(
-            onDismissRequest = onCancelReplaceCover,
-            title = { Text(stringResource(R.string.editor_replace_cover_title)) },
-            text = { Text(stringResource(R.string.editor_replace_cover_body)) },
-            confirmButton = {
-                TextButton(onClick = onConfirmReplaceCover) { Text(stringResource(R.string.editor_replace_cover_confirm)) }
+    if (showAddImage) {
+        val canPasteInline = remember(showAddImage) { clipboardHasImage() }
+        AddImageSheet(
+            count = state.imageCount,
+            canCamera = canCamera,
+            canPaste = canPasteInline,
+            canDraw = canDraw,
+            onPhotos = {
+                showAddImage = false
+                onPickImages()
             },
-            dismissButton = {
-                TextButton(onClick = onCancelReplaceCover) { Text(stringResource(R.string.editor_keep)) }
+            onCamera = {
+                showAddImage = false
+                onCamera()
             },
-            containerColor = colors.background,
-            shape = CommunisTheme.shapes.large,
+            onPaste = {
+                showAddImage = false
+                onPasteInline()
+            },
+            onDraw = {
+                showAddImage = false
+                onDrawBlank()
+            },
+            onDismiss = { showAddImage = false },
         )
     }
 
@@ -523,7 +589,7 @@ private fun DateChip(date: LocalDate, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FormatBar(onFormat: (FormatAction) -> Unit, showMic: Boolean = false, onMic: () -> Unit = {}) {
+private fun FormatBar(onFormat: (FormatAction) -> Unit, showMic: Boolean = false, onMic: () -> Unit = {}, onImage: () -> Unit = {}) {
     val colors = CommunisTheme.colors
     Column {
         Box(Modifier.fillMaxWidth().height(CommunisTheme.sizes.hairline).background(colors.outlineVariant))
@@ -538,9 +604,18 @@ private fun FormatBar(onFormat: (FormatAction) -> Unit, showMic: Boolean = false
             FormatButton("I", stringResource(R.string.format_italic), type.copy(fontStyle = FontStyle.Italic)) { onFormat(FormatAction.Italic) }
             FormatButton("“", stringResource(R.string.format_quote), type) { onFormat(FormatAction.Quote) }
             FormatButton("•", stringResource(R.string.format_list), type) { onFormat(FormatAction.List) }
+            Spacer(Modifier.weight(1f))
+            // Inline images (#136): before the mic.
+            IconButton(onClick = onImage) {
+                Icon(
+                    CommunisIcons.Image,
+                    contentDescription = stringResource(R.string.editor_add_image),
+                    tint = colors.onBackground,
+                    modifier = Modifier.size(CommunisTheme.sizes.icon),
+                )
+            }
             // Voice notes (#122): last in the row; hidden when Settings → Voice notes is off.
             if (showMic) {
-                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onMic) {
                     Icon(
                         CommunisIcons.Mic,
@@ -689,7 +764,8 @@ private fun VoiceError.messageRes(): Int = when (this) {
     VoiceError.NothingRecorded -> R.string.voice_error_empty
 }
 
-private fun EditorError.messageRes(): Int = when (this) {
+/** Null: [EditorError.ImageLimitReached] is a plural with the limit, formatted where it is shown. */
+private fun EditorError.messageRes(): Int? = when (this) {
     EditorError.AudioNotAudio -> R.string.error_audio_not_audio
     EditorError.AudioTooLarge -> R.string.error_audio_too_large
     EditorError.AudioTooLong -> R.string.error_audio_too_long
@@ -700,6 +776,10 @@ private fun EditorError.messageRes(): Int = when (this) {
     EditorError.ImageUnsupported -> R.string.error_image_unsupported
     EditorError.ImageTooLarge -> R.string.error_image_too_large
     EditorError.ImageFailed -> R.string.error_image_failed
+    EditorError.ImageLimitReached -> null
+    EditorError.CameraFailed -> R.string.error_camera_failed
+    EditorError.CameraUnavailable -> R.string.error_camera_none
+    EditorError.DrawingFailed -> R.string.drawing_failed
     EditorError.SaveFailed -> R.string.error_save_failed
     EditorError.EntryMissing -> R.string.entry_missing
 }

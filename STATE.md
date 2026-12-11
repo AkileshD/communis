@@ -2,9 +2,17 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-11 · **Phase:** Round 1 Voice (Moments, DECISIONS.md #121–132; four rounds before Phase 5). Phase 4 and UI polish done; owner's hands-on share checks still open
+**Last updated:** 2026-12-11 · **Phase:** Round 2 Images, in progress (DECISIONS.md #135–148). Round 1 Voice done. Part 1 of 4 (inline images) done and committed; camera, drawing and quote card next
 
 ## Done
+- **Round 2 part 1: inline images** (`DECISIONS.md` #136–#140, #146–#148; docs committed first, a941479):
+  - Token `[[image:<uuid>|<layout>|<caption>]]` with one tested codec (escaping, hostile input, 140-char captions); `LayoutResolver` (Auto: pair beside a neighbour, landscape → full, portrait + following paragraph → wrap alternating, else inset; groups of 2–3), `ScrapTilt`, `WrapSplit`.
+  - Schema **v5** (`MIGRATION_4_5`, tested): `entry_image_cross_ref`, `draft_image_cross_ref` (RESTRICT on images) and `drawings`; `BodyIndexing` replaces `AudioIndexing` (cross-refs + `bodyPlain` with captions in one transaction); sweep and deletes respect covers, cross-refs and drawings. `ImageSource` gains CAMERA, DRAWING.
+  - Mockups promoted to `core/designsystem/component/InlineImages.kt` (`InlineImageBlock`, `ImageGroup`, `WrapParagraph`); debug mockup activity and strings deleted; release APK has no mockup code (checked).
+  - Editor: Image button before the Mic, add sheet (photos multi-select up to what's left, paste; "n of 12"), chip row (Auto · Full · Pair · Wrap ◀ · Wrap ▶ · Inset · Scrapbook), Caption, Move up/down, Remove (asks). Keyboard/paste images now go inline (#140). Entry view renders the layouts; tap opens the zoomable viewer (#145).
+  - **Bug found on the S25 and fixed:** tapping at the very end of a text piece that wasn't active didn't move the insert point (images and voice notes went into the previous piece). Text pieces now report focus with their own cursor (`onPieceFocused`, unit-tested).
+  - Tests: **289 unit** (+39), instrumented: migration 4→5, image cross-refs/sweep/drawing ownership, 12 images through the picker path + 13th refused + discard deletes everything (`InlineImageImportTest`), all green on the S25 (220 in the full run). `check assembleDebug assembleRelease assembleDebugAndroidTest` green, lint clean, no new dependencies. Release APK 5,771,190 → 5,836,786 bytes (+65,596).
+  - Checked on the S25 (debug, dark, font 1.0) with generated test pictures only (deleted from the phone afterwards; test draft discarded): Auto full (wide), Auto wrap right (tall), 3-strip, chip row, Remove with confirm, draft survives leaving the editor. Screenshots `~/communis-shots/round2/r2-*.png`. **Not yet checked on the phone:** light theme, 200% font, captions + search, viewer zoom, entry view rendering, keyboard image (owner asked to stop gallery testing here).
 - **Home revamp and smoother covers** (`DECISIONS.md` #118–120; owner picked from on-device trials):
   - **All entries removed from Home**; See all keeps every entry. Recent shows the **last 5** (was 10) then See all, cover + text ≈ **50%** of the screen height (was 38%), **24 dp** apart. Home's Pinned row uses Archive's larger chips (72 dp, 46×60 cover). Unused `home_all` string and `CoverSection.ALL` removed; `thumbGap` stays 6 dp (now only On this day).
   - **Smoother covers:** designed-cover grain at 60% on cards, 35% on small covers; card hairline 9% → 6%.
@@ -85,9 +93,11 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. Finish the owner's hands-on share checks (In progress); fix anything they find.
-2. Owner picks an inline-image layout from the mockups (see In progress / Done).
-3. **Round 2 Images** (inline images, drawing, camera, quote card), then Rounds 3–4, then Phase 5 Protect.
+1. **Round 2 part 2: camera** (#141): `FileProvider` (androidx.core, already on the classpath) for `cacheDir/camera/` only, `<queries>` IMAGE_CAPTURE, `uses-feature camera required=false`, temp name in `SavedStateHandle`, add sheet "Camera" + cover sheet "Take a photo", manifest check amended and proven against planted violations (CAMERA, exported provider, second provider, wider paths, INTERNET); test activity in the test APK answering IMAGE_CAPTURE.
+2. **Part 3: drawing** (#142, #143): `CMDR` strokes codec + `DrawingRepository` (the `drawings` table and `AppDrawingStore` file deletes already exist), drawing screen, eraser split, undo/redo, render through the pipeline, Draw on it / Edit / Remove drawing (`EditorImageActions.draw`/`removeDrawing` are wired as no-ops in the UI until then), drawing on the cover, sweep of stray strokes files.
+3. **Part 4: quote card** (#144) with the tested scrim rule.
+4. Remaining phone checks for part 1 (light, 200% font, captions + search, viewer, entry view, keyboard image), then the full Round 2 device list; then Round 3 Looking back.
+5. Strings for parts 2–4 were drafted and removed (lint `UnusedResources`); re-add them with their features.
 
 ## Blockers / notes
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
@@ -108,6 +118,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+
+### Session 2026-12-11 (Round 2 Images, part 1) — stopped at the usage limit after a finished part
+- Docs for Round 2 (#136–145, open #48–51) committed first; inline images built, tested on the S25 and committed. Camera, drawing and quote card not started (see Next). DECISIONS #146–148 added while building.
 
 ### Session 2026-12-11 (Round 1 Voice) — saved mid-session, near the usage limit
 - **Built (uncommitted parts now committed):** voice notes end to end: schema v4 + tested migration, `AudioRepository`/cross-refs/`bodyPlain` with labels, recorder state machine, `AppAudioStore` (record commit, hostile-file import with magic bytes, limits, transcode to AAC mono, cancel, temp cleanup), `VoicePlayer` (focus, noisy receiver), `VoiceBlock` (incl. "can't be played" line), recording sheet, mic in the editor, voice in the entry view, Profile → Voice notes switch, shared audio via the share sheet, audio orphan sweep.

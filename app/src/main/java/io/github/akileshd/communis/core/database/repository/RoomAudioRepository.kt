@@ -26,7 +26,7 @@ class RoomAudioRepository @Inject constructor(
 ) : AudioRepository {
     private val audio = db.audioDao()
     private val entries = db.entryDao()
-    private val indexing = AudioIndexing(audio)
+    private val indexing = BodyIndexing(db)
 
     override suspend fun add(audio: NewAudioRef, markers: List<NewMarker>): AudioRef = db.withTransaction {
         val now = clock.instant()
@@ -86,7 +86,7 @@ class RoomAudioRepository @Inject constructor(
     private suspend fun reindexEntriesUsing(audioId: String) {
         audio.entryIdsForAudio(audioId).forEach { entryId ->
             val entry = entries.getById(entryId) ?: return@forEach
-            val plain = indexing.bodyPlain(entry.body, indexing.knownVoiceIds(entry.body))
+            val plain = indexing.bodyPlain(entry.body)
             if (plain != entry.bodyPlain) entries.update(entry.copy(bodyPlain = plain))
         }
     }

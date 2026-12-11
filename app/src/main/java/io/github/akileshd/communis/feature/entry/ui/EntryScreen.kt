@@ -65,6 +65,7 @@ import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisColors
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.MarkdownBody
+import io.github.akileshd.communis.core.designsystem.component.BodyImages
 import io.github.akileshd.communis.core.designsystem.component.editedText
 import io.github.akileshd.communis.core.designsystem.component.rememberLongDateFormatter
 import io.github.akileshd.communis.core.designsystem.component.wordCountText
@@ -301,7 +302,12 @@ private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceA
             Spacer(Modifier.height(spacing.md))
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             Spacer(Modifier.height(spacing.lg))
-            MarkdownBody(state.blocks) { id ->
+            var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+            viewing?.let { id ->
+                val token = state.blocks.filterIsInstance<Markdown.Block.Image>().firstOrNull { it.token.id == id }?.token
+                state.images[id]?.let { img -> ImageViewer(img.copy(caption = token?.caption), onClose = { viewing = null }) }
+            }
+            MarkdownBody(state.blocks, images = BodyImages(state.images, onOpen = { viewing = it })) { id ->
                 // Voice notes sit where they were recorded; Mark while playing adds a marker (#125).
                 voice.notes[id]?.let { note ->
                     val p = voice.playback

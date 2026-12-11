@@ -9,6 +9,7 @@ import io.github.akileshd.communis.feature.editor.domain.CoverChoice
 import io.github.akileshd.communis.feature.editor.domain.SaveEntry
 import io.github.akileshd.communis.feature.editor.ui.EditorError
 import io.github.akileshd.communis.feature.editor.ui.EditorViewModel
+import io.github.akileshd.communis.domain.text.BodyTokens
 import io.github.akileshd.communis.feature.share.IncomingShareViewModel
 import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.testing.FakeDraftRepository
@@ -16,6 +17,7 @@ import io.github.akileshd.communis.testing.FakeEntryRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
+import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
 import java.io.File
@@ -58,6 +60,7 @@ class EditorIncomingImageTest {
     private val images = FakeImageStore(refs).apply { succeedWith(ACCENT) }
     private val audioRepo = FakeAudioRepository()
     private val audioStore = FakeAudioStore(audioRepo)
+    private val drawingStore = FakeDrawingStore()
     private val shares = PendingShareHolder(appScope)
     private val tmp: File = Files.createTempDirectory("share").toFile()
     private var ids = 0
@@ -72,7 +75,7 @@ class EditorIncomingImageTest {
 
     private fun TestScope.vm(shareKey: String? = null, handle: SavedStateHandle = SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey))) =
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore), images, refs, shares, audioRepo, audioStore, { "key-${ids++}" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, { "key-${ids++}" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         ).also { advanceUntilIdle() }
 
@@ -133,34 +136,26 @@ class EditorIncomingImageTest {
         assertEquals(listOf(cover.imageId), images.deleted)
     }
 
-    @Test fun keyboardImageWithoutCoverImportsDirectly() = runTest(dispatcher) {
+    @Test fun keyboardImageGoesInlineAtTheCursor() = runTest(dispatcher) {
         val vm = vm()
         vm.onBodyChange(TextFieldValue("Frieren", TextRange(7)))
         vm.onImageReceived("content://com.example.keyboard/image/1")
         advanceUntilIdle()
-        assertNull(vm.uiState.value.confirmReplaceUri)
-        assertNotNull(vm.uiState.value.cover)
+        // #140: no longer the cover.
+        assertNull(vm.uiState.value.cover)
+        val token = BodyTokens.images(vm.uiState.value.body.text).single()
+        assertEquals("Frieren\n" + BodyTokens.imageToken(token), vm.uiState.value.body.text)
+        assertEquals(vm.uiState.value.body.text, drafts.drafts.value.values.single().body)
     }
 
-    @Test fun keyboardImageAsksBeforeReplacingAndDropsTheOldOne() = runTest(dispatcher) {
+    @Test fun keyboardImageLeavesAnExistingCoverAlone() = runTest(dispatcher) {
         val vm = sharedEditor()
         val first = vm.uiState.value.cover!!
         vm.onImageReceived("content://com.example.keyboard/image/2")
         advanceUntilIdle()
-        assertEquals("content://com.example.keyboard/image/2", vm.uiState.value.confirmReplaceUri)
         assertEquals(first, vm.uiState.value.cover)
-
-        vm.onCancelReplaceCover()
-        assertNull(vm.uiState.value.confirmReplaceUri)
-        assertEquals(first, vm.uiState.value.cover)
-
-        vm.onImageReceived("content://com.example.keyboard/image/2")
-        vm.onConfirmReplaceCover()
-        advanceUntilIdle()
-        val second = vm.uiState.value.cover!!
-        assertTrue(second.imageId != first.imageId)
-        assertEquals(second, drafts.drafts.value.values.single().cover)
-        assertEquals(listOf(first.imageId), images.deleted)
+        assertEquals(1, BodyTokens.imageCount(vm.uiState.value.body.text))
+        assertTrue(images.deleted.isEmpty())
     }
 
     @Test fun failedImportShowsErrorAndKeepsNoCover() = runTest(dispatcher) {
@@ -199,7 +194,7 @@ class EditorIncomingImageTest {
         val fresh = PendingShareHolder(appScope)
         // A new process: new holder, the editor is recreated from its saved state.
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore), images, refs, fresh, audioRepo, audioStore, { "unused" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, fresh, audioRepo, audioStore, drawingStore, { "unused" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         )
         assertNotNull(fresh.webWaiter.value)

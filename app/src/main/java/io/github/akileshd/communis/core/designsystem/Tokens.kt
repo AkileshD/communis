@@ -87,6 +87,14 @@ data class Sizes(
     val liveWaveformHeight: Dp = 64.dp,
     /** From this font scale up, the Search chip row wraps instead of scrolling (#117). */
     val chipWrapFontScale: Float = 1.3f,
+    /** Inline images (#137), as fractions of the reading column: wrap, inset, scrapbook print. */
+    val inlineWrapFraction: Float = 0.45f,
+    val inlineInsetFraction: Float = 0.62f,
+    val inlinePrintFraction: Float = 0.62f,
+    /** The editor's selected-image outline (2 dp Marigold, DESIGN.md → Editor). */
+    val selectedOutline: Dp = 2.dp,
+    /** Drawing screen colour swatch (#143). */
+    val swatch: Dp = 28.dp,
 )
 
 /** Elevation is used sparingly: Home has no shadows; only the entry hero image and menus lift. */

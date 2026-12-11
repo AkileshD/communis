@@ -98,6 +98,9 @@ data class CommunisColors(
 
         /** Inner hairline on covers (white at 9%, 10% on the entry hero). */
         val CoverEdge: Color = Color.White
+
+        /** The image viewer and quote card are dark in both themes (#144, #145), like the entry field. */
+        val Night: Color = Palette.Night
     }
 }
 

@@ -6,6 +6,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.akileshd.communis.core.storage.audio.AppAudioStore
 import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.core.storage.drawing.AppDrawingStore
+import io.github.akileshd.communis.core.storage.drawing.DrawingStore
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -15,4 +17,7 @@ abstract class StorageModule {
 
     @Binds
     abstract fun bindAudioStore(impl: AppAudioStore): AudioStore
+
+    @Binds
+    abstract fun bindDrawingStore(impl: AppDrawingStore): DrawingStore
 }

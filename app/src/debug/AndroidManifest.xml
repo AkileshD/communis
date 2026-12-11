@@ -11,10 +11,5 @@
             android:name="androidx.compose.ui.tooling.PreviewActivity"
             android:exported="false"
             tools:replace="android:exported" />
-        <!-- Inline-image layout mockups (DECISIONS.md #127), reached from a debug row in Profile. -->
-        <activity
-            android:name="io.github.akileshd.communis.debug.mockup.InlineImageMockupActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Communis" />
     </application>
 </manifest>

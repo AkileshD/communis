@@ -7,6 +7,8 @@ sealed interface UpdateEntryResult {
         val orphanedImageIds: List<String>,
         /** Voice notes removed from the body that nothing else uses: refs already deleted; delete the files. */
         val orphanedAudioIds: List<String> = emptyList(),
+        /** Drawings nothing uses any more: rows already deleted; delete their strokes files (#142). */
+        val orphanedDrawingIds: List<String> = emptyList(),
     ) : UpdateEntryResult
     data object NotFound : UpdateEntryResult
 }
@@ -17,6 +19,8 @@ sealed interface DeleteEntryResult {
         val orphanedImageIds: List<String>,
         /** The entry's voice notes nothing else uses: refs (and markers) already deleted; delete the files. */
         val orphanedAudioIds: List<String> = emptyList(),
+        /** The entry's drawings nothing else uses: rows already deleted; delete their strokes files (#142). */
+        val orphanedDrawingIds: List<String> = emptyList(),
     ) : DeleteEntryResult
     data object NotFound : DeleteEntryResult
 }

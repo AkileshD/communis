@@ -64,8 +64,16 @@ object CommunisIcons {
     val Pause: ImageVector = lineIcon("Pause", "M7.25 5.25h3v13.5h-3zM13.75 5.25h3v13.5h-3z")
     val Marker: ImageVector = lineIcon("Marker", "M7 20.25V3.75M7 4.75h10.5l-2.5 3.5 2.5 3.5H7")
 
+    /** Round 2 images and drawing (DECISIONS.md #136–#143), same line style. */
+    val Image: ImageVector = lineIcon("Image", "M3.75 5.75h16.5v12.5H3.75zM3.75 15.5l4.5-4.5 4 4 2.5-2.5 5.5 5.5" + circle(15.5f, 9.25f, 1.5f))
+    val Camera: ImageVector = lineIcon("Camera", "M3.75 7.75h4l1.5-2.5h5.5l1.5 2.5h4v11H3.75z" + circle(12f, 13f, 3.25f))
+    val Brush: ImageVector = lineIcon("Brush", "M20 4l-9 9M11 13c-1.5-1.5-4-1-4.5 1.25-.3 1.5-.9 2.75-2.75 3.5 3 1 6.5.5 7.75-1.75.5-1 .25-2.25-.5-3z")
+    val Eraser: ImageVector = lineIcon("Eraser", "M9 19.25h10.5M4.5 14.5l9-9 6 6-7.75 7.75H9.25zM9 10l6 6")
+    val Undo: ImageVector = lineIcon("Undo", "M9 6 4.75 10.25 9 14.5M4.75 10.25h9.75a4.75 4.75 0 0 1 0 9.5H11")
+    val Redo: ImageVector = lineIcon("Redo", "M15 6l4.25 4.25L15 14.5M19.25 10.25H9.5a4.75 4.75 0 0 0 0 9.5H13")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

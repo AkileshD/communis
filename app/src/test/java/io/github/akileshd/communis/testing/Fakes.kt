@@ -30,6 +30,9 @@ import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
+import io.github.akileshd.communis.domain.repository.RemovedMedia
+import io.github.akileshd.communis.domain.model.InlineImage
+import io.github.akileshd.communis.core.storage.drawing.DrawingStore
 import io.github.akileshd.communis.domain.text.PlainText
 import java.io.File
 import java.time.Instant
@@ -155,6 +158,25 @@ class FakeImageRefRepository : ImageRefRepository {
 
     override suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String> =
         refs.values.filter { it.createdAt < before && !referenced(it.id) }.map { it.id }.onEach { refs.remove(it) }
+
+    /** Emits again whenever [changes] ticks (refs is a plain map). */
+    val changes = MutableStateFlow(0)
+    override fun observeInline(tokenIds: List<String>): Flow<Map<String, InlineImage>> = changes.map { inlineNow(tokenIds) }
+    override suspend fun inline(tokenIds: List<String>): Map<String, InlineImage> = inlineNow(tokenIds)
+    private fun inlineNow(tokenIds: List<String>) =
+        tokenIds.mapNotNull { id -> refs[id]?.let { id to InlineImage(id, id, it.width, it.height, drawing = false) } }.toMap()
+
+    override suspend fun removeUnusedInline(tokenIds: Collection<String>): RemovedMedia =
+        RemovedMedia(tokenIds.filter { deleteIfUnreferenced(it) })
+}
+
+class FakeDrawingStore : DrawingStore {
+    val deleted = mutableListOf<String>()
+    override fun fileFor(id: String): File = File("/nonexistent/drawings", id)
+    override suspend fun delete(ids: Collection<String>) {
+        deleted += ids
+    }
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int = 0
 }
 
 class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepository()) : ImageStore {
@@ -164,7 +186,7 @@ class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepo
 
     fun succeedWith(accent: Int) {
         nextResult = {
-            val ref = ImageRef("00000000-0000-4000-8000-00000000000${next++}", ImageSource.DEVICE, 10, 10, "image/jpeg", 1, T0)
+            val ref = ImageRef("00000000-0000-4000-8000-%012d".format(next++), ImageSource.DEVICE, 10, 10, "image/jpeg", 1, T0)
             refs.refs[ref.id] = ref
             ImportImageResult.Success(ref, accent)
         }

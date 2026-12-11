@@ -4,7 +4,9 @@ import androidx.compose.ui.graphics.Color
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
 import io.github.akileshd.communis.core.designsystem.cover.CoverUi
+import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
 import io.github.akileshd.communis.domain.model.Entry
+import io.github.akileshd.communis.domain.model.InlineImage
 import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.text.EntryText
 
@@ -31,3 +33,9 @@ fun ImageStore.coverFor(result: SearchResult): CoverUi {
     val imageId = result.coverImageId ?: return CoverUi.Default(palette, title)
     return CoverUi.Image(fileFor(imageId), result.accentColor?.let(::Color), palette, title)
 }
+
+/** Inline token ids → what the image components draw (#136). Captions come from the tokens. */
+fun Map<String, InlineImage>.toUi(store: ImageStore): Map<String, InlineImageUi> = mapNotNull { (id, img) ->
+    val aspect = img.aspect ?: return@mapNotNull null
+    id to InlineImageUi(tokenId = id, file = store.fileFor(img.imageId), aspect = aspect, caption = null, drawing = img.drawing)
+}.toMap()
