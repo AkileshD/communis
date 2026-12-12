@@ -102,7 +102,7 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Next
 1. Fix whatever the owner's hands-on checks find (Round 2 above, share checks from Phase 4).
-2. **Round 3 Looking back** (all in Archive, #131): Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF. Open #44 and #45 need answers first.
+2. **Round 3 Looking back** (all in Archive, #131): Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF. The letter shows up as an entry in Archive on its date (#154); the PDF covers one entry (#155).
 
 ## Blockers / notes
 - Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
