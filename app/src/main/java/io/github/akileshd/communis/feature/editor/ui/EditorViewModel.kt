@@ -57,6 +57,13 @@ import io.github.akileshd.communis.core.storage.toUi
 import io.github.akileshd.communis.domain.model.ImageLayout
 import io.github.akileshd.communis.domain.model.ImageLimit
 import io.github.akileshd.communis.domain.model.ImageToken
+import io.github.akileshd.communis.domain.model.DrawLimits
+import io.github.akileshd.communis.domain.model.DrawPage
+import io.github.akileshd.communis.domain.model.DrawingRef
+import io.github.akileshd.communis.domain.repository.DrawingRepository
+import io.github.akileshd.communis.feature.drawing.domain.DrawingHost
+import io.github.akileshd.communis.feature.drawing.domain.DrawingSession
+import io.github.akileshd.communis.feature.drawing.domain.SavedDrawing
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -103,6 +110,10 @@ data class EditorUiState(
     val addingInline: Int = 0,
     /** Inline pictures in the body by token id (#136); unknown ids are absent. */
     val images: Map<String, InlineImageUi> = emptyMap(),
+    /** The drawing screen is open on this (#142); it covers the editor. */
+    val drawing: DrawingSession? = null,
+    /** The cover on offer is a drawing: the sheet says Edit and Remove drawing (#143). */
+    val coverIsDrawing: Boolean = false,
     /** The tapped inline image (a piece index); its chip row shows under it. */
     val selectedImage: Int? = null,
     val showCoverSheet: Boolean = false,
@@ -156,11 +167,12 @@ class EditorViewModel @Inject constructor(
     private val audioStore: AudioStore,
     private val drawingFiles: DrawingStore,
     private val camera: CameraFiles,
-    ids: IdGenerator,
+    private val drawings: DrawingRepository,
+    private val ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
     @ApplicationScope private val appScope: CoroutineScope,
-) : ViewModel() {
+) : ViewModel(), DrawingHost {
     private var entryId: String? = savedStateHandle[ARG_ENTRY_ID]
     private var draftId: String? = savedStateHandle[ARG_DRAFT_ID]
 
@@ -175,6 +187,9 @@ class EditorViewModel @Inject constructor(
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     private val writes = Mutex()
+
+    /** The saved entry's own cover image, if any. */
+    private var entryCoverId: String? = null
     private var autosaveJob: Job? = null
     private var dirty = false
     private var finished = false
@@ -207,6 +222,7 @@ class EditorViewModel @Inject constructor(
             draftId = null
         }
         val entry = entryId?.let { entries.getEntry(it) }
+        entryCoverId = entry?.coverImageId
         if (entryId != null && entry == null) {
             _uiState.update { it.copy(isLoading = false, error = EditorError.EntryMissing, isNew = false) }
             return
@@ -347,8 +363,19 @@ class EditorViewModel @Inject constructor(
     }
 
     fun onSaveClick() {
-        if (_uiState.value.canSave) _uiState.update { it.copy(showCoverSheet = true) }
+        if (_uiState.value.canSave) openCoverSheet()
     }
+
+    private fun openCoverSheet() {
+        _uiState.update { it.copy(showCoverSheet = true, coverIsDrawing = false) }
+        viewModelScope.launch {
+            val isDrawing = coverImageId()?.let { drawings.byRender(it) } != null
+            _uiState.update { it.copy(coverIsDrawing = isDrawing) }
+        }
+    }
+
+    /** The image "Keep" would keep. */
+    private fun coverImageId(): String? = _uiState.value.cover?.imageId ?: entryCoverId
 
     fun onDismissCoverSheet() = _uiState.update { it.copy(showCoverSheet = false) }
 
@@ -559,6 +586,133 @@ class EditorViewModel @Inject constructor(
         _uiState.update { it.copy(error = EditorError.CameraUnavailable) }
     }
 
+    // --- Drawing (DECISIONS.md #142, #143, #150) ---
+
+    private sealed interface DrawPlace {
+        data object Inline : DrawPlace
+        data class Replace(val index: Int) : DrawPlace
+        data object Cover : DrawPlace
+    }
+
+    /** Where the open drawing goes, and how things were before it. */
+    private data class DrawVisit(val place: DrawPlace, val body: TextFieldValue, val activePiece: Int, val cover: DraftCover?, val coverFile: File?)
+
+    private var visit: DrawVisit? = null
+
+    /** Draw on a blank page: 3:4 Paper, or Night when the app is dark. */
+    fun drawBlank(night: Boolean) {
+        if (_uiState.value.imagesLeft == 0) {
+            _uiState.update { it.copy(error = EditorError.ImageLimitReached) }
+            return
+        }
+        openDrawing(DrawPlace.Inline, DrawingSession(ids.newId(), isNew = true, if (night) DrawPage.Night else DrawPage.Paper, DrawLimits.BLANK_ASPECT))
+    }
+
+    /** Draw on the inline photo at piece [index], or edit the drawing there. */
+    fun drawOn(index: Int) {
+        val token = tokenAt(index) ?: return
+        viewModelScope.launch { sessionFor(token.id, drawings.get(token.id))?.let { openDrawing(DrawPlace.Replace(index), it) } }
+    }
+
+    /** "Draw on it" / "Edit drawing" in the cover sheet. */
+    fun drawOnCover() {
+        val imageId = coverImageId() ?: return
+        viewModelScope.launch { sessionFor(imageId, drawings.byRender(imageId))?.let { openDrawing(DrawPlace.Cover, it) } }
+    }
+
+    /** A new drawing over photo [imageId], or a visit to [existing]. Null if the photo is gone. */
+    private suspend fun sessionFor(imageId: String, existing: DrawingRef?): DrawingSession? {
+        if (existing != null) {
+            val base = existing.baseImageId
+            return DrawingSession(existing.id, isNew = false, DrawPage.Image, existing.aspectRatio, base, base?.let(images::fileFor))
+        }
+        val photo = imageRefs.get(imageId)?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+        return DrawingSession(ids.newId(), isNew = true, DrawPage.Image, photo.width.toFloat() / photo.height, imageId, images.fileFor(imageId))
+    }
+
+    private fun openDrawing(place: DrawPlace, session: DrawingSession) {
+        val s = _uiState.value
+        if (finished || s.isLoading || s.drawing != null) return
+        flush()
+        visit = DrawVisit(place, s.body, s.activePiece, s.cover, s.coverFile)
+        _uiState.update { it.copy(drawing = session, selectedImage = null, showCoverSheet = false) }
+    }
+
+    override suspend fun drawingSaved(session: DrawingSession, saved: SavedDrawing) {
+        writes.withLock {
+            val place = visit?.place
+            if (finished || place == null) {
+                discardInline(listOf(saved.id))
+                return
+            }
+            when (place) {
+                // Stored again: the token already names the drawing, and its new render shows by itself.
+                DrawPlace.Inline -> if (saved.id !in BodyTokens.imageIds(_uiState.value.body.text)) insertTokensLocked(listOf(ImageToken(saved.id)))
+                is DrawPlace.Replace -> replaceTokenIdLocked(place.index, saved.id)
+                DrawPlace.Cover -> setCoverLocked(DraftCover(saved.renderImageId, saved.accentColor))
+            }
+        }
+    }
+
+    override suspend fun drawingWithdrawn(session: DrawingSession) {
+        writes.withLock {
+            val before = visit ?: return
+            _uiState.update { it.copy(body = before.body, activePiece = before.activePiece, cover = before.cover, coverFile = before.coverFile) }
+            dirty = true
+            persistLocked()
+            discardInline(listOf(session.id))
+        }
+    }
+
+    override fun drawingClosed(session: DrawingSession) {
+        val place = visit?.place
+        visit = null
+        _uiState.update { it.copy(drawing = null) }
+        // Drawing on the cover started in the cover sheet: go back there to keep it.
+        if (place == DrawPlace.Cover && _uiState.value.canSave) openCoverSheet()
+    }
+
+    /** "Remove drawing" (asked first): the photo underneath goes back in its place. */
+    fun removeDrawing(index: Int) {
+        val token = tokenAt(index) ?: return
+        appScope.launch {
+            writes.withLock {
+                val base = drawings.get(token.id)?.baseImageId ?: return@withLock
+                replaceTokenIdLocked(index, base)
+                discardInline(listOf(token.id))
+            }
+        }
+    }
+
+    fun removeCoverDrawing() {
+        val imageId = coverImageId() ?: return
+        appScope.launch {
+            writes.withLock {
+                val drawing = drawings.byRender(imageId) ?: return@withLock
+                val base = drawing.baseImageId ?: return@withLock
+                setCoverLocked(DraftCover(base, images.accentOf(base)))
+                _uiState.update { it.copy(coverIsDrawing = false) }
+                discardInline(listOf(drawing.id))
+            }
+        }
+    }
+
+    /** Call with [writes] held: the picture at piece [index] becomes [id], keeping layout and caption. */
+    private suspend fun replaceTokenIdLocked(index: Int, id: String) {
+        val token = tokenAt(index) ?: return
+        if (token.id == id) return
+        _uiState.update { it.copy(body = TextFieldValue(BodyPieces.replaceImage(it.body.text, index, token.copy(id = id)), TextRange(0))) }
+        dirty = true
+        persistLocked()
+    }
+
+    /** Call with [writes] held. */
+    private suspend fun setCoverLocked(cover: DraftCover) {
+        _uiState.update { it.copy(cover = cover, coverFile = images.fileFor(cover.imageId)) }
+        dirty = true
+        persistLocked()
+    }
+
     private suspend fun discardInline(tokenIds: Collection<String>) {
         val removed = imageRefs.removeUnusedInline(tokenIds)
         images.delete(removed.imageIds)
@@ -666,7 +820,8 @@ class EditorViewModel @Inject constructor(
     }
 
     private suspend fun discardImage(imageId: String) {
-        if (imageRefs.deleteIfUnreferenced(imageId)) images.delete(listOf(imageId))
+        // Also takes a drawing with it when [imageId] is its render (#142).
+        discardInline(listOf(imageId))
     }
 
     fun onErrorShown() = _uiState.update { it.copy(error = null) }

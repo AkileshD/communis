@@ -59,6 +59,8 @@ data class InlineImageUi(
     val aspect: Float,
     val caption: String?,
     val drawing: Boolean = false,
+    /** A drawing over a photo: "Remove drawing" can bring the photo back (#142). */
+    val hasBase: Boolean = false,
 )
 
 /**

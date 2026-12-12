@@ -127,6 +127,7 @@ fun EditorImage(
                     token = token,
                     resolved = placements[sel]?.layout ?: ImageLayout.Inset,
                     drawing = images[token.id]?.drawing == true,
+                    hasBase = images[token.id]?.hasBase == true,
                     index = sel,
                     actions = actions,
                 )
@@ -139,7 +140,7 @@ private fun tokenAt(pieces: List<BodyPieces.Piece>, i: Int): ImageToken? = (piec
 
 /** Layout chips (Search chip style), then Caption · Draw on it · Move up · Move down · Remove. */
 @Composable
-private fun ImageToolbar(token: ImageToken, resolved: ImageLayout, drawing: Boolean, index: Int, actions: EditorImageActions) {
+private fun ImageToolbar(token: ImageToken, resolved: ImageLayout, drawing: Boolean, hasBase: Boolean, index: Int, actions: EditorImageActions) {
     val spacing = CommunisTheme.spacing
     var captioning by rememberSaveable { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
@@ -165,7 +166,7 @@ private fun ImageToolbar(token: ImageToken, resolved: ImageLayout, drawing: Bool
         FlowRow(Modifier.padding(top = spacing.xs), horizontalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             ActionText(stringResource(R.string.image_caption)) { captioning = true }
             ActionText(stringResource(if (drawing) R.string.image_edit_drawing else R.string.image_draw_on)) { actions.draw(index) }
-            if (drawing) ActionText(stringResource(R.string.image_remove_drawing)) { confirmRemoveDrawing = true }
+            if (hasBase) ActionText(stringResource(R.string.image_remove_drawing)) { confirmRemoveDrawing = true }
             ActionText(stringResource(R.string.image_move_up)) { actions.move(index, true) }
             ActionText(stringResource(R.string.image_move_down)) { actions.move(index, false) }
             ActionText(stringResource(R.string.image_remove), destructive = true) { confirmRemove = true }
@@ -255,8 +256,9 @@ private fun ActionText(label: String, destructive: Boolean = false, onClick: () 
     }
 }
 
+/** Asks before something is taken away. */
 @Composable
-private fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val colors = CommunisTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,

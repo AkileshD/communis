@@ -4,6 +4,8 @@ import io.github.akileshd.communis.core.common.ProcessStart
 import io.github.akileshd.communis.core.storage.audio.AudioStore
 import io.github.akileshd.communis.core.storage.camera.CameraFiles
 import io.github.akileshd.communis.domain.repository.AudioRepository
+import io.github.akileshd.communis.core.storage.drawing.DrawingStore
+import io.github.akileshd.communis.domain.repository.DrawingRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.io.IOException
 import java.time.Clock
@@ -23,6 +25,8 @@ class OrphanImageSweeper @Inject constructor(
     private val audioRefs: AudioRepository,
     private val audio: AudioStore,
     private val camera: CameraFiles,
+    private val drawingRefs: DrawingRepository,
+    private val drawings: DrawingStore,
     private val clock: Clock,
     private val processStart: ProcessStart,
 ) {
@@ -35,6 +39,9 @@ class OrphanImageSweeper @Inject constructor(
 
     suspend fun sweep(): Result = try {
         val before = clock.instant() - GRACE
+        // Drawings first (#142): an unused one still holds its render and base, which the next step frees.
+        drawings.delete(drawingRefs.deleteUnreferencedCreatedBefore(before))
+        drawings.deleteStrayFiles(drawingRefs.allIds(), before)
         val orphanRefs = refs.deleteUnreferencedCreatedBefore(before)
         images.delete(orphanRefs)
         // Import temp files (incl. a pending share nobody took) can't outlive their process (#110).

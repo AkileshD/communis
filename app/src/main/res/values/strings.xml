@@ -294,4 +294,34 @@
     <string name="error_camera_failed">The camera didn\'t return a photo.</string>
     <string name="error_camera_none">No camera app on this phone.</string>
     <string name="drawing_failed">Couldn\'t save the drawing.</string>
+    <string name="cover_draw_on">Draw on it</string>
+    <string name="cover_draw_on_hint">Your photo is kept underneath.</string>
+    <string name="drawing_brush">Brush, %1$s</string>
+    <string name="drawing_brush_bold">bold</string>
+    <string name="drawing_brush_fine">fine</string>
+    <string name="drawing_brush_medium">medium</string>
+    <string name="drawing_close">Close drawing</string>
+    <string name="drawing_colour">Colour: %1$s</string>
+    <string name="drawing_colour_ink">Ink</string>
+    <string name="drawing_colour_marigold">Marigold</string>
+    <string name="drawing_colour_moss">Moss</string>
+    <string name="drawing_colour_paper">Paper</string>
+    <string name="drawing_colour_plum">Plum</string>
+    <string name="drawing_colour_rust">Rust</string>
+    <string name="drawing_colour_sea">Sea</string>
+    <string name="drawing_discard_body">The strokes you added since opening it are lost.</string>
+    <string name="drawing_discard_confirm">Discard</string>
+    <string name="drawing_discard_title">Discard this drawing?</string>
+    <string name="drawing_done">Done</string>
+    <string name="drawing_eraser">Eraser</string>
+    <string name="drawing_keep">Keep drawing</string>
+    <string name="drawing_redo">Redo</string>
+    <string name="drawing_saving">Saving…</string>
+    <string name="drawing_undo">Undo</string>
+    <string name="drawing_open_failed">Couldn\'t open this drawing.</string>
+    <string name="drawing_full">This drawing is full. Undo or erase something first.</string>
+    <plurals name="drawing_page_a11y">
+        <item quantity="one">Drawing page, %1$d stroke</item>
+        <item quantity="other">Drawing page, %1$d strokes</item>
+    </plurals>
 </resources>

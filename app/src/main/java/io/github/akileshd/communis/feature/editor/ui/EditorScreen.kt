@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,7 +100,10 @@ import io.github.akileshd.communis.core.designsystem.cover.EntryCover
 import io.github.akileshd.communis.feature.share.ShareIntentRules
 import io.github.akileshd.communis.feature.editor.domain.CoverChoice
 import io.github.akileshd.communis.domain.model.ImageLimit
+import io.github.akileshd.communis.feature.drawing.ui.DrawingRoute
+import io.github.akileshd.communis.feature.drawing.ui.DrawingViewModel
 import io.github.akileshd.communis.feature.editor.images.AddImageSheet
+import io.github.akileshd.communis.feature.editor.images.ConfirmDialog
 import io.github.akileshd.communis.feature.editor.images.AddingImagesLine
 import io.github.akileshd.communis.feature.editor.images.EditorImage
 import io.github.akileshd.communis.feature.editor.images.EditorImageActions
@@ -115,6 +119,7 @@ fun EditorRoute(
     onSaved: (String) -> Unit,
     viewModel: EditorViewModel = hiltViewModel(),
     voice: VoiceViewModel = hiltViewModel(),
+    drawing: DrawingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceState by voice.uiState.collectAsStateWithLifecycle()
@@ -175,7 +180,14 @@ fun EditorRoute(
         state.showCoverSheet && clipboard?.primaryClipDescription?.hasMimeType("image/*") == true
     }
     var webUnavailable by rememberSaveable { mutableStateOf(false) }
-    EditorScreen(
+    val isDark = CommunisTheme.palette.isDark
+    // The drawing screen covers the editor, which keeps its scroll position meanwhile (#142).
+    val holder = rememberSaveableStateHolder()
+    state.drawing?.let { session ->
+        DrawingRoute(session, host = viewModel, viewModel = drawing)
+        return
+    }
+    holder.SaveableStateProvider(EDITOR_STATE) { EditorScreen(
         state = state,
         onClose = {
             viewModel.flush()
@@ -231,6 +243,10 @@ fun EditorRoute(
                 viewModel.onPasteUnavailable()
             }
         },
+        canDraw = true,
+        onDrawBlank = { viewModel.drawBlank(night = isDark) },
+        onDrawOnCover = viewModel::drawOnCover,
+        onRemoveCoverDrawing = viewModel::removeCoverDrawing,
         canCamera = canCamera,
         onCamera = { openCamera(CaptureTarget.Inline) },
         onTakeCoverPhoto = {
@@ -241,6 +257,8 @@ fun EditorRoute(
             select = viewModel::selectImage,
             setLayout = viewModel::setImageLayout,
             setCaption = viewModel::setImageCaption,
+            draw = viewModel::drawOn,
+            removeDrawing = viewModel::removeDrawing,
             move = viewModel::moveImage,
             remove = viewModel::removeImage,
         ),
@@ -264,8 +282,10 @@ fun EditorRoute(
             },
             removeVoice = viewModel::removeVoice,
         ),
-    )
+    ) }
 }
+
+private const val EDITOR_STATE = "editor"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -296,6 +316,8 @@ fun EditorScreen(
     onTakeCoverPhoto: () -> Unit = {},
     canDraw: Boolean = false,
     onDrawBlank: () -> Unit = {},
+    onDrawOnCover: () -> Unit = {},
+    onRemoveCoverDrawing: () -> Unit = {},
     imageActions: EditorImageActions = EditorImageActions(),
     onPieceChange: (Int, TextFieldValue) -> Unit = { i, v -> if (i == 0) onBodyChange(v) },
     onPieceFocused: (Int, TextRange) -> Unit = { _, _ -> },
@@ -329,6 +351,7 @@ fun EditorScreen(
     }
     var confirmRemoveVoice by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddImage by rememberSaveable { mutableStateOf(false) }
+    var confirmRemoveCoverDrawing by rememberSaveable { mutableStateOf(false) }
     val fontScale = LocalDensity.current.fontScale
 
     Box(modifier.fillMaxSize()) {
@@ -503,6 +526,9 @@ fun EditorScreen(
                     state.canKeepCover -> stringResource(R.string.cover_keep)
                     else -> null
                 },
+                isDrawing = state.coverIsDrawing,
+                onDraw = onDrawOnCover,
+                onRemoveDrawing = { confirmRemoveCoverDrawing = true },
                 canPaste = canPaste,
                 canFindOnWeb = canFindOnWeb,
                 onPickFromDevice = onPickFromDevice,
@@ -528,6 +554,19 @@ fun EditorScreen(
                 TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.editor_date_cancel)) }
             },
         ) { DatePicker(state = pickerState) }
+    }
+
+    if (confirmRemoveCoverDrawing) {
+        ConfirmDialog(
+            title = stringResource(R.string.drawing_remove_title),
+            body = stringResource(R.string.drawing_remove_body),
+            confirm = stringResource(R.string.drawing_remove_confirm),
+            onConfirm = {
+                confirmRemoveCoverDrawing = false
+                onRemoveCoverDrawing()
+            },
+            onDismiss = { confirmRemoveCoverDrawing = false },
+        )
     }
 
     if (showAddImage) {
@@ -670,6 +709,9 @@ private fun FormatButton(glyph: String, label: String, style: androidx.compose.u
 @Composable
 private fun CoverSheet(
     keepLabel: String?,
+    isDrawing: Boolean,
+    onDraw: () -> Unit,
+    onRemoveDrawing: () -> Unit,
     canPaste: Boolean,
     canFindOnWeb: Boolean,
     onPickFromDevice: () -> Unit,
@@ -685,7 +727,16 @@ private fun CoverSheet(
             style = CommunisTheme.typography.headlineSmall,
             modifier = Modifier.padding(horizontal = CommunisTheme.spacing.lg, vertical = CommunisTheme.spacing.sm),
         )
-        keepLabel?.let { SheetOption(it, null) { onChoose(CoverChoice.Keep) } }
+        keepLabel?.let {
+            SheetOption(it, null) { onChoose(CoverChoice.Keep) }
+            // Drawing on the cover (#143): the photo stays underneath.
+            if (isDrawing) {
+                SheetOption(stringResource(R.string.image_edit_drawing), null, onDraw)
+                SheetOption(stringResource(R.string.image_remove_drawing), null, onRemoveDrawing)
+            } else {
+                SheetOption(stringResource(R.string.cover_draw_on), stringResource(R.string.cover_draw_on_hint), onDraw)
+            }
+        }
         SheetOption(stringResource(R.string.cover_from_device), null, onPickFromDevice)
         onTakePhoto?.let { SheetOption(stringResource(R.string.cover_take_photo), null, it) }
         if (canPaste) SheetOption(stringResource(R.string.cover_paste), null, onPaste)

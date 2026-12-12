@@ -37,5 +37,5 @@ fun ImageStore.coverFor(result: SearchResult): CoverUi {
 /** Inline token ids → what the image components draw (#136). Captions come from the tokens. */
 fun Map<String, InlineImage>.toUi(store: ImageStore): Map<String, InlineImageUi> = mapNotNull { (id, img) ->
     val aspect = img.aspect ?: return@mapNotNull null
-    id to InlineImageUi(tokenId = id, file = store.fileFor(img.imageId), aspect = aspect, caption = null, drawing = img.drawing)
+    id to InlineImageUi(tokenId = id, file = store.fileFor(img.imageId), aspect = aspect, caption = null, drawing = img.drawing, hasBase = img.baseImageId != null)
 }.toMap()

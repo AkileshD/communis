@@ -227,6 +227,17 @@ class AppImageStore @Inject constructor(
         return out
     }
 
+    override suspend fun accentOf(id: String): Int? = withContext(io) {
+        val opts = BitmapFactory.Options().apply { inSampleSize = ACCENT_SAMPLE_SIZE }
+        BitmapFactory.decodeFile(fileFor(id).path, opts)?.let { b ->
+            try {
+                accentOf(b)
+            } finally {
+                b.recycle()
+            }
+        }
+    }
+
     private fun accentOf(bitmap: Bitmap): Int {
         val w = ACCENT_SAMPLE
         val h = (ACCENT_SAMPLE.toLong() * bitmap.height / bitmap.width).toInt().coerceIn(1, ACCENT_SAMPLE * 4)
@@ -249,6 +260,7 @@ class AppImageStore @Inject constructor(
         /** Largest source image (decoded dimensions) accepted: 120 MP. */
         const val MAX_SOURCE_PIXELS = 120_000_000L
         private const val ACCENT_SAMPLE = 24
+        private const val ACCENT_SAMPLE_SIZE = 8
 
         /** Pipeline constants, not UI colours: JPEG flattening background and a neutral accent fallback. */
         private const val FLATTEN_BACKGROUND = 0xFFFFFFFF.toInt()
