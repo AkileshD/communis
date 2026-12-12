@@ -112,6 +112,7 @@ _Update at the end of every session. Newest information at the top of each secti
 2. **Round 4 Details row** (#132). Open #46 (stamp set) and #47 (linked entries) need answers first.
 
 ## Blockers / notes
+- End of every session: `./gradlew --stop`, `adb kill-server`, and stop the emulator if you started it (#165).
 - Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
