@@ -158,6 +158,8 @@ Format: one row per decision, newest last. When an open question is answered, mo
 | 151 | 2026-12-12 | **Drawing colours and sizes.** Ink, Paper, Marigold, Rust `#C8603A`, Sea `#3A8A9E`, Moss `#6B8F5A`, Plum `#A85C86`, stored by index. Each reads ≥ 3:1 on Paper and on Night (tested), except Ink on Night and Paper on Paper, which are there for photos and for each other's page. Marigold is only 1.5:1 on Paper, so a Paper page uses a deeper one, `#B07D00`. A new drawing starts with Ink on Paper, Paper on Night, Marigold on a photo. Brushes are 0.5%, 1.2% and 3% of the page width; the eraser's radius is 2.5% and it cuts where it reaches a stroke's painted edge. At the stroke or point limit the screen says the drawing is full | Provisional until the owner tries it (open #50) |
 | 152 | 2026-12-12 | **Quote card as built.** The scrim is one rule, `ColorMath.scrimAlpha`: the lightest Night scrim that keeps the text at ≥ 4.5:1 over pure white, the worst picture possible; it comes out at 60% and is tested over 4,096 colours. The quote starts at Literata 500 28/38 and steps down (86%, 72%, 61%) until it fits; if even that doesn't, the card scrolls, so 200% font holds. Paper is the light Paper in both themes. The dots are tappable (48 dp), so the variants don't depend on swiping; with animations off a swipe or tap switches without sliding. New `Quote` icon in the same line style for the More menu. If the entry or its highlight goes away, the card closes | Fills in what #144 leaves open |
 | 153 | 2026-12-12 | **Fixes from the Round 2 phone checks.** (a) The eraser cuts along the **painted curve**, not the straight lines between stored points, and what is left keeps its shape. (b) Status bar icons: the screen on top decides. The entry view used to put the theme's icons back when its fade-out ended, over the dark quote card in light theme. (c) The cover sheet and the add sheet open fully and scroll: the cover sheet has up to eight options now, and "Use a designed cover" was below the edge. (d) The caption dialog opens with the keyboard | Found on the S25; each was retested there |
+| 154 | 2026-12-12 | **A letter to later shows up as an entry in Archive** on its date. No notification (that would need a new permission). It stays findable in search before then (#131) | Owner's answer (closes open #44) |
+| 155 | 2026-12-12 | **Printable export covers one entry** at a time. No folder, year or everything export | Owner's answer (closes open #45) |
 
 ## Open questions
 Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can wait for their phase.
@@ -215,8 +217,8 @@ Tags: **[P0]** blocks Phase 0 scaffold, **[P1]** blocks storage core, others can
 41. Shared audio limits: are 50 MB and 30 minutes right?
 42. Shared audio: always a new entry, or offer "add to the draft in Keep writing"?
 43. Search: add a "Has voice" filter chip?
-44. Letter to later: how it shows up on its date (Archive only? no notification, since notifications would need a new permission).
-45. Printable export scope: one entry, a folder, a year, or all?
+44. ~~Letter to later: how it shows up on its date~~ → as an entry in Archive, no notification (#154).
+45. ~~Printable export scope~~ → one entry (#155).
 46. Stamp set: which stamps, and their design.
 47. Linked entries: how to pick and how a thread is shown.
 48. Search "Has photo": should it also match entries with inline images or drawings, not just a photo cover?
