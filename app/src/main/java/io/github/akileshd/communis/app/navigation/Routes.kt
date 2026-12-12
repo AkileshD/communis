@@ -31,6 +31,10 @@ data class EntryRoute(val entryId: String)
 @Serializable
 data class QuoteCardRoute(val entryId: String)
 
+/** Archive → Looking back (#156). */
+@Serializable
+data object YearInCoversRoute
+
 /** "See all" from Home. */
 @Serializable
 data object AllEntriesRoute

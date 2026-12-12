@@ -16,6 +16,8 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.motion.CoverTransitions
 import io.github.akileshd.communis.core.designsystem.motion.ProvideDestinationScope
 import io.github.akileshd.communis.feature.archive.ui.ArchiveRoute as ArchiveDestination
+import io.github.akileshd.communis.feature.archive.ui.LookingBack
+import io.github.akileshd.communis.feature.archive.ui.YearInCoversRoute as YearInCoversDestination
 import io.github.akileshd.communis.feature.editor.ui.EditorRoute as EditorDestination
 import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestination
 import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDestination
@@ -81,6 +83,13 @@ fun CommunisNavHost(
                     ArchiveDestination(
                         onOpenEntry = openEntry,
                         onOpenFolder = { id -> navController.navigate(FolderRoute(id)) },
+                        onLookBack = { kind ->
+                            navController.navigate(
+                                when (kind) {
+                                    LookingBack.YearInCovers -> YearInCoversRoute
+                                },
+                            )
+                        },
                     )
                 }
             }
@@ -90,6 +99,14 @@ fun CommunisNavHost(
             ) {
                 ProvideDestinationScope {
                     FolderDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
+            composable<YearInCoversRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    YearInCoversDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
                 }
             }
             composable<ProfileRoute> { ProfileScreenRoute() }

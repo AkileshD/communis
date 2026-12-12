@@ -327,4 +327,12 @@
     <string name="quote_card">Quote card</string>
     <string name="quote_card_close">Close quote card</string>
     <string name="quote_card_page">Card %1$d of %2$d</string>
+
+    <!-- Round 3 Looking back (DECISIONS.md #156–#161) -->
+    <string name="archive_looking_back">Looking back</string>
+    <string name="year_in_covers">Year in covers</string>
+    <string name="year_empty">Nothing here yet.</string>
+    <string name="year_no_earlier">No earlier year</string>
+    <string name="year_no_later">No later year</string>
+    <string name="year_cover_a11y">%1$s, %2$s</string>
 </resources>

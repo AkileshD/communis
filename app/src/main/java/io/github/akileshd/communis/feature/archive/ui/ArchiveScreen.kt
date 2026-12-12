@@ -83,6 +83,9 @@ data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
 @Immutable
 data class FolderRowUi(val id: String, val name: String, val count: Int)
 
+/** The screens behind Archive → Looking back, in row order. */
+enum class LookingBack { YearInCovers }
+
 sealed interface ArchiveUiState {
     data object Loading : ArchiveUiState
     data object Error : ArchiveUiState
@@ -92,6 +95,8 @@ sealed interface ArchiveUiState {
         val pinned: List<EntryCardUi>,
         val folders: List<FolderRowUi>,
         val onThisDay: List<OnThisDayUi>,
+        /** Looking back rows that have something to show (#156). */
+        val lookingBack: Set<LookingBack> = emptySet(),
     ) : ArchiveUiState
 }
 
@@ -113,11 +118,15 @@ class ArchiveViewModel @Inject constructor(
         entries.observeEntries(EntrySort.EXPERIENCED_ON),
         deletion.hidden,
     ) { pinned, summaries, all, hidden ->
+        val visible = all.filterNot { it.id in hidden }
         ArchiveUiState.Ready(
             pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
             folders = summaries.map(FolderSummary::toRow),
-            onThisDay = OnThisDay.select(all.filterNot { it.id in hidden }, today)
+            onThisDay = OnThisDay.select(visible, today)
                 .map { OnThisDayUi(images.cardFor(it), OnThisDay.ago(it.experiencedOn, today)) },
+            lookingBack = buildSet {
+                if (visible.isNotEmpty()) add(LookingBack.YearInCovers)
+            },
         ) as ArchiveUiState
     }
         .catch { emit(ArchiveUiState.Error) }
@@ -136,11 +145,12 @@ private fun FolderSummary.toRow() = FolderRowUi(folder.id, folder.name, entryCou
 fun ArchiveRoute(
     onOpenEntry: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
+    onLookBack: (LookingBack) -> Unit,
     viewModel: ArchiveViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
-    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true })
+    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true }, onLookBack = onLookBack)
     if (naming) {
         FolderNameDialog(
             title = stringResource(R.string.folder_name_title_new),
@@ -159,6 +169,7 @@ fun ArchiveScreen(
     onOpenFolder: (String) -> Unit,
     onNewFolder: () -> Unit,
     modifier: Modifier = Modifier,
+    onLookBack: (LookingBack) -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     Column(
@@ -209,6 +220,15 @@ fun ArchiveScreen(
                 if (state.onThisDay.isNotEmpty()) {
                     SectionRow(stringResource(R.string.archive_on_this_day))
                     state.onThisDay.forEach { item -> OnThisDayRow(item, onClick = { onOpenEntry(item.entry.id) }) }
+                }
+
+                if (state.lookingBack.isNotEmpty()) {
+                    SectionRow(stringResource(R.string.archive_looking_back))
+                    LookingBack.entries.filter { it in state.lookingBack }.forEach { kind ->
+                        when (kind) {
+                            LookingBack.YearInCovers -> LookingBackRow(CommunisIcons.Grid, stringResource(R.string.year_in_covers)) { onLookBack(kind) }
+                        }
+                    }
                 }
             }
         }
@@ -314,6 +334,7 @@ private fun previewState(): ArchiveUiState.Ready {
             OnThisDayUi(cards.first(), OnThisDay.Ago.Years(1)),
             OnThisDayUi(cards.last(), OnThisDay.Ago.Months(3)),
         ),
+        lookingBack = LookingBack.entries.toSet(),
     )
 }
 

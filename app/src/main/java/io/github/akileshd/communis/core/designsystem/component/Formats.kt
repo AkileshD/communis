@@ -43,6 +43,13 @@ fun rememberShortDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter(
 @Composable
 fun rememberLongDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter("EEEEdMMMMyyyy")
 
+/** "December": a month on its own, as this language writes it standing alone. */
+@Composable
+fun rememberMonthFormatter(): DateTimeFormatter {
+    val locale = currentLocale()
+    return remember(locale) { DateTimeFormatter.ofPattern("LLLL", locale) }
+}
+
 /** "1,086 words". */
 @Composable
 fun wordCountText(count: Int): String {
