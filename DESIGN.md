@@ -83,7 +83,7 @@ Marigold is used for: the (+), the active tab tick, "See all", dates on the entr
 | Highlight | Literata 400, centred | 18/28 | Ink |
 Layouts must hold at 200% font scale.
 
-**Icons:** one custom set (`core/designsystem/icon`), 24 viewport, 20 live area, 1.5 stroke, square caps, miter joins, no fills (except the "more" dots). Drawn at 22 dp in 48 dp targets, labels from `strings.xml`. Set: Home, Search, Archive, Profile, Plus (2.25 stroke in the (+)), Back, Pin, More, Pencil, Calendar, plus Close and Arrow in the same style; Check, Folder, Trash, Sun, Moon (#102, #103); Mic, Play, Pause, Marker (Round 1); Image, Camera, Brush, Eraser, Undo, Redo, Quote (Round 2). No Material icons.
+**Icons:** one custom set (`core/designsystem/icon`), 24 viewport, 20 live area, 1.5 stroke, square caps, miter joins, no fills (except the "more" dots). Drawn at 22 dp in 48 dp targets, labels from `strings.xml`. Set: Home, Search, Archive, Profile, Plus (2.25 stroke in the (+)), Back, Pin, More, Pencil, Calendar, plus Close and Arrow in the same style; Check, Folder, Trash, Sun, Moon (#102, #103); Mic, Play, Pause, Marker (Round 1); Image, Camera, Brush, Eraser, Undo, Redo, Quote (Round 2); Grid, Shuffle, ThenNow, Letter, Page (Round 3). No Material icons.
 
 **Bottom bar:** Night, 1 dp Hairline on top, no labels. Inactive Faint; active Ink with a 12×2 dp Marigold tick 5 dp below the icon (no pill, no ripple blob). The (+) is a 56×40 dp Marigold rounded rectangle (12 dp corners) with an On-accent plus.
 

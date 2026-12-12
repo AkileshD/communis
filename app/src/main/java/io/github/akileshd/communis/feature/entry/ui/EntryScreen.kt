@@ -80,6 +80,8 @@ import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.Markdown
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.akileshd.communis.feature.export.ui.ExportPdf
+import io.github.akileshd.communis.feature.export.ui.ExportViewModel
 import io.github.akileshd.communis.feature.voice.ui.VoiceActions
 import io.github.akileshd.communis.feature.voice.ui.VoiceBlock
 import io.github.akileshd.communis.feature.voice.ui.VoiceUiState
@@ -94,6 +96,7 @@ fun EntryRoute(
     onQuoteCard: (String) -> Unit,
     viewModel: EntryViewModel = hiltViewModel(),
     voice: VoiceViewModel = hiltViewModel(),
+    export: ExportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceState by voice.uiState.collectAsStateWithLifecycle()
@@ -111,6 +114,7 @@ fun EntryRoute(
         onTogglePin = viewModel::togglePin,
         onAddToFolder = actions::addToFolder,
         onQuoteCard = onQuoteCard,
+        onSavePdf = export::ask,
         onDelete = { id, title ->
             actions.delete(id, title)
             onBack()
@@ -118,6 +122,7 @@ fun EntryRoute(
         voice = voiceState,
         voiceActions = VoiceActions.of(voice),
     )
+    if (ready != null) ExportPdf(ready.id, ready.title, ready.experiencedOn, export)
 }
 
 /**
@@ -134,6 +139,7 @@ fun EntryScreen(
     modifier: Modifier = Modifier,
     onAddToFolder: (String) -> Unit = {},
     onQuoteCard: (String) -> Unit = {},
+    onSavePdf: () -> Unit = {},
     onDelete: (String, String?) -> Unit = { _, _ -> },
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
@@ -157,7 +163,7 @@ fun EntryScreen(
                 Body(state, voice, voiceActions)
             }
         }
-        Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onQuoteCard, onDelete)
+        Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onQuoteCard, onSavePdf, onDelete)
     }
 }
 
@@ -326,6 +332,7 @@ private fun Controls(
     onTogglePin: () -> Unit,
     onAddToFolder: (String) -> Unit,
     onQuoteCard: (String) -> Unit,
+    onSavePdf: () -> Unit,
     onDelete: (String, String?) -> Unit,
 ) {
     val sizes = CommunisTheme.sizes
@@ -366,6 +373,10 @@ private fun Controls(
                             onQuoteCard(state.id)
                         })
                     }
+                    CommunisMenuItem(CommunisIcons.Page, stringResource(R.string.pdf_title), onClick = {
+                        menuOpen = false
+                        onSavePdf()
+                    })
                     CommunisMenuItem(CommunisIcons.Trash, stringResource(R.string.action_delete), destructive = true, onClick = {
                         menuOpen = false
                         onDelete(state.id, state.title)

@@ -354,4 +354,12 @@
     <string name="letter_opens_on">Opens %1$s</string>
     <string name="letter_arrived">A letter from you</string>
     <string name="letter_written_on">Written %1$s</string>
+    <string name="pdf_title">Save as PDF</string>
+    <string name="pdf_not_encrypted">This file isn\'t encrypted. Anyone who can open it can read it.</string>
+    <string name="pdf_choose">Choose where to save</string>
+    <string name="pdf_saving">Saving…</string>
+    <string name="pdf_saved">Saved.</string>
+    <string name="pdf_failed">Couldn\'t save the PDF.</string>
+    <string name="pdf_close">Close</string>
+    <string name="pdf_voice_note">Voice note, %1$s</string>
 </resources>

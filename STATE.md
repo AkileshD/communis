@@ -2,9 +2,15 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-12 · **Phase:** Round 2 Images **done** (DECISIONS.md #135–153), checked on the S25; the owner's hands-on items are open. Next: Round 3 Looking back
+**Last updated:** 2026-12-12 · **Phase:** Round 3 Looking back (DECISIONS.md #154–162): all five features built and committed; not run on the phone yet. Round 2 done, its hands-on items still open
 
 ## Done
+- **Round 3 Looking back** (`DECISIONS.md` #131, #154–#162), one commit per part:
+  - **Year in covers**, **Shuffle a memory**, **Then and now**: Archive → Looking back; a row shows only when it has something. Rules are pure and tested (`YearInCovers`, `Memories`, `ThenAndNow`).
+  - **A letter to later:** schema **v6** (`MIGRATION_5_6`: `entries.opensOn`, `entries.letterReadAt`, `drafts.opensOn`); out of every list and folder count until its date, found by search; then at the top of Archive until the day after it was opened.
+  - **PDF of one entry:** More → Save as PDF; `PdfDocument`, straight to the picked file.
+  - **On the Mac:** 362 unit tests, lint clean, all builds green, no new dependencies. Release APK 5,915,246 → 5,959,978 bytes (+44,732).
+  - **Written, not run yet:** migration 5→6, `LetterTest`, `EntryPdfWriterTest` (instrumented).
 - **Round 2 parts 2–4: camera, drawing, quote card** (`DECISIONS.md` #141–#144, #149–#152; commits 6d943d9, 600c859, 83b6521):
   - **Camera:** system camera app through the one `FileProvider` (`cacheDir/camera/` only), inline from the add sheet or as the cover ("Take a photo"); draft, target and cursor survive process death; temp file deleted in every outcome, leftovers swept after 1 h. Manifest check allows exactly this provider (plus AndroidX Startup's) and one `<queries>` entry; proven to fail on CAMERA, exported provider, second provider, extra path, wider path, other query, INTERNET, then reverted.
   - **Drawing:** blank page, on an inline image, on the cover; strict `CMDR` codec, splitting eraser, 100-step undo/redo, quadratic smoothing, `ON_STOP` commit, render through the pipeline, Edit / Remove drawing, sweep of unused drawings and strokes files.
@@ -102,7 +108,8 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Next
 1. Fix whatever the owner's hands-on checks find (Round 2 above, share checks from Phase 4).
-2. **Round 3 Looking back** (all in Archive, #131): Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF. The letter shows up as an entry in Archive on its date (#154); the PDF covers one entry (#155).
+2. Round 3 on the S25: the whole instrumented suite, then each screen in dark and light, at font 1.0 and 200%, a letter arriving, a PDF saved and opened.
+3. **Round 4 Details row** (#132). Open #46 (stamp set) and #47 (linked entries) need answers first.
 
 ## Blockers / notes
 - Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
