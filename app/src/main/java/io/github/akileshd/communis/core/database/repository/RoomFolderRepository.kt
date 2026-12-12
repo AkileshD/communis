@@ -34,6 +34,9 @@ class RoomFolderRepository @Inject constructor(
             list.map { FolderSummary(it.toDomain(), byId[it.id] ?: 0) }
         }
 
+    override fun observeMembers(): Flow<Map<String, Set<String>>> =
+        folders.observeAllRefs().map { refs -> refs.groupBy({ it.folderId }, { it.entryId }).mapValues { it.value.toSet() } }
+
     override fun observeFolder(id: String): Flow<Folder?> = folders.observeById(id).map { it?.toDomain() }
 
     override fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>> =

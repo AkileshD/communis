@@ -17,6 +17,8 @@ import io.github.akileshd.communis.core.designsystem.motion.CoverTransitions
 import io.github.akileshd.communis.core.designsystem.motion.ProvideDestinationScope
 import io.github.akileshd.communis.feature.archive.ui.ArchiveRoute as ArchiveDestination
 import io.github.akileshd.communis.feature.archive.ui.LookingBack
+import io.github.akileshd.communis.feature.archive.ui.MemoryRoute as MemoryDestination
+import io.github.akileshd.communis.feature.archive.ui.ThenAndNowRoute as ThenAndNowDestination
 import io.github.akileshd.communis.feature.archive.ui.YearInCoversRoute as YearInCoversDestination
 import io.github.akileshd.communis.feature.editor.ui.EditorRoute as EditorDestination
 import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestination
@@ -87,6 +89,8 @@ fun CommunisNavHost(
                             navController.navigate(
                                 when (kind) {
                                     LookingBack.YearInCovers -> YearInCoversRoute
+                                    LookingBack.Memory -> MemoryRoute
+                                    LookingBack.ThenAndNow -> ThenAndNowRoute
                                 },
                             )
                         },
@@ -107,6 +111,22 @@ fun CommunisNavHost(
             ) {
                 ProvideDestinationScope {
                     YearInCoversDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
+            composable<MemoryRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    MemoryDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
+            composable<ThenAndNowRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    ThenAndNowDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
                 }
             }
             composable<ProfileRoute> { ProfileScreenRoute() }

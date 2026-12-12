@@ -245,6 +245,7 @@ private class FakeFolders : FolderRepository {
     private val folders = MutableStateFlow(listOf(Folder("f1", "Anime", T0, 0), Folder("f2", "Films", T0, 1)))
     override fun observeFolders(): Flow<List<Folder>> = folders
     override fun observeFolderSummaries(): Flow<List<FolderSummary>> = emptyFlow()
+    override fun observeMembers(): Flow<Map<String, Set<String>>> = emptyFlow()
     override fun observeFolder(id: String): Flow<Folder?> = emptyFlow()
     override fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>> = emptyFlow()
     override suspend fun create(name: String): FolderNameResult = error("not used")

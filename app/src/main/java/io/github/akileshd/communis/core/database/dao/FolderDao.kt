@@ -26,6 +26,9 @@ interface FolderDao {
     @Query("SELECT folderId, COUNT(*) AS count FROM entry_folder_cross_ref GROUP BY folderId")
     fun observeCounts(): Flow<List<FolderCount>>
 
+    @Query("SELECT * FROM entry_folder_cross_ref")
+    fun observeAllRefs(): Flow<List<EntryFolderCrossRef>>
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM folders")
     suspend fun maxSortOrder(): Int
 

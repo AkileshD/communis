@@ -335,4 +335,12 @@
     <string name="year_no_earlier">No earlier year</string>
     <string name="year_no_later">No later year</string>
     <string name="year_cover_a11y">%1$s, %2$s</string>
+    <string name="memory_shuffle">Shuffle a memory</string>
+    <string name="memory_another">Another</string>
+    <string name="memory_empty">Nothing is old enough yet. Come back in a month.</string>
+    <string name="then_and_now">Then and now</string>
+    <string name="then_and_now_empty">Nothing to compare yet.</string>
+    <string name="then_and_now_folder">In %1$s</string>
+    <string name="then_label">Then</string>
+    <string name="now_label">Now</string>
 </resources>

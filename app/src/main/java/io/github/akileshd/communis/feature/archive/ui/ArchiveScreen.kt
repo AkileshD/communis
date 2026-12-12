@@ -60,7 +60,9 @@ import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
 import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.FolderSummary
+import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.domain.model.OnThisDay
+import io.github.akileshd.communis.domain.model.ThenAndNow
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
@@ -84,7 +86,7 @@ data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
 data class FolderRowUi(val id: String, val name: String, val count: Int)
 
 /** The screens behind Archive → Looking back, in row order. */
-enum class LookingBack { YearInCovers }
+enum class LookingBack { YearInCovers, Memory, ThenAndNow }
 
 sealed interface ArchiveUiState {
     data object Loading : ArchiveUiState
@@ -116,8 +118,9 @@ class ArchiveViewModel @Inject constructor(
         entries.observePinned(),
         folders.observeFolderSummaries(),
         entries.observeEntries(EntrySort.EXPERIENCED_ON),
+        folders.observeMembers(),
         deletion.hidden,
-    ) { pinned, summaries, all, hidden ->
+    ) { pinned, summaries, all, members, hidden ->
         val visible = all.filterNot { it.id in hidden }
         ArchiveUiState.Ready(
             pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
@@ -126,6 +129,8 @@ class ArchiveViewModel @Inject constructor(
                 .map { OnThisDayUi(images.cardFor(it), OnThisDay.ago(it.experiencedOn, today)) },
             lookingBack = buildSet {
                 if (visible.isNotEmpty()) add(LookingBack.YearInCovers)
+                if (Memories.pool(visible, today).isNotEmpty()) add(LookingBack.Memory)
+                if (ThenAndNow.pairs(visible, summaries.map { it.folder }, members).isNotEmpty()) add(LookingBack.ThenAndNow)
             },
         ) as ArchiveUiState
     }
@@ -227,6 +232,8 @@ fun ArchiveScreen(
                     LookingBack.entries.filter { it in state.lookingBack }.forEach { kind ->
                         when (kind) {
                             LookingBack.YearInCovers -> LookingBackRow(CommunisIcons.Grid, stringResource(R.string.year_in_covers)) { onLookBack(kind) }
+                            LookingBack.Memory -> LookingBackRow(CommunisIcons.Shuffle, stringResource(R.string.memory_shuffle)) { onLookBack(kind) }
+                            LookingBack.ThenAndNow -> LookingBackRow(CommunisIcons.ThenNow, stringResource(R.string.then_and_now)) { onLookBack(kind) }
                         }
                     }
                 }
@@ -290,10 +297,7 @@ private fun FolderRow(folder: FolderRowUi, onClick: () -> Unit) {
 private fun OnThisDayRow(item: OnThisDayUi, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val format = rememberDateFormatter()
-    val ago = when (val a = item.ago) {
-        is OnThisDay.Ago.Years -> pluralStringResource(R.plurals.ago_years, a.n, a.n)
-        is OnThisDay.Ago.Months -> pluralStringResource(R.plurals.ago_months, a.n, a.n)
-    }
+    val ago = agoLabel(item.ago)
     Row(
         modifier = Modifier
             .fillMaxWidth()
