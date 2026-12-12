@@ -37,6 +37,8 @@ data class SearchResult(
      * [SearchExcerpt.MATCH_START] / [SearchExcerpt.MATCH_END]. Null for filter-only searches.
      */
     val excerpt: String?,
+    /** Set only for a letter still waiting (#160): search finds it and says when it opens. */
+    val opensOn: LocalDate? = null,
 )
 
 /** Exactly what the search queries bind, derived from the user's text and filters. */

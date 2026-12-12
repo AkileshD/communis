@@ -13,26 +13,35 @@ import io.github.akileshd.communis.domain.model.FolderMembershipResult
 import io.github.akileshd.communis.domain.model.FolderNameResult
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 class RoomFolderRepository @Inject constructor(
     private val db: CommunisDatabase,
     private val clock: Clock,
     private val ids: IdGenerator,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : FolderRepository {
     private val folders = db.folderDao()
     private val entries = db.entryDao()
 
     override fun observeFolders(): Flow<List<Folder>> = folders.observeAll().map { list -> list.map { it.toDomain() } }
 
-    override fun observeFolderSummaries(): Flow<List<FolderSummary>> =
-        combine(folders.observeAll(), folders.observeCounts()) { list, counts ->
-            val byId = counts.associate { it.folderId to it.count }
-            list.map { FolderSummary(it.toDomain(), byId[it.id] ?: 0) }
-        }
+    override fun observeFolderSummaries(): Flow<List<FolderSummary>> = flow {
+        // Today is read when the list starts being shown, so a letter appears on its day (#160).
+        val today = clock.instant().atZone(zone).toLocalDate()
+        emitAll(
+            combine(folders.observeAll(), folders.observeCounts(today)) { list, counts ->
+                val byId = counts.associate { it.folderId to it.count }
+                list.map { FolderSummary(it.toDomain(), byId[it.id] ?: 0) }
+            },
+        )
+    }
 
     override fun observeMembers(): Flow<Map<String, Set<String>>> =
         folders.observeAllRefs().map { refs -> refs.groupBy({ it.folderId }, { it.entryId }).mapValues { it.value.toSet() } }

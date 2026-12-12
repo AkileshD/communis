@@ -343,4 +343,15 @@
     <string name="then_and_now_folder">In %1$s</string>
     <string name="then_label">Then</string>
     <string name="now_label">Now</string>
+    <string name="letters">Letters</string>
+    <string name="letters_empty">Write something for a later you. It stays out of the way until its date.</string>
+    <plurals name="letters_waiting">
+        <item quantity="one">%1$d letter waiting. It opens on %2$s.</item>
+        <item quantity="other">%1$d letters waiting. The next one opens on %2$s.</item>
+    </plurals>
+    <string name="letter_write">Write a letter</string>
+    <string name="letter_title_hint">A letter to later</string>
+    <string name="letter_opens_on">Opens %1$s</string>
+    <string name="letter_arrived">A letter from you</string>
+    <string name="letter_written_on">Written %1$s</string>
 </resources>

@@ -15,6 +15,8 @@ data class Draft(
     val updatedAt: Instant,
     /** A cover chosen before saving (share, paste, web; DECISIONS.md #111), or null. */
     val cover: DraftCover? = null,
+    /** The date of a letter being written (#160). */
+    val opensOn: LocalDate? = null,
 )
 
 /** An imported image waiting on a draft to become the entry's cover. */
@@ -27,6 +29,7 @@ data class DraftContent(
     val body: String,
     val experiencedOn: LocalDate,
     val cover: DraftCover? = null,
+    val opensOn: LocalDate? = null,
 ) {
     /** A draft with no title, no body text and no cover is never stored. */
     val isBlank: Boolean get() = title.isNullOrBlank() && body.isBlank() && cover == null

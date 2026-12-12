@@ -18,11 +18,12 @@ data object ArchiveRoute
 data object ProfileRoute
 
 /**
+ * [letter]: a new letter to later (#160).
  * New entry (all null), edit [entryId], or resume draft [draftId]. [shareKey]: a new entry for a
  * shared image waiting in PendingShareHolder under that key (in memory only; never a path).
  */
 @Serializable
-data class EditorRoute(val entryId: String? = null, val draftId: String? = null, val shareKey: String? = null)
+data class EditorRoute(val entryId: String? = null, val draftId: String? = null, val shareKey: String? = null, val letter: Boolean = false)
 
 @Serializable
 data class EntryRoute(val entryId: String)

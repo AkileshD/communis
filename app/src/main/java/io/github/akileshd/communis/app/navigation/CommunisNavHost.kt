@@ -85,6 +85,7 @@ fun CommunisNavHost(
                     ArchiveDestination(
                         onOpenEntry = openEntry,
                         onOpenFolder = { id -> navController.navigate(FolderRoute(id)) },
+                        onWriteLetter = { navController.navigate(EditorRoute(letter = true)) },
                         onLookBack = { kind ->
                             navController.navigate(
                                 when (kind) {

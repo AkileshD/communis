@@ -15,6 +15,7 @@ import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.SearchResult
+import java.time.LocalDate
 
 internal fun EntryEntity.toDomain() = Entry(
     id = id,
@@ -29,6 +30,8 @@ internal fun EntryEntity.toDomain() = Entry(
     updatedAt = updatedAt,
     pinned = pinned,
     pinnedAt = pinnedAt,
+    opensOn = opensOn,
+    letterReadAt = letterReadAt,
 )
 
 internal fun FolderEntity.toDomain() = Folder(id = id, name = name, createdAt = createdAt, sortOrder = sortOrder)
@@ -52,9 +55,10 @@ internal fun DraftEntity.toDomain() = Draft(
     createdAt = createdAt,
     updatedAt = updatedAt,
     cover = coverImageId?.let { DraftCover(it, coverAccentColor) },
+    opensOn = opensOn,
 )
 
-internal fun SearchRow.toDomain() = SearchResult(
+internal fun SearchRow.toDomain(today: LocalDate) = SearchResult(
     id = id,
     title = title,
     bodyPrefix = bodyPrefix,
@@ -64,6 +68,7 @@ internal fun SearchRow.toDomain() = SearchResult(
     experiencedOn = experiencedOn,
     pinned = pinned,
     excerpt = excerpt,
+    opensOn = opensOn?.takeIf { it > today },
 )
 
 internal fun AudioRefEntity.toDomain() = AudioRef(

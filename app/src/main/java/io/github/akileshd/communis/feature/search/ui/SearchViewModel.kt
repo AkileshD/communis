@@ -49,6 +49,8 @@ data class SearchResultUi(
     val cover: CoverUi,
     /** One line of body text; with a text query, matches are wrapped in SearchExcerpt markers. */
     val excerpt: String,
+    /** A letter still waiting (#160). */
+    val opensOn: LocalDate? = null,
 )
 
 @Immutable
@@ -162,6 +164,7 @@ class SearchViewModel @Inject constructor(
             pinned = pinned,
             cover = images.coverFor(this),
             excerpt = excerpt ?: plainExcerpt(title, bodyPrefix),
+            opensOn = opensOn,
         )
     }
 

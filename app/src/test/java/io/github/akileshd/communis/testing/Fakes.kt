@@ -27,6 +27,7 @@ import io.github.akileshd.communis.domain.model.SaveDraftResult
 import io.github.akileshd.communis.domain.model.SearchQuery
 import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
+import io.github.akileshd.communis.domain.model.WaitingLetters
 import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
@@ -56,14 +57,28 @@ class FakeEntryRepository : EntryRepository {
 
     fun put(e: Entry) = entries.update { it + (e.id to e) }
 
+    /** Lists leave out letters that open after this day (#160). */
+    var today: java.time.LocalDate = java.time.LocalDate.of(2026, 12, 8)
+    private fun Map<String, Entry>.listed() = values.filter { e -> e.opensOn.let { it == null || it <= today } }
+
+    override fun observeWaitingLetters(): Flow<WaitingLetters> = entries.map { m ->
+        m.values.mapNotNull { it.opensOn }.filter { it > today }.let { WaitingLetters(it.size, it.minOrNull()) }
+    }
+    override fun observeArrivedLetters(): Flow<List<Entry>> = entries.map { m -> m.listed().filter { it.opensOn != null && it.letterReadAt == null } }
+    override suspend fun markLetterRead(id: String): Boolean {
+        val e = entries.value[id]?.takeIf { it.opensOn != null && it.letterReadAt == null && it.opensOn.let { d -> d == null || d <= today } } ?: return false
+        put(e.copy(letterReadAt = T0))
+        return true
+    }
+
     override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = entries.map { m ->
         when (sort) {
-            EntrySort.EXPERIENCED_ON -> m.values.sortedWith(compareByDescending<Entry> { it.experiencedOn }.thenByDescending { it.createdAt })
-            EntrySort.CREATED_AT -> m.values.sortedByDescending { it.createdAt }
+            EntrySort.EXPERIENCED_ON -> m.listed().sortedWith(compareByDescending<Entry> { it.experiencedOn }.thenByDescending { it.createdAt })
+            EntrySort.CREATED_AT -> m.listed().sortedByDescending { it.createdAt }
         }
     }
 
-    override fun observePinned(): Flow<List<Entry>> = entries.map { m -> m.values.filter { it.pinned }.sortedByDescending { it.pinnedAt } }
+    override fun observePinned(): Flow<List<Entry>> = entries.map { m -> m.listed().filter { it.pinned }.sortedByDescending { it.pinnedAt } }
     override fun observeEntry(id: String): Flow<Entry?> = entries.map { it[id] }
     override fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>> = entries.map { emptyList() }
     override fun search(query: String): Flow<List<Entry>> = entries.map { emptyList() }
@@ -116,7 +131,7 @@ class FakeEntryRepository : EntryRepository {
         id = id, title = c.title, body = c.body, bodyPlain = PlainText.fromMarkdown(c.body),
         coverImageId = c.coverImageId, defaultCoverKey = c.defaultCoverKey ?: DefaultCoverKeys.forId(id),
         accentColor = c.accentColor, experiencedOn = c.experiencedOn, createdAt = T0, updatedAt = T0,
-        pinned = false, pinnedAt = null,
+        pinned = false, pinnedAt = null, opensOn = c.opensOn,
     )
 
     private inline fun <T> MutableStateFlow<T>.update(f: (T) -> T) { value = f(value) }
@@ -140,7 +155,7 @@ class FakeDraftRepository : DraftRepository {
         }
         val existing = id?.let { drafts.value[it] } ?: content.entryId?.let { getForEntry(it) }
         val now = T0.plusSeconds(++clock)
-        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now, content.cover)
+        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now, content.cover, content.opensOn)
         drafts.value = drafts.value + (d.id to d)
         return SaveDraftResult.Saved(d)
     }

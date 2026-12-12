@@ -48,6 +48,7 @@ class RoomDraftRepository @Inject constructor(
             updatedAt = now,
             coverImageId = content.cover?.imageId,
             coverAccentColor = content.cover?.accentColor,
+            opensOn = content.opensOn,
         )
         drafts.upsert(entity)
         indexing.replaceDraftRefs(entity.id, indexing.owned(content.body))

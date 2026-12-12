@@ -44,7 +44,7 @@ class EntryViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(id: String) = EntryViewModel(SavedStateHandle(mapOf(EntryViewModel.ARG_ENTRY_ID to id)), entries, refs, FakeImageStore(refs))
+    private fun vm(id: String) = EntryViewModel(SavedStateHandle(mapOf(EntryViewModel.ARG_ENTRY_ID to id)), entries, refs, FakeImageStore(refs), java.time.Clock.fixed(T0, java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC)
 
     @Test fun imageEntryGetsRatioHighlightWordsAndADarkField() = runTest(dispatcher) {
         val imageId = "00000000-0000-4000-8000-000000000001"
@@ -85,6 +85,20 @@ class EntryViewModelTest {
         assertEquals(setOf(known), s.images.keys)
         assertEquals(600f / 900f, s.images.getValue(known).aspect, 0.001f)
         assertEquals(3, s.blocks.size)
+    }
+
+    @Test fun openingALetterOnItsDayMarksItReadAndBeforeItOnlySaysWhenItOpens() = runTest(dispatcher) {
+        val day = LocalDate.of(2026, 12, 8)
+        val arrived = entries.create(EntryContent("Now", "b", day, opensOn = day))
+        val waiting = entries.create(EntryContent("Later", "b", day, opensOn = day.plusDays(1)))
+        listOf(arrived, waiting).forEach { e ->
+            val vm = vm(e.id)
+            backgroundScope.launch { vm.uiState.collect {} }
+            advanceUntilIdle()
+            assertEquals(if (e === waiting) day.plusDays(1) else null, (vm.uiState.value as EntryUiState.Ready).opensOn)
+        }
+        assertTrue(entries.getEntry(arrived.id)?.letterReadAt != null)
+        assertNull(entries.getEntry(waiting.id)?.letterReadAt)
     }
 
     @Test fun defaultCoverUsesPaletteDeepAndNoHighlight() = runTest(dispatcher) {

@@ -56,6 +56,7 @@ import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
 import io.github.akileshd.communis.core.storage.toUi
 import io.github.akileshd.communis.domain.model.ImageLayout
 import io.github.akileshd.communis.domain.model.ImageLimit
+import io.github.akileshd.communis.domain.model.Letter
 import io.github.akileshd.communis.domain.model.ImageToken
 import io.github.akileshd.communis.domain.model.DrawLimits
 import io.github.akileshd.communis.domain.model.DrawPage
@@ -96,6 +97,9 @@ data class EditorUiState(
     /** Shared audio being transcoded (0..1); null when none (#124). */
     val audioImportProgress: Float? = null,
     val experiencedOn: LocalDate,
+    /** A letter to later (#160): the date it opens; null for an ordinary entry. */
+    val opensOn: LocalDate? = null,
+    val today: LocalDate = experiencedOn,
     /** A draft is stored for this editor session (enables "Discard draft"). */
     val hasDraft: Boolean = false,
     /** Editing an entry that has a cover image: the sheet offers "Keep". */
@@ -121,9 +125,14 @@ data class EditorUiState(
     val error: EditorError? = null,
     /** One-shot: navigate to this entry, then call [EditorViewModel.onNavigated]. */
     val savedEntryId: String? = null,
+    /** What was saved is a letter that waits: go back instead of showing it. */
+    val savedLetter: Boolean = false,
     /** One-shot: the draft was discarded; leave the editor. */
     val closed: Boolean = false,
 ) {
+    /** The "Opens …" chip shows while the letter still waits; one that has arrived is edited like any entry. */
+    val letterDate: LocalDate? get() = opensOn?.takeIf { Letter.isWaiting(it, today) }
+
     val canSave: Boolean get() = !isLoading && !isSaving && audioImportProgress == null && (title.isNotBlank() || body.text.isNotBlank())
 
     /** The body split into text pieces and voice notes, for the editor's fields and blocks. */
@@ -240,6 +249,12 @@ class EditorViewModel @Inject constructor(
                 body = TextFieldValue(body, TextRange(end)),
                 activePiece = pieces.lastIndex,
                 experiencedOn = draft?.experiencedOn ?: entry?.experiencedOn ?: it.experiencedOn,
+                opensOn = when {
+                    draft != null -> draft.opensOn
+                    entry != null -> entry.opensOn
+                    savedStateHandle.get<Boolean>(ARG_LETTER) == true -> Letter.defaultDate(it.today)
+                    else -> null
+                },
                 hasDraft = draft != null,
                 hasCoverImage = entry?.coverImageId != null,
                 cover = draft?.cover,
@@ -308,6 +323,11 @@ class EditorViewModel @Inject constructor(
 
     fun onDateChange(date: LocalDate) = edit { it.copy(experiencedOn = date) }
 
+    /** A letter can only open on a later day. */
+    fun onOpensOnChange(date: LocalDate) {
+        if (_uiState.value.letterDate != null && date > _uiState.value.today) edit { it.copy(opensOn = date) }
+    }
+
     /** Formatting applies inside the active text piece. */
     fun onFormat(action: FormatAction) {
         val s = _uiState.value
@@ -348,7 +368,7 @@ class EditorViewModel @Inject constructor(
         if (finished || !dirty) return
         dirty = false
         val s = _uiState.value
-        val result = drafts.save(draftId, DraftContent(entryId, s.title, s.body.text, s.experiencedOn, s.cover))
+        val result = drafts.save(draftId, DraftContent(entryId, s.title, s.body.text, s.experiencedOn, s.cover, s.opensOn))
         when (result) {
             is SaveDraftResult.Saved -> {
                 draftId = result.draft.id
@@ -387,12 +407,12 @@ class EditorViewModel @Inject constructor(
             writes.withLock {
                 val s = _uiState.value
                 val result = saveEntry(
-                    SaveRequest(entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice, s.cover),
+                    SaveRequest(entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice, s.cover, s.opensOn),
                 )
                 if (result is SaveEntryResult.Saved) {
                     finished = true
                     dirty = false
-                    _uiState.update { it.copy(isSaving = false, savedEntryId = result.entryId, hasDraft = false) }
+                    _uiState.update { it.copy(isSaving = false, savedEntryId = result.entryId, savedLetter = it.letterDate != null, hasDraft = false) }
                 } else {
                     _uiState.update { it.copy(isSaving = false, error = result.toError()) }
                 }
@@ -860,6 +880,7 @@ class EditorViewModel @Inject constructor(
         const val ARG_ENTRY_ID = "entryId"
         const val ARG_DRAFT_ID = "draftId"
         const val ARG_SHARE_KEY = "shareKey"
+        const val ARG_LETTER = "letter"
         private const val KEY_EDITOR = "editorKey"
         private const val KEY_CAPTURE = "capture"
         private const val KEY_CAPTURE_TARGET = "captureTarget"
