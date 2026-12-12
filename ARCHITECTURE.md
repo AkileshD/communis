@@ -20,7 +20,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  └─ common/        result types, dispatchers, time utils
 ├─ feature/
 │  ├─ home/          Home (Recent, Pinned, Keep writing), See all list
-│  ├─ archive/       Archive tab: Pinned, Folders, On this day
+│  ├─ archive/       Archive tab: letters that opened, Pinned, Folders, On this day, Looking back (year in covers, shuffle, then and now; #156–159), Letters (#160)
 │  ├─ editor/        create/edit entry, draft autosave, save flow, image choice
 │  │  └─ images/      inline images in the editor: add sheet, layout chip row, caption, move/remove (#136–138)
 │  ├─ voice/         recorder, player, waveform, markers UI, voice block (Round 1, #122–126)
@@ -34,7 +34,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ keyloss/       shown when the DB key can't be recovered (#55)
 │  ├─ drawing/       full-screen drawing screen, shown inside the editor's destination: pointer input + Canvas, tools, undo/redo, save (#142, #143, #150); the maths is in domain/drawing, the renderer in core/storage/drawing
 │  ├─ quotecard/     full-screen quote card, three variants (#144)
-│  ├─ (later) R3: looking-back screens inside archive/; PDF export in backup/ or its own export/
+│  ├─ export/        PDF of one entry: dialog, page flow, PdfDocument writer (#161)
 │  └─ (later) R4: details row inside editor/; stamps/links in domain/
 └─ domain/          models + use cases shared across features
 ```
@@ -55,6 +55,8 @@ Entry
   updatedAt: Instant
   pinned: Boolean                   // the only "favourite" concept; no separate flag
   pinnedAt: Instant?                // order of pinned items
+  opensOn: LocalDate?               // v6 (migration 5→6, tested): a letter to later; left out of every list but search until that date (#160)
+  letterReadAt: Instant?            // v6: first opened on or after opensOn; it leaves the top of Archive after that day
 
 Draft                               // schema v2 (migration 1→2, tested); v3 adds the cover (migration 2→3, tested)
   id: String (UUID)
@@ -64,6 +66,7 @@ Draft                               // schema v2 (migration 1→2, tested); v3 a
   experiencedOn: LocalDate
   coverImageId: String?             // v3: a cover chosen before saving (share, paste, web); FK image_refs SET NULL
   coverAccentColor: Int?            // v3: its accent, computed at import
+  opensOn: LocalDate?               // v6: the letter's date, kept while writing
   createdAt, updatedAt: Instant
 
 Folder
@@ -118,6 +121,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 - **Image ownership (#139):** the image cross-refs name every image the body uses: inline images directly, and for a drawing token its render and base. Covers are owned by `coverImageId`. An image ref is deleted only when no cover, no image cross-ref and no drawing (render or base) names it. Deleting an entry cascades its cross-refs; its images, drawings and strokes files are removed after the undo window (#100).
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
 - **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
+- **Waiting letters (#160):** every list query takes today's local date and leaves out `opensOn > today`; the repository reads the date each time a list starts being observed. Only `search`, `getEntry`/`observeEntry` and the letters queries see them.
 - **On this day** (Archive): entries whose `experiencedOn` has today's day-of-month in an earlier month or year (day 29–31 in shorter months: open #32, proposed "skip").
 - Delete: hard delete vs soft delete with undo/trash is open. Deleting an entry must also delete its unreferenced image files.
 - Dates stored as epoch values via TypeConverters; time zone handling: `experiencedOn` is a local date, no zone.
@@ -205,6 +209,9 @@ communis can **receive** ~~one image~~ one image or one audio file (#124) from o
 - **Audio (#124):** a shared `audio/*` file goes through the same copy and hand-off; the app opens a **new entry** whose body starts with the voice note, after `AppAudioStore` has transcoded it (above). The MIME claim only picks the route; the bytes decide whether it is accepted.
 - **Import:** the editor runs the normal pipeline on the pending file (magic bytes, pixel limit, downscale, EXIF orientation, re-encode, metadata dropped) with `ImageRef.source = DEVICE`, and deletes the pending file on success, failure and discard. The cover is stored on the draft (schema v3) so "Keep writing" keeps it. Cold start deletes leftover files in `cacheDir/import` older than the process start.
 - **Paste:** the cover sheet shows "Paste image" only when the clipboard's description has an `image/*` type (reading only the description avoids Android's paste toast); the clip data is read on tap. The editor body accepts images from paste or the keyboard (`Modifier.contentReceiver`); ~~an image becomes the cover after asking if one is already set~~ → it becomes an **inline image at the cursor** (#140). Both use the same URI rules and pipeline.
+
+## PDF export (#161)
+One entry → `PdfDocument` (A4, bundled fonts) → the file the user picked with `ACTION_CREATE_DOCUMENT`. The bytes go straight to that URI; no temp file. No permission, no provider. The PDF is plain: the dialog says so before the picker opens. It is the only way readable content leaves the app's storage; backups stay encrypted.
 
 ## Permissions (#122)
 - The app's **only runtime permission is `RECORD_AUDIO`**, for voice notes. It is requested **only on the first tap of record**, never at start-up. Denied → one calm line with a button to the app's system settings; no repeated prompts.

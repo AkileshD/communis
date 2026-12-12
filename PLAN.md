@@ -40,12 +40,12 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
   5. **Drawing:** paint on a blank page, over an inline image or over the cover; drawings **stay editable** (strokes kept), with a splitting eraser and undo/redo. The original photo is kept, so "Remove drawing" brings it back.
   6. **Camera button:** take a photo with the phone's own camera app, inline or as the cover; no camera permission.
   7. **Quote card:** your highlight set large over the cover, in three calm variants, inside the app only (nothing saved or shared).
-- **Round 3 Looking back** (all in Archive)
-  8. **Year in covers:** a calendar/grid of a year's covers.
-  9. **Memories shuffle:** a random older entry.
-  10. **Then and now:** an entry beside an older one (same title or folder).
-  11. **A letter to later:** written now, opens on a chosen date (still findable in search).
-  12. **Printable export:** a PDF saved where you choose, **only when you tap it**; the screen says it isn't encrypted.
+- **Round 3 Looking back** (all in Archive, DECISIONS.md #131, #154–161)
+  8. **Year in covers:** a year's covers by month, one year at a time.
+  9. **Memories shuffle:** a random entry at least 30 days old, with "Another".
+  10. **Then and now:** an entry beside an older one (same title, else the same folder).
+  11. **A letter to later:** written now, kept out of the lists until a chosen date, then at the top of Archive as an entry (still findable in search before).  No notification.
+  12. **Printable export:** a PDF of **one entry**, saved where you choose, **only when you tap it**; the screen says it isn't encrypted.
 - **Round 4 Details row** (per entry, one collapsed row in the editor)
   13. **Stamps or mood:** a small designed set plus your own words; never ratings.
   14. **Linked entries:** a rewatch or the next episode, so a series reads as one thread.
@@ -71,7 +71,7 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | 4 | Find | FTS search + filters (date range, folder, pinned, has photo); share into communis + paste image |
 | R1 | Voice | Voice notes (5 min, mic permission on first record, Settings switch), audio shared in (transcoded), voice markers; schema v4 |
 | R2 | Images (done 2026-12-12; owner's hands-on checks open) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
-| R3 | Looking back | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
+| R3 | Looking back (in progress) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
 | R4 | Details row | One collapsed editor row: stamps, linked entries, favourite moment, first time / again, unfinished; Comfort pile folder |
 | 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images and drawings |
 | 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |
