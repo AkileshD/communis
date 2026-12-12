@@ -2,9 +2,15 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-11 · **Phase:** Round 2 Images, in progress (DECISIONS.md #135–148). Round 1 Voice done. Part 1 of 4 (inline images) done and committed; camera, drawing and quote card next
+**Last updated:** 2026-12-12 · **Phase:** Round 2 Images (DECISIONS.md #135–152): all four parts built and committed; device tests and phone checks of parts 2–4 not run yet
 
 ## Done
+- **Round 2 parts 2–4: camera, drawing, quote card** (`DECISIONS.md` #141–#144, #149–#152; commits 6d943d9, 600c859, 83b6521):
+  - **Camera:** system camera app through the one `FileProvider` (`cacheDir/camera/` only), inline from the add sheet or as the cover ("Take a photo"); draft, target and cursor survive process death; temp file deleted in every outcome, leftovers swept after 1 h. Manifest check allows exactly this provider (plus AndroidX Startup's) and one `<queries>` entry; proven to fail on CAMERA, exported provider, second provider, extra path, wider path, other query, INTERNET, then reverted.
+  - **Drawing:** blank page, on an inline image, on the cover; strict `CMDR` codec, splitting eraser, 100-step undo/redo, quadratic smoothing, `ON_STOP` commit, render through the pipeline, Edit / Remove drawing, sweep of unused drawings and strokes files.
+  - **Quote card:** More → Quote card; cover under a tested 60% scrim, colour field, paper; works without animations and by tapping the dots.
+  - **On the Mac:** 333 unit tests, lint clean, `check assembleDebug assembleRelease assembleDebugAndroidTest` green, no new dependencies. Release APK 5,836,786 → 5,915,246 bytes (Round 2 in all: +144,056 from 5,771,190).
+  - **Written, not run yet:** `CameraCaptureTest`, `DrawingOnDeviceTest` (instrumented).
 - **Round 2 part 1: inline images** (`DECISIONS.md` #136–#140, #146–#148; docs committed first, a941479):
   - Token `[[image:<uuid>|<layout>|<caption>]]` with one tested codec (escaping, hostile input, 140-char captions); `LayoutResolver` (Auto: pair beside a neighbour, landscape → full, portrait + following paragraph → wrap alternating, else inset; groups of 2–3), `ScrapTilt`, `WrapSplit`.
   - Schema **v5** (`MIGRATION_4_5`, tested): `entry_image_cross_ref`, `draft_image_cross_ref` (RESTRICT on images) and `drawings`; `BodyIndexing` replaces `AudioIndexing` (cross-refs + `bodyPlain` with captions in one transaction); sweep and deletes respect covers, cross-refs and drawings. `ImageSource` gains CAMERA, DRAWING.
@@ -93,11 +99,8 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. **Round 2 part 2: camera** (#141): `FileProvider` (androidx.core, already on the classpath) for `cacheDir/camera/` only, `<queries>` IMAGE_CAPTURE, `uses-feature camera required=false`, temp name in `SavedStateHandle`, add sheet "Camera" + cover sheet "Take a photo", manifest check amended and proven against planted violations (CAMERA, exported provider, second provider, wider paths, INTERNET); test activity in the test APK answering IMAGE_CAPTURE.
-2. **Part 3: drawing** (#142, #143): `CMDR` strokes codec + `DrawingRepository` (the `drawings` table and `AppDrawingStore` file deletes already exist), drawing screen, eraser split, undo/redo, render through the pipeline, Draw on it / Edit / Remove drawing (`EditorImageActions.draw`/`removeDrawing` are wired as no-ops in the UI until then), drawing on the cover, sweep of stray strokes files.
-3. **Part 4: quote card** (#144) with the tested scrim rule.
-4. Remaining phone checks for part 1 (light, 200% font, captions + search, viewer, entry view, keyboard image), then the full Round 2 device list; then Round 3 Looking back.
-5. Strings for parts 2–4 were drafted and removed (lint `UnusedResources`); re-add them with their features.
+1. Run the whole instrumented suite on the S25, then the Round 2 phone checks (dark and light, font 1.0 and 200%): all layouts, captions + search, viewer zoom, camera (take, cancel, rotate, kill the app while it is open), drawing tools and re-edit, drawing on a photo and on the cover, the three quote cards, a keyboard image, the 12-image limit. Fix what they find.
+2. Round 3 Looking back.
 
 ## Blockers / notes
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
