@@ -86,6 +86,8 @@ class EntryPdfWriter @Inject constructor(
             typeface = face
             textSize = size
             color = colour
+            // Joined letters ("Th", "fi") look fine but can't be searched or copied in the PDF.
+            fontFeatureSettings = NO_LIGATURES
         }
 
         private fun canvas(): Canvas = (page ?: startPage()).canvas
@@ -251,6 +253,7 @@ class EntryPdfWriter @Inject constructor(
         const val INSET_SHARE = 0.62f
         const val IMAGE_MAX_H = 420f
         const val SLANT = -0.22f
+        const val NO_LIGATURES = "'liga' 0, 'clig' 0, 'dlig' 0"
         const val POINTS_PER_INCH = 72f
         const val DPI = 200f
         const val MAX_PIXELS = 1300f
