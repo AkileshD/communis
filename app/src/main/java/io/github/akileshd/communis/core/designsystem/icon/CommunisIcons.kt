@@ -81,8 +81,11 @@ object CommunisIcons {
     val ThenNow: ImageVector = lineIcon("ThenNow", "M4.75 5.75h5.5v12.5h-5.5zM13.75 5.75h5.5v12.5h-5.5z")
     val Letter: ImageVector = lineIcon("Letter", "M3.75 6.25h16.5v11.5H3.75zM3.75 6.75 12 13l8.25-6.25")
 
+    /** Entry view → More → Save as PDF (#161). */
+    val Page: ImageVector = lineIcon("Page", "M6 3.75h8l4 4v12.5H6zM13.75 4v4h4M9 12.25h6M9 15.75h6")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter, Page)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {
