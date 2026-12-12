@@ -2,6 +2,7 @@ package io.github.akileshd.communis.core.storage
 
 import io.github.akileshd.communis.core.common.ProcessStart
 import io.github.akileshd.communis.core.storage.audio.AudioStore
+import io.github.akileshd.communis.core.storage.camera.CameraFiles
 import io.github.akileshd.communis.domain.repository.AudioRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import java.io.IOException
@@ -21,6 +22,7 @@ class OrphanImageSweeper @Inject constructor(
     private val images: ImageStore,
     private val audioRefs: AudioRepository,
     private val audio: AudioStore,
+    private val camera: CameraFiles,
     private val clock: Clock,
     private val processStart: ProcessStart,
 ) {
@@ -37,6 +39,9 @@ class OrphanImageSweeper @Inject constructor(
         images.delete(orphanRefs)
         // Import temp files (incl. a pending share nobody took) can't outlive their process (#110).
         val strayFiles = images.deleteStrayFiles(refs.allIds(), before, processStart.instant())
+        // Camera captures (#141). The 1 h grace matters: after process death the camera app's photo is
+        // older than this process, and the restored editor is about to import it.
+        camera.deleteOlderThan(before)
         // Voice notes (#123): same rules; ownership comes from the cross-refs, never from bodies (#126).
         val orphanAudio = audioRefs.deleteUnreferencedCreatedBefore(before)
         audio.delete(orphanAudio)

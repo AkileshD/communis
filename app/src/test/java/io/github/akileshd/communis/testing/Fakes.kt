@@ -33,6 +33,7 @@ import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import io.github.akileshd.communis.domain.repository.RemovedMedia
 import io.github.akileshd.communis.domain.model.InlineImage
 import io.github.akileshd.communis.core.storage.drawing.DrawingStore
+import io.github.akileshd.communis.core.storage.camera.CameraFiles
 import io.github.akileshd.communis.domain.text.PlainText
 import java.io.File
 import java.time.Instant
@@ -168,6 +169,29 @@ class FakeImageRefRepository : ImageRefRepository {
 
     override suspend fun removeUnusedInline(tokenIds: Collection<String>): RemovedMedia =
         RemovedMedia(tokenIds.filter { deleteIfUnreferenced(it) })
+}
+
+/** Captures as real files in [dir]; the "camera app" writes to them through [fileFor]. */
+class FakeCameraFiles(private val dir: File) : CameraFiles {
+    private var next = 0
+    var failCreate = false
+    val deleted = mutableListOf<String>()
+    var olderThan: Instant? = null
+    override suspend fun newCapture(): CameraFiles.Capture {
+        if (failCreate) throw java.io.IOException("no space")
+        val name = "capture-${next++}.jpg"
+        fileFor(name).createNewFile()
+        return CameraFiles.Capture(name, "content://own.camera/camera/$name")
+    }
+    override fun fileFor(name: String): File = File(dir, name)
+    override suspend fun delete(name: String) {
+        deleted += name
+        fileFor(name).delete()
+    }
+    override suspend fun deleteOlderThan(before: Instant): Int {
+        olderThan = before
+        return 0
+    }
 }
 
 class FakeDrawingStore : DrawingStore {

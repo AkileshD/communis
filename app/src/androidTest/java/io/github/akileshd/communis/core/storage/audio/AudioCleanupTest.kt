@@ -10,6 +10,7 @@ import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.core.storage.AppImageStore
 import io.github.akileshd.communis.core.storage.OrphanImageSweeper
+import io.github.akileshd.communis.core.storage.camera.AppCameraFiles
 import io.github.akileshd.communis.core.storage.drawing.AppDrawingStore
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.text.BodyTokens
@@ -64,7 +65,7 @@ class AudioCleanupTest {
         val stray = File(sandbox.filesDir, "audio/00000000-0000-4000-8000-00000000beef").apply { writeBytes(byteArrayOf(1)) }
         // Older than the sweep's cutoff on the test clock (after the 2 h advance below, minus the 1 h grace).
         stray.setLastModified(clock.now.toEpochMilli() - 3600_000L)
-        val sweeper = OrphanImageSweeper(imageRefs, images, audioRefs, store, clock) { clock.now }
+        val sweeper = OrphanImageSweeper(imageRefs, images, audioRefs, store, AppCameraFiles(sandbox, UuidIdGenerator(), Dispatchers.IO), clock) { clock.now }
 
         val early = sweeper.sweep() as OrphanImageSweeper.Result.Swept
         assertEquals("inside the grace time nothing goes", 0, early.audioRefs)

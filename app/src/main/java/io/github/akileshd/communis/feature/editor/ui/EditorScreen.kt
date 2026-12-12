@@ -106,6 +106,7 @@ import io.github.akileshd.communis.feature.editor.images.EditorImageActions
 import io.github.akileshd.communis.feature.editor.images.editorPlacements
 import io.github.akileshd.communis.feature.editor.images.groupedTail
 import androidx.compose.ui.platform.LocalDensity
+import androidx.core.net.toUri
 import java.time.LocalDate
 
 @Composable
@@ -155,6 +156,19 @@ fun EditorRoute(
         ActivityResultContracts.PickMultipleVisualMedia(state.imagesLeft.coerceAtLeast(2)),
     ) { uris -> viewModel.addImages(uris.map { it.toString() }) }
     val context = LocalContext.current
+    // Camera (#141): the system camera app writes into our one temp folder; hidden when there is none.
+    val canCamera = remember(context) { TakePhoto.isAvailable(context) }
+    val takePhoto = rememberLauncherForActivityResult(remember { TakePhoto() }) { taken -> viewModel.onCaptureResult(taken) }
+    val openCamera: (CaptureTarget) -> Unit = { target ->
+        scope.launch {
+            val uri = viewModel.prepareCapture(target) ?: return@launch
+            try {
+                takePhoto.launch(uri.toUri())
+            } catch (e: ActivityNotFoundException) {
+                viewModel.onCameraUnavailable()
+            }
+        }
+    }
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     // Only the clip *description* is read to decide whether to offer Paste (no paste toast).
     val canPaste = remember(state.showCoverSheet) {
@@ -217,6 +231,12 @@ fun EditorRoute(
                 viewModel.onPasteUnavailable()
             }
         },
+        canCamera = canCamera,
+        onCamera = { openCamera(CaptureTarget.Inline) },
+        onTakeCoverPhoto = {
+            viewModel.onDismissCoverSheet()
+            openCamera(CaptureTarget.Cover)
+        },
         imageActions = EditorImageActions(
             select = viewModel::selectImage,
             setLayout = viewModel::setImageLayout,
@@ -273,6 +293,7 @@ fun EditorScreen(
     onPasteInline: () -> Unit = {},
     canCamera: Boolean = false,
     onCamera: () -> Unit = {},
+    onTakeCoverPhoto: () -> Unit = {},
     canDraw: Boolean = false,
     onDrawBlank: () -> Unit = {},
     imageActions: EditorImageActions = EditorImageActions(),
@@ -485,6 +506,7 @@ fun EditorScreen(
                 canPaste = canPaste,
                 canFindOnWeb = canFindOnWeb,
                 onPickFromDevice = onPickFromDevice,
+                onTakePhoto = onTakeCoverPhoto.takeIf { canCamera },
                 onPaste = onPaste,
                 onFindOnWeb = onFindOnWeb,
                 onChoose = onCoverChosen,
@@ -651,6 +673,8 @@ private fun CoverSheet(
     canPaste: Boolean,
     canFindOnWeb: Boolean,
     onPickFromDevice: () -> Unit,
+    /** Null when no camera app exists. */
+    onTakePhoto: (() -> Unit)?,
     onPaste: () -> Unit,
     onFindOnWeb: () -> Unit,
     onChoose: (CoverChoice) -> Unit,
@@ -663,6 +687,7 @@ private fun CoverSheet(
         )
         keepLabel?.let { SheetOption(it, null) { onChoose(CoverChoice.Keep) } }
         SheetOption(stringResource(R.string.cover_from_device), null, onPickFromDevice)
+        onTakePhoto?.let { SheetOption(stringResource(R.string.cover_take_photo), null, it) }
         if (canPaste) SheetOption(stringResource(R.string.cover_paste), null, onPaste)
         if (canFindOnWeb) SheetOption(stringResource(R.string.cover_find_web), stringResource(R.string.cover_find_web_hint), onFindOnWeb)
         SheetOption(stringResource(R.string.cover_skip), stringResource(R.string.cover_skip_hint)) { onChoose(CoverChoice.Default) }

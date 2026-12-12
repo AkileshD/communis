@@ -7,6 +7,7 @@
   - No OS/cloud backup or device-to-device transfer of app data.
   - exported=false on every component except the launcher activity and the share activity
     (one ACTION_SEND filter, image/* + audio/*, nothing else; DECISIONS.md #108, #124).
+  - One FileProvider for the camera app's photo, cacheDir/camera/ only (#141).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -14,6 +15,15 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Voice notes are optional: phones without a mic can still install and play notes. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- The camera button opens the phone's own camera app (#141): no CAMERA permission, optional. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Only to know whether any app can take a photo, so the Camera option can be hidden. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".app.CommunisApplication"
@@ -57,6 +67,21 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+
+        <!--
+          The one content provider of ours (#141): lets the camera app write one photo into
+          cacheDir/camera/ and nothing else (res/xml/camera_paths.xml). Not exported; the URI is
+          granted per capture. The build check fails if this changes or another provider appears.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/camera_paths" />
+        </provider>
 
         <!--
           androidx.profileinstaller (transitive via Compose) ships an exported receiver, guarded by

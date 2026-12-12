@@ -251,7 +251,9 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
  * parked, DECISIONS.md #109; the only permissions are RECORD_AUDIO and AndroidX's signature one,
  * #122), backups off, and exactly two exported components, each with exactly its expected intent
  * filter: the launcher (MAIN/LAUNCHER) and the share activity (SEND, DEFAULT, mimeTypes
- * "image/" + "*" and "audio/" + "*"), DECISIONS.md #108, #124.
+ * "image/" + "*" and "audio/" + "*"), DECISIONS.md #108, #124. Content providers are exactly the
+ * camera FileProvider (not exported, per-URI grants, its paths file allowing only cacheDir/camera/)
+ * and AndroidX Startup's initializer (no data); `<queries>` is exactly IMAGE_CAPTURE (#141).
  */
 abstract class CheckMergedManifestTask : DefaultTask() {
     @get:InputFile
@@ -266,6 +268,58 @@ abstract class CheckMergedManifestTask : DefaultTask() {
 
     @get:Input
     abstract val shareActivity: Property<String>
+
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    /** Every source set's camera_paths.xml: exactly one may exist, so no variant can override it. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val cameraPaths: ConfigurableFileCollection
+
+    private fun parse(file: File) = DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = true
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    }.newDocumentBuilder().parse(file)
+
+    private fun Element.childElements(): List<Element> = (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
+
+    /** `tag(attr=value,…){children}`, so any extra element or attribute shows up. [ns] attributes only when given. */
+    private fun Element.signature(ns: String?): String {
+        val attrs = (0 until attributes.length).map { attributes.item(it) }
+            .filter { it.namespaceURI == ns && it.nodeName != "xmlns" }
+            .map { "${it.localName ?: it.nodeName}=${it.nodeValue}" }.sorted()
+        return "$tagName(${attrs.joinToString(",")}){${childElements().joinToString(";") { it.signature(ns) }}}"
+    }
+
+    private fun checkCamera(doc: org.w3c.dom.Document, ns: String, violations: MutableList<String>) {
+        val nodes = doc.getElementsByTagName("provider")
+        val providers = (0 until nodes.length).map { nodes.item(it) as Element }
+        val fileProvider = "androidx.core.content.FileProvider"
+        val startup = "androidx.startup.InitializationProvider"
+        providers.map { it.getAttributeNS(ns, "name") }.filter { it != fileProvider && it != startup }
+            .forEach { violations += "unexpected content provider: $it (#141)" }
+        listOf(fileProvider, startup).forEach { name ->
+            val count = providers.count { it.getAttributeNS(ns, "name") == name }
+            if (count > 1 || (count == 0 && name == fileProvider)) violations += "expected exactly one $name (found $count)"
+        }
+        val want = "provider(authorities=${applicationId.get()}.camera,exported=false,grantUriPermissions=true,name=$fileProvider)" +
+            "{meta-data(name=android.support.FILE_PROVIDER_PATHS,resource=@xml/camera_paths){}}"
+        providers.filter { it.getAttributeNS(ns, "name") == fileProvider }.forEach {
+            val got = it.signature(ns)
+            if (got != want) violations += "camera FileProvider must be exactly $want (is $got)"
+        }
+        val queries = doc.documentElement.childElements().filter { it.tagName == "queries" }.flatMap { it.childElements() }.map { it.signature(ns) }
+        val wantQueries = listOf("intent(){action(name=android.media.action.IMAGE_CAPTURE){}}")
+        if (queries != wantQueries) violations += "<queries> must be exactly $wantQueries (is $queries)"
+        val paths = cameraPaths.files.sorted()
+        if (paths.size != 1) violations += "expected exactly one camera_paths.xml (found $paths)"
+        paths.forEach { f ->
+            val got = parse(f).documentElement.signature(null)
+            val wantPaths = "paths(){cache-path(name=camera,path=camera/){}}"
+            if (got != wantPaths) violations += "${f.name} may only allow cacheDir/camera/: want $wantPaths (is $got)"
+        }
+    }
 
     /** One intent filter as sorted lines such as "action:name=…" or "data:mimeType=…"; any extra element or attribute changes it. */
     private fun Element.filterSignature(ns: String): List<String> {
@@ -288,11 +342,9 @@ abstract class CheckMergedManifestTask : DefaultTask() {
     @TaskAction
     fun run() {
         val ns = "http://schemas.android.com/apk/res/android"
-        val doc = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        }.newDocumentBuilder().parse(manifest.get().asFile)
+        val doc = parse(manifest.get().asFile)
         val violations = mutableListOf<String>()
+        checkCamera(doc, ns, violations)
 
         for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
             val perms = doc.getElementsByTagName(tag)
@@ -388,6 +440,8 @@ androidComponents {
             )
             launcherActivity.set("io.github.akileshd.communis.app.MainActivity")
             shareActivity.set("io.github.akileshd.communis.feature.share.ShareReceiverActivity")
+            applicationId.set(variant.applicationId)
+            cameraPaths.from(fileTree("src") { include("*/res/**/camera_paths.xml") })
         }
         tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(verify) }
         tasks.named("check") { dependsOn(verify) }

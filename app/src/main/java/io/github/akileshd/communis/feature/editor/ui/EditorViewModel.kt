@@ -21,6 +21,7 @@ import io.github.akileshd.communis.core.storage.audio.AudioImportResult
 import io.github.akileshd.communis.core.storage.audio.AudioRejection
 import io.github.akileshd.communis.core.storage.audio.AudioStore
 import io.github.akileshd.communis.core.storage.drawing.DrawingStore
+import io.github.akileshd.communis.core.storage.camera.CameraFiles
 import io.github.akileshd.communis.domain.repository.AudioRepository
 import io.github.akileshd.communis.domain.text.BodyPieces
 import io.github.akileshd.communis.domain.text.BodyTokens
@@ -45,7 +46,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.IOException
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +66,9 @@ enum class EditorError {
     ImageLimitReached, CameraFailed, CameraUnavailable, DrawingFailed,
     AudioNotAudio, AudioTooLarge, AudioTooLong, AudioTooShort, AudioUnreadable,
 }
+
+/** Where a photo from the camera app goes (#141). */
+enum class CaptureTarget { Inline, Cover }
 
 enum class FormatAction { Bold, Italic, Quote, List }
 
@@ -149,6 +155,7 @@ class EditorViewModel @Inject constructor(
     private val audio: AudioRepository,
     private val audioStore: AudioStore,
     private val drawingFiles: DrawingStore,
+    private val camera: CameraFiles,
     ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
@@ -206,12 +213,16 @@ class EditorViewModel @Inject constructor(
         }
         val title = draft?.title ?: entry?.title.orEmpty()
         val body = draft?.body ?: entry?.body.orEmpty()
+        // The cursor starts at the very end: the last text piece (tokens split the body, #126).
+        val pieces = BodyPieces.parse(body)
+        val end = (pieces.last() as? BodyPieces.Piece.Text)?.text?.length ?: 0
         _uiState.update {
             it.copy(
                 isLoading = false,
                 isNew = entry == null,
                 title = title,
-                body = TextFieldValue(body, TextRange(body.length)),
+                body = TextFieldValue(body, TextRange(end)),
+                activePiece = pieces.lastIndex,
                 experiencedOn = draft?.experiencedOn ?: entry?.experiencedOn ?: it.experiencedOn,
                 hasDraft = draft != null,
                 hasCoverImage = entry?.coverImageId != null,
@@ -405,7 +416,7 @@ class EditorViewModel @Inject constructor(
     }
 
     /** Runs [run] (imports) on the application scope, then inserts what succeeded at the cursor. */
-    private fun importInline(count: Int, run: suspend () -> List<ImportImageResult>) {
+    private fun importInline(count: Int, failure: EditorError? = null, run: suspend () -> List<ImportImageResult>) {
         _uiState.update { it.copy(addingInline = it.addingInline + count) }
         appScope.launch {
             val results = try {
@@ -415,7 +426,7 @@ class EditorViewModel @Inject constructor(
             }
             writes.withLock {
                 val ok = results.filterIsInstance<ImportImageResult.Success>().map { it.image.id }
-                results.firstOrNull { it !is ImportImageResult.Success }?.let { failed -> _uiState.update { it.copy(error = failed.toEditorError()) } }
+                results.firstOrNull { it !is ImportImageResult.Success }?.let { failed -> _uiState.update { it.copy(error = failure ?: failed.toEditorError()) } }
                 if (finished) {
                     ok.forEach { discardImage(it) }
                     return@withLock
@@ -478,6 +489,74 @@ class EditorViewModel @Inject constructor(
                 discardInline(listOf(token.id))
             }
         }
+    }
+
+    // --- Camera (DECISIONS.md #141) ---
+
+    /** This editor was rebuilt while the camera app was open: the cursor comes from saved state. */
+    private val restoredDuringCapture = savedStateHandle.get<String>(KEY_CAPTURE) != null
+
+    /**
+     * Before the camera app opens: stores the draft (Android may kill us behind the camera app) and
+     * makes the temp file. Returns the URI to hand to the camera app, or null with an error shown.
+     */
+    suspend fun prepareCapture(target: CaptureTarget): String? {
+        if (finished || _uiState.value.isLoading) return null
+        if (target == CaptureTarget.Inline && _uiState.value.imagesLeft == 0) {
+            _uiState.update { it.copy(error = EditorError.ImageLimitReached) }
+            return null
+        }
+        autosaveJob?.cancel()
+        appScope.launch { writes.withLock { persistLocked() } }.join()
+        val capture = try {
+            camera.newCapture()
+        } catch (e: IOException) {
+            _uiState.update { it.copy(error = EditorError.CameraFailed) }
+            return null
+        }
+        val s = _uiState.value
+        savedStateHandle[ARG_DRAFT_ID] = draftId
+        savedStateHandle[KEY_CAPTURE] = capture.name
+        savedStateHandle[KEY_CAPTURE_TARGET] = target.name
+        savedStateHandle[KEY_CAPTURE_PIECE] = s.activePiece
+        savedStateHandle[KEY_CAPTURE_CURSOR] = s.body.selection.start
+        return capture.uri
+    }
+
+    /** The camera app closed. The temp file is deleted in every outcome; a cancel says nothing. */
+    fun onCaptureResult(taken: Boolean) {
+        val name = savedStateHandle.remove<String>(KEY_CAPTURE) ?: return
+        val target = savedStateHandle.remove<String>(KEY_CAPTURE_TARGET)
+        val piece = savedStateHandle.remove<Int>(KEY_CAPTURE_PIECE)
+        val cursor = savedStateHandle.remove<Int>(KEY_CAPTURE_CURSOR)
+        val file = camera.fileFor(name)
+        if (!taken) {
+            appScope.launch { camera.delete(name) }
+            return
+        }
+        val run: suspend () -> ImportImageResult = {
+            try {
+                if (file.length() == 0L) ImportImageResult.Failed(IOException("the camera wrote nothing")) else images.importFile(file, ImageSource.CAMERA)
+            } finally {
+                camera.delete(name)
+            }
+        }
+        viewModelScope.launch {
+            // After process death the result can arrive before the draft is read back.
+            _uiState.first { !it.isLoading }
+            if (target == CaptureTarget.Cover.name) {
+                importWith(failure = EditorError.CameraFailed, then = { onCoverChosen(CoverChoice.Keep) }, run = run)
+            } else {
+                if (restoredDuringCapture && piece != null && cursor != null) onPieceFocused(piece, TextRange(cursor))
+                importInline(1, EditorError.CameraFailed) { listOf(run()) }
+            }
+        }
+    }
+
+    /** No camera app answered after all: nothing was taken. */
+    fun onCameraUnavailable() {
+        onCaptureResult(taken = false)
+        _uiState.update { it.copy(error = EditorError.CameraUnavailable) }
     }
 
     private suspend fun discardInline(tokenIds: Collection<String>) {
@@ -562,13 +641,13 @@ class EditorViewModel @Inject constructor(
      * meanwhile. The new cover is written to the draft first, then the previous pending image (if
      * any) is dropped when nothing else uses it.
      */
-    private fun importWith(run: suspend () -> ImportImageResult) {
+    private fun importWith(failure: EditorError? = null, then: () -> Unit = {}, run: suspend () -> ImportImageResult) {
         _uiState.update { it.copy(isAddingImage = true) }
         appScope.launch {
             val result = run()
             writes.withLock {
                 if (result !is ImportImageResult.Success) {
-                    _uiState.update { it.copy(isAddingImage = false, error = result.toEditorError()) }
+                    _uiState.update { it.copy(isAddingImage = false, error = failure ?: result.toEditorError()) }
                     return@withLock
                 }
                 val cover = DraftCover(result.image.id, result.accentColor)
@@ -581,6 +660,7 @@ class EditorViewModel @Inject constructor(
                 dirty = true
                 persistLocked()
                 old?.takeIf { it.imageId != cover.imageId }?.let { discardImage(it.imageId) }
+                then()
             }
         }
     }
@@ -626,6 +706,10 @@ class EditorViewModel @Inject constructor(
         const val ARG_DRAFT_ID = "draftId"
         const val ARG_SHARE_KEY = "shareKey"
         private const val KEY_EDITOR = "editorKey"
+        private const val KEY_CAPTURE = "capture"
+        private const val KEY_CAPTURE_TARGET = "captureTarget"
+        private const val KEY_CAPTURE_PIECE = "capturePiece"
+        private const val KEY_CAPTURE_CURSOR = "captureCursor"
         private const val KEY_AWAITING_WEB = "awaitingWeb"
         const val AUTOSAVE_DELAY_MS = 800L
     }
