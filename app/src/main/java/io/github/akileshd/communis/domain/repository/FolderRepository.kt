@@ -13,6 +13,9 @@ interface FolderRepository {
     /** Folders with their entry counts, same order as [observeFolders]. */
     fun observeFolderSummaries(): Flow<List<FolderSummary>>
 
+    /** Folder id → ids of its entries; folders with none are absent. */
+    fun observeMembers(): Flow<Map<String, Set<String>>>
+
     fun observeFolder(id: String): Flow<Folder?>
 
     fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>>

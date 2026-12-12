@@ -35,6 +35,12 @@ data class QuoteCardRoute(val entryId: String)
 @Serializable
 data object YearInCoversRoute
 
+@Serializable
+data object MemoryRoute
+
+@Serializable
+data object ThenAndNowRoute
+
 /** "See all" from Home. */
 @Serializable
 data object AllEntriesRoute

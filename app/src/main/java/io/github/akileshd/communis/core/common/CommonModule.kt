@@ -34,6 +34,10 @@ object CommonModule {
     @Provides
     fun provideZone(): ZoneId = ZoneId.systemDefault()
 
+    /** For choices that should surprise (Shuffle a memory), never for keys or ids. */
+    @Provides
+    fun provideRandom(): kotlin.random.Random = kotlin.random.Random.Default
+
     @Provides
     fun provideIdGenerator(): IdGenerator = UuidIdGenerator()
 
