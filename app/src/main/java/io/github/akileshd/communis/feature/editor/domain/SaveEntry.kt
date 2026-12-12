@@ -117,6 +117,9 @@ class SaveEntry @Inject constructor(
     }
 
     private suspend fun discardImport(id: String) {
-        if (imageRefs.deleteIfUnreferenced(id)) images.delete(listOf(id))
+        // Also takes a drawing with it when [id] is its render (#142).
+        val removed = imageRefs.removeUnusedInline(listOf(id))
+        images.delete(removed.imageIds)
+        drawings.delete(removed.drawingIds)
     }
 }

@@ -34,6 +34,10 @@ import io.github.akileshd.communis.domain.repository.RemovedMedia
 import io.github.akileshd.communis.domain.model.InlineImage
 import io.github.akileshd.communis.core.storage.drawing.DrawingStore
 import io.github.akileshd.communis.core.storage.camera.CameraFiles
+import io.github.akileshd.communis.core.storage.drawing.DrawingRenderer
+import io.github.akileshd.communis.domain.model.DrawingContent
+import io.github.akileshd.communis.domain.model.DrawingRef
+import io.github.akileshd.communis.domain.repository.DrawingRepository
 import io.github.akileshd.communis.domain.text.PlainText
 import java.io.File
 import java.time.Instant
@@ -41,6 +45,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
+const val BASE_ACCENT = 77
 val T0: Instant = Instant.parse("2026-12-08T10:00:00Z")
 
 class FakeEntryRepository : EntryRepository {
@@ -164,11 +169,29 @@ class FakeImageRefRepository : ImageRefRepository {
     val changes = MutableStateFlow(0)
     override fun observeInline(tokenIds: List<String>): Flow<Map<String, InlineImage>> = changes.map { inlineNow(tokenIds) }
     override suspend fun inline(tokenIds: List<String>): Map<String, InlineImage> = inlineNow(tokenIds)
-    private fun inlineNow(tokenIds: List<String>) =
-        tokenIds.mapNotNull { id -> refs[id]?.let { id to InlineImage(id, id, it.width, it.height, drawing = false) } }.toMap()
+    private fun inlineNow(tokenIds: List<String>) = tokenIds.mapNotNull { id ->
+        val d = drawings[id]
+        refs[d?.renderImageId ?: id]?.let { id to InlineImage(id, it.id, it.width, it.height, drawing = d != null, baseImageId = d?.baseImageId) }
+    }.toMap()
 
-    override suspend fun removeUnusedInline(tokenIds: Collection<String>): RemovedMedia =
-        RemovedMedia(tokenIds.filter { deleteIfUnreferenced(it) })
+    /** Set by [FakeDrawingRepository]. A drawing is in use while [referenced] says so for its id or its render. */
+    var drawings: MutableMap<String, DrawingRef> = mutableMapOf()
+
+    override suspend fun removeUnusedInline(tokenIds: Collection<String>): RemovedMedia {
+        val goneDrawings = mutableListOf<String>()
+        val candidates = tokenIds.toMutableList()
+        drawings.values.filter { it.id in tokenIds || it.renderImageId in tokenIds }.forEach { d ->
+            if (referenced(d.id) || referenced(d.renderImageId)) {
+                candidates -= d.renderImageId
+            } else {
+                drawings.remove(d.id)
+                goneDrawings += d.id
+                candidates += listOfNotNull(d.renderImageId, d.baseImageId)
+            }
+        }
+        val held = drawings.values.flatMap { listOfNotNull(it.renderImageId, it.baseImageId) }
+        return RemovedMedia(candidates.distinct().filter { it !in held && deleteIfUnreferenced(it) }, goneDrawings)
+    }
 }
 
 /** Captures as real files in [dir]; the "camera app" writes to them through [fileFor]. */
@@ -194,13 +217,63 @@ class FakeCameraFiles(private val dir: File) : CameraFiles {
     }
 }
 
+/** In-memory drawings on top of [images]; [referenced] decides what is still shown. */
+class FakeDrawingRepository(private val images: FakeImageRefRepository) : DrawingRepository {
+    val drawings = mutableMapOf<String, DrawingRef>()
+    init {
+        images.drawings = drawings
+    }
+    override suspend fun get(id: String): DrawingRef? = drawings[id]
+    override suspend fun byRender(imageId: String): DrawingRef? = drawings.values.firstOrNull { it.renderImageId == imageId }
+    override suspend fun create(id: String, baseImageId: String?, renderImageId: String, aspectRatio: Float, strokeCount: Int): DrawingRef =
+        DrawingRef(id, baseImageId, renderImageId, aspectRatio, strokeCount, T0, T0).also {
+            drawings[id] = it
+            images.changes.value++
+        }
+    override suspend fun replaceRender(id: String, renderImageId: String, strokeCount: Int): String? {
+        val old = drawings.getValue(id)
+        drawings[id] = old.copy(renderImageId = renderImageId, strokeCount = strokeCount)
+        images.changes.value++
+        return old.renderImageId.also { images.refs.remove(it) }
+    }
+    val swept = mutableListOf<Instant>()
+    override suspend fun deleteUnreferencedCreatedBefore(before: Instant): List<String> {
+        swept += before
+        return drawings.values.filter { it.createdAt < before && !images.referenced(it.id) }.map { it.id }.onEach { drawings.remove(it) }
+    }
+    override suspend fun allIds(): Set<String> = drawings.keys.toSet()
+}
+
+/** "Renders" into an empty temp file; [fail] makes it throw. */
+class FakeDrawingRenderer : DrawingRenderer {
+    val rendered = mutableListOf<Pair<DrawingContent, String?>>()
+    var fail = false
+    override suspend fun render(content: DrawingContent, aspect: Float, baseImageId: String?): File {
+        if (fail) throw java.io.IOException("no space")
+        rendered += content to baseImageId
+        return File("/nonexistent/import/render")
+    }
+}
+
 class FakeDrawingStore : DrawingStore {
+    val contents = mutableMapOf<String, DrawingContent>()
+    var failWrites = false
+    override suspend fun write(id: String, content: DrawingContent) {
+        if (failWrites) throw java.io.IOException("no space")
+        contents[id] = content
+    }
+    override suspend fun read(id: String): DrawingContent? = contents[id]
     val deleted = mutableListOf<String>()
     override fun fileFor(id: String): File = File("/nonexistent/drawings", id)
     override suspend fun delete(ids: Collection<String>) {
         deleted += ids
+        ids.forEach { contents.remove(it) }
     }
-    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int = 0
+    var strayKnown: Set<String>? = null
+    override suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant): Int {
+        strayKnown = knownIds
+        return 0
+    }
 }
 
 class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepository()) : ImageStore {
@@ -248,6 +321,7 @@ class FakeImageStore(private val refs: FakeImageRefRepository = FakeImageRefRepo
         return importFileResult()
     }
 
+    override suspend fun accentOf(id: String): Int? = if (id in refs.refs) BASE_ACCENT else null
     override fun newImportFile(): File = File("/nonexistent/import", "pending-${next++}")
 }
 

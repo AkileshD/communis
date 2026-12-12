@@ -34,6 +34,9 @@ interface ImageStore {
      */
     suspend fun deleteStrayFiles(knownIds: Set<String>, before: Instant, importBefore: Instant): Int
 
+    /** The accent colour of a stored image, as computed at import; null if it can't be read. */
+    suspend fun accentOf(id: String): Int?
+
     /** Location of a stored image, for the image loader. */
     fun fileFor(id: String): File
 }

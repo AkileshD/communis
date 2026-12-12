@@ -12,6 +12,7 @@ import io.github.akileshd.communis.core.database.SandboxContext
 import io.github.akileshd.communis.core.database.inMemoryEncryptedDb
 import io.github.akileshd.communis.core.database.repository.RoomAudioRepository
 import io.github.akileshd.communis.core.database.repository.RoomDraftRepository
+import io.github.akileshd.communis.core.database.repository.RoomDrawingRepository
 import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.core.storage.AppImageStore
@@ -77,7 +78,7 @@ class InlineImageImportTest {
             initializer {
                 EditorViewModel(
                     SavedStateHandle(), entries, drafts, SaveEntry(entries, refs, images, audio, drawings), images, refs,
-                    PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), ids, clock, ZoneId.of("UTC"), appScope,
+                    PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), RoomDrawingRepository(db, clock), ids, clock, ZoneId.of("UTC"), appScope,
                 )
             }
         }

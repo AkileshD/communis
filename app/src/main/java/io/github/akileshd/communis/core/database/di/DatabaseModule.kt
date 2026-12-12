@@ -17,6 +17,8 @@ import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomFolderRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.domain.repository.AudioRepository
+import io.github.akileshd.communis.core.database.repository.RoomDrawingRepository
+import io.github.akileshd.communis.domain.repository.DrawingRepository
 import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
@@ -63,6 +65,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindDraftRepository(impl: RoomDraftRepository): DraftRepository
+
+    @Binds
+    abstract fun bindDrawingRepository(impl: RoomDrawingRepository): DrawingRepository
 
     @Binds
     abstract fun bindAudioRepository(impl: RoomAudioRepository): AudioRepository

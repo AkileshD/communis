@@ -22,6 +22,7 @@ import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
 import io.github.akileshd.communis.testing.FakeCameraFiles
+import io.github.akileshd.communis.testing.FakeDrawingRepository
 import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
@@ -65,6 +66,7 @@ class EditorCameraTest {
     private val audioRepo = FakeAudioRepository()
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
+    private val drawings = FakeDrawingRepository(refs)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val clock = Clock.fixed(T0, ZoneOffset.UTC)
     // 10:00 UTC on 8 Dec is already 9 Dec in Kiritimati (UTC+14): the default date is local.
@@ -84,7 +86,7 @@ class EditorCameraTest {
     private var ids = 0
 
     private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) = EditorViewModel(
-        handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera,
+        handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings,
         { "editor-${ids++}" }, clock, zone, appScope,
     )
 

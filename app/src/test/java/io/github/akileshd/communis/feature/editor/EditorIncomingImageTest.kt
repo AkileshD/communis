@@ -18,6 +18,7 @@ import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
 import io.github.akileshd.communis.testing.FakeCameraFiles
+import io.github.akileshd.communis.testing.FakeDrawingRepository
 import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
@@ -62,6 +63,7 @@ class EditorIncomingImageTest {
     private val audioRepo = FakeAudioRepository()
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
+    private val drawings = FakeDrawingRepository(refs)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val shares = PendingShareHolder(appScope)
     private val tmp: File = Files.createTempDirectory("share").toFile()
@@ -77,7 +79,7 @@ class EditorIncomingImageTest {
 
     private fun TestScope.vm(shareKey: String? = null, handle: SavedStateHandle = SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey))) =
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, { "key-${ids++}" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "key-${ids++}" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         ).also { advanceUntilIdle() }
 
@@ -196,7 +198,7 @@ class EditorIncomingImageTest {
         val fresh = PendingShareHolder(appScope)
         // A new process: new holder, the editor is recreated from its saved state.
         EditorViewModel(
-            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, fresh, audioRepo, audioStore, drawingStore, camera, { "unused" },
+            handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, fresh, audioRepo, audioStore, drawingStore, camera, drawings, { "unused" },
             Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
         )
         assertNotNull(fresh.webWaiter.value)
