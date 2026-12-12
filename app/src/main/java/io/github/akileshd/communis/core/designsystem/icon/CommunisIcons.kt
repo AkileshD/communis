@@ -75,8 +75,14 @@ object CommunisIcons {
     /** Entry view → More → Quote card (#144). */
     val Quote: ImageVector = lineIcon("Quote", "M4.75 6.25h5.5v6c0 2.75-1.75 4.75-4.5 5.5M13.75 6.25h5.5v6c0 2.75-1.75 4.75-4.5 5.5M4.75 6.25v5.5h5.5M13.75 6.25v5.5h5.5")
 
+    /** Archive → Looking back (#156): a wall of covers, shuffle, two side by side; and the letter (#160). */
+    val Grid: ImageVector = lineIcon("Grid", "M4.75 4.75h6v6h-6zM13.25 4.75h6v6h-6zM4.75 13.25h6v6h-6zM13.25 13.25h6v6h-6z")
+    val Shuffle: ImageVector = lineIcon("Shuffle", "M4 7.5h3.5l9 9H20M4 16.5h3.5l2.5-2.5M14 10l2.5-2.5H20M17.5 5 20 7.5 17.5 10M17.5 14l2.5 2.5-2.5 2.5")
+    val ThenNow: ImageVector = lineIcon("ThenNow", "M4.75 5.75h5.5v12.5h-5.5zM13.75 5.75h5.5v12.5h-5.5z")
+    val Letter: ImageVector = lineIcon("Letter", "M3.75 6.25h16.5v11.5H3.75zM3.75 6.75 12 13l8.25-6.25")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

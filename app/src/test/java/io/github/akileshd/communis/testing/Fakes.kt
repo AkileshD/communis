@@ -403,3 +403,9 @@ class FakeAudioStore(private val repo: FakeAudioRepository = FakeAudioRepository
         return stray.size
     }
 }
+
+/** A plain entry experienced on [on]. */
+fun entryOn(id: String, on: java.time.LocalDate, title: String? = id, body: String = "body of $id") = Entry(
+    id = id, title = title, body = body, bodyPlain = PlainText.fromMarkdown(body), coverImageId = null, defaultCoverKey = null, accentColor = null,
+    experiencedOn = on, createdAt = T0, updatedAt = T0, pinned = false, pinnedAt = null,
+)

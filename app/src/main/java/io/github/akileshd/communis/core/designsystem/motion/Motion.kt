@@ -48,6 +48,9 @@ object CoverSection {
     const val ARCHIVE = "archive"
     const val FOLDER = "folder"
     const val SEARCH = "search"
+    const val YEAR = "year"
+    const val MEMORY = "memory"
+    const val THEN_NOW = "then-now"
 }
 
 private val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
