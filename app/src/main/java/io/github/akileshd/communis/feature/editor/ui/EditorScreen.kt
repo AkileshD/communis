@@ -60,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -516,6 +517,8 @@ fun EditorScreen(
     if (state.showCoverSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissCoverSheet,
+            // Opens fully: with a cover set there are more options than half a screen holds.
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.background,
             contentColor = colors.onBackground,
             shape = CommunisTheme.shapes.extraLarge,
@@ -721,7 +724,7 @@ private fun CoverSheet(
     onFindOnWeb: () -> Unit,
     onChoose: (CoverChoice) -> Unit,
 ) {
-    Column(Modifier.padding(bottom = CommunisTheme.spacing.xl).navigationBarsPadding()) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = CommunisTheme.spacing.xl).navigationBarsPadding()) {
         Text(
             text = stringResource(R.string.cover_sheet_title),
             style = CommunisTheme.typography.headlineSmall,

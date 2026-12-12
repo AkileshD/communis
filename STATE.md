@@ -2,22 +2,23 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-12 · **Phase:** Round 2 Images (DECISIONS.md #135–152): all four parts built and committed; device tests and phone checks of parts 2–4 not run yet
+**Last updated:** 2026-12-12 · **Phase:** Round 2 Images **done** (DECISIONS.md #135–153), checked on the S25; the owner's hands-on items are open. Next: Round 3 Looking back
 
 ## Done
 - **Round 2 parts 2–4: camera, drawing, quote card** (`DECISIONS.md` #141–#144, #149–#152; commits 6d943d9, 600c859, 83b6521):
   - **Camera:** system camera app through the one `FileProvider` (`cacheDir/camera/` only), inline from the add sheet or as the cover ("Take a photo"); draft, target and cursor survive process death; temp file deleted in every outcome, leftovers swept after 1 h. Manifest check allows exactly this provider (plus AndroidX Startup's) and one `<queries>` entry; proven to fail on CAMERA, exported provider, second provider, extra path, wider path, other query, INTERNET, then reverted.
   - **Drawing:** blank page, on an inline image, on the cover; strict `CMDR` codec, splitting eraser, 100-step undo/redo, quadratic smoothing, `ON_STOP` commit, render through the pipeline, Edit / Remove drawing, sweep of unused drawings and strokes files.
   - **Quote card:** More → Quote card; cover under a tested 60% scrim, colour field, paper; works without animations and by tapping the dots.
-  - **On the Mac:** 333 unit tests, lint clean, `check assembleDebug assembleRelease assembleDebugAndroidTest` green, no new dependencies. Release APK 5,836,786 → 5,915,246 bytes (Round 2 in all: +144,056 from 5,771,190).
-  - **Written, not run yet:** `CameraCaptureTest`, `DrawingOnDeviceTest` (instrumented).
+  - **Tests:** **335 unit** and **119 instrumented** (S25), all green on the final code; `clean check assembleDebug assembleRelease assembleDebugAndroidTest` green, lint clean, no dependency changes (so no OSV run). Release APK 5,836,786 → 5,915,246 bytes (Round 2 in all: +144,056 from 5,771,190).
+  - **Checked on the S25** (debug build, generated pictures only): Auto full / wrap / pair; every layout plus a 3-strip (light; full, wrap and pair also in dark); 200% font (wrap falls back, chips wrap, sheets, quote card, drawing); caption and finding it in search; viewer; Samsung camera take, cancel, landscape in and out, and the app killed behind it (text and photo came back; nothing saved to the gallery); all drawing tools, undo/redo, erase, leaving the app mid-drawing, re-edit, on a photo, on the cover, remove both; quote cards with a designed and a photo cover, light, dark, animations off; 12-picture limit; delete + undo leaves no files. No crashes. Four fixes came out of it (#153). Screenshots: `~/communis-shots/round2/`.
+  - **Not checked on the phone:** pinch-zoom (adb can't send two fingers) and an image from a real keyboard (both unit-level or by the owner, below).
 - **Round 2 part 1: inline images** (`DECISIONS.md` #136–#140, #146–#148; docs committed first, a941479):
   - Token `[[image:<uuid>|<layout>|<caption>]]` with one tested codec (escaping, hostile input, 140-char captions); `LayoutResolver` (Auto: pair beside a neighbour, landscape → full, portrait + following paragraph → wrap alternating, else inset; groups of 2–3), `ScrapTilt`, `WrapSplit`.
   - Schema **v5** (`MIGRATION_4_5`, tested): `entry_image_cross_ref`, `draft_image_cross_ref` (RESTRICT on images) and `drawings`; `BodyIndexing` replaces `AudioIndexing` (cross-refs + `bodyPlain` with captions in one transaction); sweep and deletes respect covers, cross-refs and drawings. `ImageSource` gains CAMERA, DRAWING.
   - Mockups promoted to `core/designsystem/component/InlineImages.kt` (`InlineImageBlock`, `ImageGroup`, `WrapParagraph`); debug mockup activity and strings deleted; release APK has no mockup code (checked).
   - Editor: Image button before the Mic, add sheet (photos multi-select up to what's left, paste; "n of 12"), chip row (Auto · Full · Pair · Wrap ◀ · Wrap ▶ · Inset · Scrapbook), Caption, Move up/down, Remove (asks). Keyboard/paste images now go inline (#140). Entry view renders the layouts; tap opens the zoomable viewer (#145).
   - **Bug found on the S25 and fixed:** tapping at the very end of a text piece that wasn't active didn't move the insert point (images and voice notes went into the previous piece). Text pieces now report focus with their own cursor (`onPieceFocused`, unit-tested).
-  - Tests: **289 unit** (+39), instrumented: migration 4→5, image cross-refs/sweep/drawing ownership, 12 images through the picker path + 13th refused + discard deletes everything (`InlineImageImportTest`), all green on the S25 (220 in the full run). `check assembleDebug assembleRelease assembleDebugAndroidTest` green, lint clean, no new dependencies. Release APK 5,771,190 → 5,836,786 bytes (+65,596).
+  - Tests: **289 unit** (+39), instrumented: migration 4→5, image cross-refs/sweep/drawing ownership, 12 images through the picker path + 13th refused + discard deletes everything (`InlineImageImportTest`), all green on the S25 (correction: the full run was 111 tests; "220" counted nested suites twice). `check assembleDebug assembleRelease assembleDebugAndroidTest` green, lint clean, no new dependencies. Release APK 5,771,190 → 5,836,786 bytes (+65,596).
   - Checked on the S25 (debug, dark, font 1.0) with generated test pictures only (deleted from the phone afterwards; test draft discarded): Auto full (wide), Auto wrap right (tall), 3-strip, chip row, Remove with confirm, draft survives leaving the editor. Screenshots `~/communis-shots/round2/r2-*.png`. **Not yet checked on the phone:** light theme, 200% font, captions + search, viewer zoom, entry view rendering, keyboard image (owner asked to stop gallery testing here).
 - **Home revamp and smoother covers** (`DECISIONS.md` #118–120; owner picked from on-device trials):
   - **All entries removed from Home**; See all keeps every entry. Recent shows the **last 5** (was 10) then See all, cover + text ≈ **50%** of the screen height (was 38%), **24 dp** apart. Home's Pinned row uses Archive's larger chips (72 dp, 46×60 cover). Unused `home_all` string and `CoverSection.ALL` removed; `thumbGap` stays 6 dp (now only On this day).
@@ -96,13 +97,15 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
+- **Owner's hands-on checks for Round 2** (debug build on the S25): pinch-zoom and pan in the picture viewer; drawing with a finger or stylus (feel, brush widths, colours: open #50); your own photos in the six layouts; a sticker or GIF from Gboard / Samsung Keyboard into the text (it should land inline at the cursor).
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. Run the whole instrumented suite on the S25, then the Round 2 phone checks (dark and light, font 1.0 and 200%): all layouts, captions + search, viewer zoom, camera (take, cancel, rotate, kill the app while it is open), drawing tools and re-edit, drawing on a photo and on the cover, the three quote cards, a keyboard image, the 12-image limit. Fix what they find.
-2. Round 3 Looking back.
+1. Fix whatever the owner's hands-on checks find (Round 2 above, share checks from Phase 4).
+2. **Round 3 Looking back** (all in Archive, #131): Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF. Open #44 and #45 need answers first.
 
 ## Blockers / notes
+- Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
 - `apkanalyzer` isn't installed (no SDK cmdline-tools); `aapt2 dump xmltree` from build-tools 36.0.0 reads the same manifest.
@@ -121,6 +124,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+
+### Session 2026-12-12 (Round 2 Images, parts 2–4)
+- Camera, drawing and quote card built and committed one by one, then the whole of Round 2 tested on the S25 with the owner's OK. Four fixes from the phone checks (#153). Test entries, drafts and generated pictures removed; phone settings restored.
 
 ### Session 2026-12-11 (Round 2 Images, part 1) — stopped at the usage limit after a finished part
 - Docs for Round 2 (#136–145, open #48–51) committed first; inline images built, tested on the S25 and committed. Camera, drawing and quote card not started (see Next). DECISIONS #146–148 added while building.

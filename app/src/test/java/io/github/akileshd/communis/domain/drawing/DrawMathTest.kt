@@ -71,6 +71,31 @@ class DrawMathTest {
         assertEquals(2, Eraser.erase(listOf(wide), 0.5f, 0.56f, 0.5f, 0.56f, 0.02f, 1f).size)
     }
 
+    @Test fun whatIsLeftOfACurveKeepsItsShape() {
+        // A coarse circle (20 points), cut at the top. The rest must still lie on the painted curve and stay round.
+        val circle = FloatArray(42) { i -> (0.5 + 0.25 * (if (i % 2 == 0) Math.cos(i / 2 * Math.PI / 10) else Math.sin(i / 2 * Math.PI / 10))).toFloat() }
+        val before = Smoothing.flatten(circle, 0.0005f, 1f).toList().chunked(2)
+        val left = Eraser.erase(listOf(Stroke(0, 0.01f, circle)), 0.5f, 0.2f, 0.5f, 0.3f, 0.025f, 1f)
+        assertEquals(2, left.size)
+        left.forEach { piece ->
+            val again = Smoothing.flatten(piece.points, 0.005f, 1f).toList().chunked(2)
+            again.forEach { (x, y) -> assertTrue(before.minOf { (a, b) -> Math.hypot((x - a).toDouble(), (y - b).toDouble()) } < 0.0015) }
+            val p = piece.points.toList().chunked(2)
+            p.windowed(3).forEach { (a, b, c) ->
+                val turn = Math.atan2(((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])).toDouble(), ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])).toDouble())
+                assertTrue("corner of $turn", Math.abs(turn) < 0.2)
+            }
+        }
+    }
+
+    @Test fun flatteningIsFineEnoughAndKeepsTheEnds() {
+        val f = Smoothing.flatten(floatArrayOf(0f, 0f, 0.5f, 1f, 1f, 0f), 0.02f, 0.75f)
+        assertEquals(listOf(0f, 0f), f.take(2))
+        assertEquals(listOf(1f, 0f), f.takeLast(2))
+        f.toList().chunked(2).zipWithNext { (ax, ay), (bx, by) -> assertTrue(Math.hypot((bx - ax).toDouble(), (by - ay) / 0.75) <= 0.041) }
+        assertArrayEquals(floatArrayOf(0.4f, 0.4f), Smoothing.flatten(floatArrayOf(0.4f, 0.4f), 0.02f, 1f), 0f)
+    }
+
     @Test fun smoothingKeepsTheEndsAndPassesThroughMidpoints() {
         assertEquals(0, Smoothing.quads(floatArrayOf(0.5f, 0.5f)).size)
         assertArrayEquals(floatArrayOf(0.5f, 0f, 1f, 0f), Smoothing.quads(floatArrayOf(0f, 0f, 1f, 0f)), 1e-6f)
