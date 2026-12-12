@@ -15,6 +15,7 @@ import androidx.exifinterface.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.akileshd.communis.core.common.IdGenerator
 import io.github.akileshd.communis.core.common.IoDispatcher
+import io.github.akileshd.communis.core.storage.camera.AppCameraFiles
 import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.domain.model.NewImageRef
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
@@ -36,6 +37,7 @@ class AppImageStore @Inject constructor(
 ) : ImageStore {
     private val imagesDir: File get() = File(context.filesDir, IMAGES_DIR)
     private val importDir: File get() = File(context.cacheDir, IMPORT_DIR)
+    private val cameraDir: File get() = File(context.cacheDir, AppCameraFiles.CAMERA_DIR)
 
     override fun fileFor(id: String): File {
         // Ids are UUIDs we generated; refuse anything that could escape the directory.
@@ -82,8 +84,8 @@ class AppImageStore @Inject constructor(
 
     override suspend fun importFile(file: File, source: ImageSource): ImportImageResult = withContext(io) {
         try {
-            // Only files we wrote into our own import folder (a pending share), never anything else.
-            if (file.canonicalFile.parentFile != importDir.canonicalFile) return@withContext ImportImageResult.Failed(IOException("not an import file"))
+            // Only files in our own import folder (a pending share, a drawing's render) or the camera folder, never anything else.
+            if (file.canonicalFile.parentFile !in setOf(importDir.canonicalFile, cameraDir.canonicalFile)) return@withContext ImportImageResult.Failed(IOException("not an import file"))
             if (!file.isFile) return@withContext ImportImageResult.Failed(IOException("missing import file"))
             if (file.length() > MAX_INPUT_BYTES) return@withContext ImportImageResult.TooLarge
             val header = file.inputStream().use { inp ->

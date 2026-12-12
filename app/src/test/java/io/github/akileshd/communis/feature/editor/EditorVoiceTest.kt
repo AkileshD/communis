@@ -16,6 +16,7 @@ import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.feature.share.ShareKind
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
+import io.github.akileshd.communis.testing.FakeCameraFiles
 import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
@@ -65,6 +66,7 @@ class EditorVoiceTest {
     }
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
+    private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val shares = PendingShareHolder(appScope)
     private val tmp: File = Files.createTempDirectory("voice").toFile()
     private var ids = 0
@@ -79,7 +81,7 @@ class EditorVoiceTest {
 
     private fun TestScope.vm(shareKey: String? = null) = EditorViewModel(
         SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey)), entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore),
-        images, refs, shares, audioRepo, audioStore, drawingStore, { "key-${ids++}" }, Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
+        images, refs, shares, audioRepo, audioStore, drawingStore, camera, { "key-${ids++}" }, Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
     ).also { advanceUntilIdle() }
 
     private suspend fun newAudio(): String = audioRepo.add(NewAudioRef("audio/mp4", 1, 20_000, listOf(1), AudioSource.RECORDED), emptyList()).id

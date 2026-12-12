@@ -16,6 +16,7 @@ import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.core.storage.AppImageStore
 import io.github.akileshd.communis.core.storage.audio.AppAudioStore
+import io.github.akileshd.communis.core.storage.camera.AppCameraFiles
 import io.github.akileshd.communis.core.storage.drawing.AppDrawingStore
 import io.github.akileshd.communis.domain.model.ImageLimit
 import io.github.akileshd.communis.domain.model.ImageSource
@@ -76,7 +77,7 @@ class InlineImageImportTest {
             initializer {
                 EditorViewModel(
                     SavedStateHandle(), entries, drafts, SaveEntry(entries, refs, images, audio, drawings), images, refs,
-                    PendingShareHolder(appScope), audioRefs, audio, drawings, ids, clock, ZoneId.of("UTC"), appScope,
+                    PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), ids, clock, ZoneId.of("UTC"), appScope,
                 )
             }
         }

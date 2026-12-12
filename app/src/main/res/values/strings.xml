@@ -290,6 +290,7 @@
     <string name="drawing_remove_title">Remove the drawing?</string>
     <string name="drawing_remove_body">The photo underneath goes back in its place.</string>
     <string name="drawing_remove_confirm">Remove drawing</string>
+    <string name="cover_take_photo">Take a photo</string>
     <string name="error_camera_failed">The camera didn\'t return a photo.</string>
     <string name="error_camera_none">No camera app on this phone.</string>
     <string name="drawing_failed">Couldn\'t save the drawing.</string>

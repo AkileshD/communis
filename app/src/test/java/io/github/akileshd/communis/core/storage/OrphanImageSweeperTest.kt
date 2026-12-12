@@ -8,6 +8,7 @@ import io.github.akileshd.communis.domain.model.NewAudioRef
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.T0
 import io.github.akileshd.communis.testing.FakeAudioStore
+import io.github.akileshd.communis.testing.FakeCameraFiles
 import io.github.akileshd.communis.testing.FakeImageStore
 import java.time.Clock
 import java.time.Duration
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class OrphanImageSweeperTest {
+    private val camera = FakeCameraFiles(java.io.File("/nonexistent/camera"))
     private val now = Instant.parse("2026-12-09T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val refs = FakeImageRefRepository()
@@ -38,7 +40,7 @@ class OrphanImageSweeperTest {
             "no-ref-old" to now - Duration.ofDays(1),
             "no-ref-new" to now - Duration.ofMinutes(1),
         )
-        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), clock) { now - Duration.ofSeconds(30) }.sweep()
+        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), camera, clock) { now - Duration.ofSeconds(30) }.sweep()
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 1, files = 1), result)
         assertEquals(setOf("used", "orphan-new"), refs.refs.keys)
         assertEquals(listOf("orphan-old"), store.deleted)
@@ -53,7 +55,9 @@ class OrphanImageSweeperTest {
             "earlier-process" to started - Duration.ofSeconds(1),
             "this-process" to started + Duration.ofSeconds(5),
         )
-        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), clock) { started }.sweep()
+        val result = OrphanImageSweeper(refs, store, FakeAudioRepository(), FakeAudioStore(), camera, clock) { started }.sweep()
+        // Camera captures get the 1 h grace, not the process start: a restored editor may be importing one (#141).
+        assertEquals(clock.instant() - OrphanImageSweeper.GRACE, camera.olderThan)
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 0, files = 1), result)
         assertEquals(started, store.lastImportBefore)
         assertEquals(setOf("this-process"), store.importFiles.keys)
@@ -68,7 +72,7 @@ class OrphanImageSweeperTest {
         audioRefs.referenced = { it == used }
         audio.files += mapOf(used to T0, orphan to T0, "stray-old" to now - Duration.ofHours(2), "stray-new" to now - Duration.ofMinutes(1))
         // FakeAudioRepository stamps T0, which is more than the grace time before now.
-        val result = OrphanImageSweeper(refs, store, audioRefs, audio, clock) { now }.sweep()
+        val result = OrphanImageSweeper(refs, store, audioRefs, audio, camera, clock) { now }.sweep()
         assertEquals(OrphanImageSweeper.Result.Swept(refs = 0, files = 0, audioRefs = 1, audioFiles = 1), result)
         assertEquals(setOf(used), audioRefs.refs.keys)
         assertEquals(listOf(orphan), audio.deleted)

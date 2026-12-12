@@ -16,7 +16,7 @@ interface ImageStore {
 
     /**
      * Same pipeline for a file already copied into the import folder by [newImportFile] (a pending
-     * share). Refuses any file outside that folder. Always deletes [file], whatever the result.
+     * share) or a camera capture (#141). Refuses any file outside those two folders. Always deletes [file], whatever the result.
      */
     suspend fun importFile(file: File, source: ImageSource): ImportImageResult
 

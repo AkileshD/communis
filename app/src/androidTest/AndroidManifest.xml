@@ -18,5 +18,10 @@
             android:exported="true"
             tools:ignore="ExportedContentProvider"
             xmlns:tools="http://schemas.android.com/tools" />
+        <!-- Plays the camera app (CameraCaptureTest, #141). No intent filter: started by name only. -->
+        <activity
+            android:name="io.github.akileshd.communis.feature.editor.TestCameraActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
