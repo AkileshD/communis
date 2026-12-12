@@ -11,14 +11,20 @@ import io.github.akileshd.communis.domain.model.DeleteEntryResult
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.Letter
 import io.github.akileshd.communis.domain.model.SearchQuery
+import io.github.akileshd.communis.domain.model.WaitingLetters
 import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -26,25 +32,42 @@ class RoomEntryRepository @Inject constructor(
     private val db: CommunisDatabase,
     private val clock: Clock,
     private val ids: IdGenerator,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : EntryRepository {
     private val entries = db.entryDao()
     private val images = db.imageRefDao()
     private val drafts = db.draftDao()
     private val indexing = BodyIndexing(db)
 
-    override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = when (sort) {
-        EntrySort.EXPERIENCED_ON -> entries.observeAllByExperiencedOn()
-        EntrySort.CREATED_AT -> entries.observeAllByCreatedAt()
+    private fun today(): LocalDate = now().atZone(zone).toLocalDate()
+
+    /** Today is read each time a list starts being shown, so a letter appears on its day (#160). */
+    private fun <T> withToday(query: (LocalDate) -> Flow<T>): Flow<T> = flow { emitAll(query(today())) }
+
+    override fun observeEntries(sort: EntrySort): Flow<List<Entry>> = withToday { today ->
+        when (sort) {
+            EntrySort.EXPERIENCED_ON -> entries.observeAllByExperiencedOn(today)
+            EntrySort.CREATED_AT -> entries.observeAllByCreatedAt(today)
+        }
     }.mapList()
 
-    override fun observePinned(): Flow<List<Entry>> = entries.observePinned().mapList()
+    override fun observePinned(): Flow<List<Entry>> = withToday(entries::observePinned).mapList()
 
     override fun observeEntry(id: String): Flow<Entry?> = entries.observeById(id).map { it?.toDomain() }
 
-    override fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>> = when (sort) {
-        EntrySort.EXPERIENCED_ON -> entries.observeInFolderByExperiencedOn(folderId)
-        EntrySort.CREATED_AT -> entries.observeInFolderByCreatedAt(folderId)
+    override fun observeEntriesInFolder(folderId: String, sort: EntrySort): Flow<List<Entry>> = withToday { today ->
+        when (sort) {
+            EntrySort.EXPERIENCED_ON -> entries.observeInFolderByExperiencedOn(folderId, today)
+            EntrySort.CREATED_AT -> entries.observeInFolderByCreatedAt(folderId, today)
+        }
     }.mapList()
+
+    override fun observeWaitingLetters(): Flow<WaitingLetters> = withToday(entries::observeWaitingLetters).map { WaitingLetters(it.count, it.next) }
+
+    override fun observeArrivedLetters(): Flow<List<Entry>> =
+        withToday { today -> entries.observeArrivedLetters(today, today.atStartOfDay(zone).toInstant()) }.mapList()
+
+    override suspend fun markLetterRead(id: String): Boolean = entries.markLetterRead(id, now(), today()) > 0
 
     override fun search(query: String): Flow<List<Entry>> {
         val match = FtsQuery.build(query) ?: return flowOf(emptyList())
@@ -57,7 +80,7 @@ class RoomEntryRepository @Inject constructor(
             val rows = query.match?.let { match ->
                 entries.searchWithText(match, query.from, query.to, query.folderId, query.pinnedOnly, query.hasPhoto)
             } ?: entries.searchFiltersOnly(query.from, query.to, query.folderId, query.pinnedOnly, query.hasPhoto)
-            rows.map { list -> list.map { it.toDomain() } }
+            rows.map { list -> today().let { today -> list.map { it.toDomain(today) } } }
         }
     }
 
@@ -81,6 +104,7 @@ class RoomEntryRepository @Inject constructor(
             updatedAt = now,
             pinned = false,
             pinnedAt = null,
+            opensOn = content.opensOn,
         )
         entries.insert(entity)
         // Cross-refs first, then the draft goes: its notes are never unowned in between (#126).
@@ -101,6 +125,9 @@ class RoomEntryRepository @Inject constructor(
             accentColor = content.accentColor,
             experiencedOn = content.experiencedOn,
             updatedAt = now(),
+            opensOn = content.opensOn,
+            // A letter given a later date waits, and arrives, again.
+            letterReadAt = existing.letterReadAt?.takeUnless { Letter.isWaiting(content.opensOn, today()) },
         )
         entries.update(updated)
         val (droppedAudio, droppedImages) = indexing.replaceEntryRefs(id, owned)

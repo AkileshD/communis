@@ -47,7 +47,7 @@ class MigrationTest {
             close()
         }
         val db = CommunisDatabase.build(appContext, encryptedFactory(), name)
-        val all = db.entryDao().observeAllByCreatedAt().first()
+        val all = db.entryDao().observeAllByCreatedAt(java.time.LocalDate.of(2026, 12, 12)).first()
         assertEquals(listOf("e1"), all.map { it.id })
         db.close()
         appContext.deleteDatabase(name)
@@ -254,6 +254,42 @@ class MigrationTest {
         assertTrue(runCatching { db.execSQL("DELETE FROM image_refs WHERE id = 'i1'") }.isFailure)
         db.execSQL("DELETE FROM drawings WHERE id = 'dr1'")
         db.execSQL("DELETE FROM image_refs WHERE id IN ('i1', 'r1')")
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /** 5 -> 6 adds letters (#160): rows are kept, none becomes a letter, and the index still works. */
+    @Test fun migrate5To6KeepsDataAndAddsLetters() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 5).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'Lighthouse', 'b', 'tower', NULL, 'dusk', 7, 20000, 1000, 1001, 1, 1002)",
+            )
+            execSQL("INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor) VALUES ('d1', 'e1', NULL, 'draft', 20001, 2000, 2001, NULL, 3)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 6, true, Migrations.MIGRATION_5_6)
+        db.query("SELECT title, defaultCoverKey, pinnedAt, opensOn, letterReadAt FROM entries").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("Lighthouse", c.getString(0))
+            assertEquals("dusk", c.getString(1))
+            assertEquals(1002L, c.getLong(2))
+            assertTrue(c.isNull(3) && c.isNull(4))
+        }
+        db.query("SELECT body, coverAccentColor, opensOn FROM drafts").use { c ->
+            c.moveToFirst()
+            assertEquals("draft", c.getString(0))
+            assertEquals(3, c.getInt(1))
+            assertTrue(c.isNull(2))
+        }
+        db.execSQL("UPDATE entries SET opensOn = 30000 WHERE id = 'e1'")
+        db.query("SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH 'tower'").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+        }
         db.close()
         appContext.deleteDatabase(name)
     }

@@ -63,6 +63,7 @@ import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.domain.model.OnThisDay
 import io.github.akileshd.communis.domain.model.ThenAndNow
+import io.github.akileshd.communis.domain.model.WaitingLetters
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
@@ -83,6 +84,9 @@ import kotlinx.coroutines.flow.stateIn
 data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
 
 @Immutable
+data class LetterUi(val entry: EntryCardUi, val writtenOn: LocalDate)
+
+@Immutable
 data class FolderRowUi(val id: String, val name: String, val count: Int)
 
 /** The screens behind Archive → Looking back, in row order. */
@@ -99,6 +103,9 @@ sealed interface ArchiveUiState {
         val onThisDay: List<OnThisDayUi>,
         /** Looking back rows that have something to show (#156). */
         val lookingBack: Set<LookingBack> = emptySet(),
+        /** Letters whose date has come (#160): the very top. */
+        val arrived: List<LetterUi> = emptyList(),
+        val waiting: WaitingLetters = WaitingLetters.NONE,
     ) : ArchiveUiState
 }
 
@@ -112,7 +119,9 @@ class ArchiveViewModel @Inject constructor(
     clock: Clock,
     zone: ZoneId,
 ) : ViewModel() {
-    private val today: LocalDate = clock.instant().atZone(zone).toLocalDate()
+    private val letters = combine(entries.observeArrivedLetters(), entries.observeWaitingLetters(), deletion.hidden) { arrived, waiting, hidden ->
+        arrived.filterNot { it.id in hidden }.map { LetterUi(images.cardFor(it), it.createdAt.atZone(zone).toLocalDate()) } to waiting
+    }
 
     val uiState: StateFlow<ArchiveUiState> = combine(
         entries.observePinned(),
@@ -121,6 +130,7 @@ class ArchiveViewModel @Inject constructor(
         folders.observeMembers(),
         deletion.hidden,
     ) { pinned, summaries, all, members, hidden ->
+        val today = clock.instant().atZone(zone).toLocalDate()
         val visible = all.filterNot { it.id in hidden }
         ArchiveUiState.Ready(
             pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
@@ -132,8 +142,9 @@ class ArchiveViewModel @Inject constructor(
                 if (Memories.pool(visible, today).isNotEmpty()) add(LookingBack.Memory)
                 if (ThenAndNow.pairs(visible, summaries.map { it.folder }, members).isNotEmpty()) add(LookingBack.ThenAndNow)
             },
-        ) as ArchiveUiState
+        )
     }
+        .combine(letters) { ready, (arrived, waiting) -> ready.copy(arrived = arrived, waiting = waiting) as ArchiveUiState }
         .catch { emit(ArchiveUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ArchiveUiState.Loading)
 
@@ -151,11 +162,12 @@ fun ArchiveRoute(
     onOpenEntry: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
     onLookBack: (LookingBack) -> Unit,
+    onWriteLetter: () -> Unit,
     viewModel: ArchiveViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
-    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true }, onLookBack = onLookBack)
+    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true }, onLookBack = onLookBack, onWriteLetter = onWriteLetter)
     if (naming) {
         FolderNameDialog(
             title = stringResource(R.string.folder_name_title_new),
@@ -175,6 +187,7 @@ fun ArchiveScreen(
     onNewFolder: () -> Unit,
     modifier: Modifier = Modifier,
     onLookBack: (LookingBack) -> Unit = {},
+    onWriteLetter: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     Column(
@@ -195,6 +208,12 @@ fun ArchiveScreen(
             ArchiveUiState.Loading -> Unit
             ArchiveUiState.Error -> Note(stringResource(R.string.dbfail_body))
             is ArchiveUiState.Ready -> {
+                if (state.arrived.isNotEmpty()) {
+                    SectionRow(stringResource(R.string.letter_arrived))
+                    state.arrived.forEach { letter ->
+                        ThumbnailRow(letter.entry, stringResource(R.string.letter_written_on, rememberDateFormatter().format(letter.writtenOn)), onClick = { onOpenEntry(letter.entry.id) })
+                    }
+                }
                 SectionRow(stringResource(R.string.home_pinned))
                 if (state.pinned.isEmpty()) {
                     Note(stringResource(R.string.archive_pinned_empty))
@@ -214,7 +233,7 @@ fun ArchiveScreen(
                     }
                 }
 
-                SectionRow(stringResource(R.string.archive_folders)) { NewFolderLink(onNewFolder) }
+                SectionRow(stringResource(R.string.archive_folders)) { SectionLink(stringResource(R.string.folders_new), onNewFolder) }
                 if (state.folders.isEmpty()) {
                     Note(stringResource(R.string.archive_folders_empty))
                 } else {
@@ -237,10 +256,26 @@ fun ArchiveScreen(
                         }
                     }
                 }
+
+                Letters(state.waiting, onWriteLetter)
             }
         }
         Spacer(Modifier.height(spacing.xl))
     }
+}
+
+/** Letters to later (#160): how many wait and when the next one opens, never what is in them. */
+@Composable
+private fun Letters(waiting: WaitingLetters, onWrite: () -> Unit) {
+    SectionRow(stringResource(R.string.letters)) { SectionLink(stringResource(R.string.letter_write), onWrite) }
+    val next = waiting.next
+    Note(
+        if (waiting.count == 0 || next == null) {
+            stringResource(R.string.letters_empty)
+        } else {
+            pluralStringResource(R.plurals.letters_waiting, waiting.count, waiting.count, rememberDateFormatter().format(next))
+        },
+    )
 }
 
 @Composable
@@ -254,7 +289,7 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun NewFolderLink(onClick: () -> Unit) {
+private fun SectionLink(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = CommunisTheme.sizes.touchTarget)
@@ -262,7 +297,7 @@ private fun NewFolderLink(onClick: () -> Unit) {
             .padding(horizontal = CommunisTheme.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(R.string.folders_new), style = CommunisTheme.type.link, color = CommunisTheme.palette.accentText)
+        Text(text, style = CommunisTheme.type.link, color = CommunisTheme.palette.accentText)
     }
 }
 
@@ -294,17 +329,20 @@ private fun FolderRow(folder: FolderRowUi, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OnThisDayRow(item: OnThisDayUi, onClick: () -> Unit) {
+private fun OnThisDayRow(item: OnThisDayUi, onClick: () -> Unit) =
+    ThumbnailRow(item.entry, stringResource(R.string.meta_separator, agoLabel(item.ago), rememberDateFormatter().format(item.entry.experiencedOn)), onClick)
+
+/** A small cover, the title and one quiet line: On this day, and letters that arrived. */
+@Composable
+private fun ThumbnailRow(entry: EntryCardUi, meta: String, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
-    val format = rememberDateFormatter()
-    val ago = agoLabel(item.ago)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = CommunisTheme.spacing.gutter - CommunisTheme.spacing.thumbGap / 2, vertical = CommunisTheme.spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EntryThumbnail(item.entry, CoverSection.ARCHIVE, onClick = onClick)
+        EntryThumbnail(entry, CoverSection.ARCHIVE, onClick = onClick)
         Spacer(Modifier.width(CommunisTheme.spacing.sm))
         Column(
             Modifier
@@ -312,14 +350,14 @@ private fun OnThisDayRow(item: OnThisDayUi, onClick: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onClick),
         ) {
             Text(
-                item.entry.title ?: stringResource(R.string.entry_untitled),
+                entry.title ?: stringResource(R.string.entry_untitled),
                 style = CommunisTheme.type.cardTitle,
                 color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$ago · ${format.format(item.entry.experiencedOn)}",
+                meta,
                 style = CommunisTheme.type.meta,
                 color = palette.muted,
                 maxLines = 1,
@@ -339,6 +377,8 @@ private fun previewState(): ArchiveUiState.Ready {
             OnThisDayUi(cards.last(), OnThisDay.Ago.Months(3)),
         ),
         lookingBack = LookingBack.entries.toSet(),
+        arrived = listOf(LetterUi(cards[2], LocalDate.of(2025, 12, 12))),
+        waiting = WaitingLetters(1, LocalDate.of(2027, 12, 12)),
     )
 }
 

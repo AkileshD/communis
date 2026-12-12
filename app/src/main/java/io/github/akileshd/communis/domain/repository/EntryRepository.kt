@@ -7,13 +7,27 @@ import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.SearchQuery
 import io.github.akileshd.communis.domain.model.SearchResult
 import io.github.akileshd.communis.domain.model.UpdateEntryResult
+import io.github.akileshd.communis.domain.model.WaitingLetters
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Lists never hold letters that haven't opened (DECISIONS.md #160): only [search], [getEntry],
+ * [observeEntry] and the letter functions see them.
+ */
 interface EntryRepository {
     fun observeEntries(sort: EntrySort): Flow<List<Entry>>
 
     /** Pinned entries, most recently pinned first. */
     fun observePinned(): Flow<List<Entry>>
+
+    /** How many letters wait, and when the next one opens (#160). */
+    fun observeWaitingLetters(): Flow<WaitingLetters>
+
+    /** Letters whose date has come, newest first: until opened, and for the rest of the day they were opened. */
+    fun observeArrivedLetters(): Flow<List<Entry>>
+
+    /** The user opened letter [id] on or after its date. False if it wasn't such a letter, or already read. */
+    suspend fun markLetterRead(id: String): Boolean
 
     fun observeEntry(id: String): Flow<Entry?>
 

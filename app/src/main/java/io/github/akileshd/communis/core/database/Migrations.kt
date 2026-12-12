@@ -119,5 +119,17 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    /**
+     * v6 adds letters to later (DECISIONS.md #160): three nullable columns. Existing rows get NULL,
+     * so no entry or draft becomes a letter.
+     */
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `entries` ADD COLUMN `opensOn` INTEGER")
+            db.execSQL("ALTER TABLE `entries` ADD COLUMN `letterReadAt` INTEGER")
+            db.execSQL("ALTER TABLE `drafts` ADD COLUMN `opensOn` INTEGER")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

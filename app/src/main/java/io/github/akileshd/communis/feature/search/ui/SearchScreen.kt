@@ -403,7 +403,8 @@ private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
     val sizes = CommunisTheme.sizes
     val spacing = CommunisTheme.spacing
     val title = item.title ?: stringResource(R.string.entry_untitled)
-    val date = rememberShortDateFormatter().format(item.experiencedOn)
+    val date = item.opensOn?.let { stringResource(R.string.letter_opens_on, rememberDateFormatter().format(it)) }
+        ?: rememberShortDateFormatter().format(item.experiencedOn)
     val pinnedLabel = stringResource(R.string.search_pinned_mark)
     val match = SpanStyle(fontWeight = FontWeight.SemiBold, color = palette.ink)
     val excerpt = remember(item.excerpt, match) { ExcerptText.annotate(item.excerpt, match) }

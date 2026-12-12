@@ -59,6 +59,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
@@ -142,8 +144,10 @@ fun EditorRoute(
     }
     LaunchedEffect(state.savedEntryId, state.closed) {
         state.savedEntryId?.let { id ->
+            val letter = state.savedLetter
             viewModel.onNavigated()
-            onSaved(id)
+            // A letter is sealed: back to where it was written, not into it (#160).
+            if (letter) onClose() else onSaved(id)
         }
         if (state.closed) {
             viewModel.onNavigated()
@@ -197,6 +201,7 @@ fun EditorRoute(
         onTitleChange = viewModel::onTitleChange,
         onBodyChange = viewModel::onBodyChange,
         onDateChange = viewModel::onDateChange,
+        onOpensOnChange = viewModel::onOpensOnChange,
         onFormat = viewModel::onFormat,
         onSave = viewModel::onSaveClick,
         onDismissCoverSheet = viewModel::onDismissCoverSheet,
@@ -309,6 +314,7 @@ fun EditorScreen(
     canFindOnWeb: Boolean = true,
     onFindOnWeb: () -> Unit = {},
     onImageReceived: (String) -> Unit = {},
+    onOpensOnChange: (LocalDate) -> Unit = {},
     onPickImages: () -> Unit = {},
     clipboardHasImage: () -> Boolean = { false },
     onPasteInline: () -> Unit = {},
@@ -332,6 +338,7 @@ fun EditorScreen(
     val focusedPieces = remember { mutableStateMapOf<Int, Boolean>() }
     val bodyFocused by remember { derivedStateOf { focusedPieces.values.any { it } } }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showOpensOnPicker by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val errorText = state.error?.let {
@@ -407,9 +414,13 @@ fun EditorScreen(
             ) {
                 Spacer(Modifier.height(spacing.md))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DateChip(state.experiencedOn, onClick = { showDatePicker = true })
+                    DateChip(stringResource(R.string.editor_experienced_on, rememberDateFormatter().format(state.experiencedOn)), CommunisIcons.Calendar, onClick = { showDatePicker = true })
                     Spacer(Modifier.weight(1f))
                     PendingCover(state.coverFile, state.isAddingImage)
+                }
+                state.letterDate?.let { date ->
+                    Spacer(Modifier.height(spacing.xs))
+                    DateChip(stringResource(R.string.letter_opens_on, rememberDateFormatter().format(date)), CommunisIcons.Letter, onClick = { showOpensOnPicker = true })
                 }
                 state.audioImportProgress?.let { p -> AudioImportRow(p, onCancelAudioImport) }
                 if (state.addingInline > 0) AddingImagesLine()
@@ -425,7 +436,7 @@ fun EditorScreen(
                         Box {
                             if (state.title.isEmpty()) {
                                 Text(
-                                    stringResource(R.string.editor_title_hint),
+                                    stringResource(if (state.letterDate != null) R.string.letter_title_hint else R.string.editor_title_hint),
                                     style = CommunisTheme.type.entryTitle,
                                     color = colors.outline,
                                 )
@@ -572,6 +583,27 @@ fun EditorScreen(
         )
     }
 
+    state.letterDate?.takeIf { showOpensOnPicker }?.let { date ->
+        // Only later days: a letter opens in the future.
+        val later = remember(state.today) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis / MILLIS_PER_DAY > state.today.toEpochDay()
+                override fun isSelectableYear(year: Int): Boolean = year >= state.today.year
+            }
+        }
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * MILLIS_PER_DAY, selectableDates = later)
+        DatePickerDialog(
+            onDismissRequest = { showOpensOnPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { onOpensOnChange(LocalDate.ofEpochDay(it / MILLIS_PER_DAY)) }
+                    showOpensOnPicker = false
+                }) { Text(stringResource(R.string.editor_date_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { showOpensOnPicker = false }) { Text(stringResource(R.string.editor_date_cancel)) } },
+        ) { DatePicker(state = pickerState) }
+    }
+
     if (showAddImage) {
         val canPasteInline = remember(showAddImage) { clipboardHasImage() }
         AddImageSheet(
@@ -634,8 +666,7 @@ fun EditorScreen(
 }
 
 @Composable
-private fun DateChip(date: LocalDate, onClick: () -> Unit) {
-    val text = stringResource(R.string.editor_experienced_on, rememberDateFormatter().format(date))
+private fun DateChip(text: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CommunisTheme.shapes.small,
@@ -645,7 +676,7 @@ private fun DateChip(date: LocalDate, onClick: () -> Unit) {
         modifier = Modifier.heightIn(min = CommunisTheme.sizes.touchTarget - CommunisTheme.spacing.sm),
     ) {
         Row(Modifier.padding(horizontal = CommunisTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Icon(CommunisIcons.Calendar, contentDescription = null, modifier = Modifier.size(CommunisTheme.sizes.icon - CommunisTheme.spacing.xxs))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(CommunisTheme.sizes.icon - CommunisTheme.spacing.xxs))
             Spacer(Modifier.width(CommunisTheme.spacing.xs))
             Text(text, style = CommunisTheme.typography.labelLarge)
         }

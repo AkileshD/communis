@@ -17,7 +17,9 @@ import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.text.Markdown
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
 import io.github.akileshd.communis.core.storage.toUi
 import io.github.akileshd.communis.domain.model.InlineImage
+import io.github.akileshd.communis.domain.model.Letter
 import io.github.akileshd.communis.domain.text.BodyTokens
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -56,6 +59,8 @@ sealed interface EntryUiState {
         val blocks: List<Markdown.Block>,
         /** Inline pictures by token id (#136); unknown ids are absent and draw nothing. */
         val images: Map<String, InlineImageUi> = emptyMap(),
+        /** A letter found before its date (#160): when it opens. */
+        val opensOn: LocalDate? = null,
     ) : EntryUiState
 }
 
@@ -84,8 +89,15 @@ class EntryViewModel @Inject constructor(
     private val entries: EntryRepository,
     private val imageRefs: ImageRefRepository,
     private val images: ImageStore,
+    private val clock: Clock,
+    private val zone: ZoneId,
 ) : ViewModel() {
     private val entryId: String? = savedStateHandle[ARG_ENTRY_ID]
+
+    init {
+        // Opening a letter that has arrived takes it off the top of Archive after today (#160).
+        viewModelScope.launch { entryId?.let { entries.markLetterRead(it) } }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<EntryUiState> = (entryId?.let(entries::observeEntry) ?: flowOf(null))
@@ -127,6 +139,7 @@ class EntryViewModel @Inject constructor(
             field = EntryField.from(EntryField.baseFor(cover)),
             blocks = Markdown.parse(entry.body),
             images = inline.toUi(images),
+            opensOn = entry.opensOn?.takeIf { Letter.isWaiting(it, clock.instant().atZone(zone).toLocalDate()) },
         )
     }
 

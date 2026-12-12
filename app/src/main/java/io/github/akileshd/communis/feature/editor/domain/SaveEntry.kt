@@ -37,6 +37,8 @@ data class SaveRequest(
     val cover: CoverChoice,
     /** An image already imported for this draft (share, paste, web; DECISIONS.md #111). */
     val draftCover: DraftCover? = null,
+    /** A letter to later (#160). */
+    val opensOn: LocalDate? = null,
 )
 
 sealed interface SaveEntryResult {
@@ -86,6 +88,7 @@ class SaveEntry @Inject constructor(
             coverImageId = coverId,
             defaultCoverKey = existing?.defaultCoverKey,
             accentColor = accent,
+            opensOn = request.opensOn,
         )
         val result = try {
             if (existing == null) {

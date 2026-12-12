@@ -54,6 +54,10 @@ data class EntryEntity(
     val updatedAt: Instant,
     val pinned: Boolean,
     val pinnedAt: Instant?,
+    /** v6 (DECISIONS.md #160): a letter to later; kept out of lists until this date. */
+    val opensOn: LocalDate? = null,
+    /** v6: when the letter was first opened on or after [opensOn]. */
+    val letterReadAt: Instant? = null,
 )
 
 /** External-content FTS4 index over entries (DECISIONS.md #30); Room keeps it in sync with triggers. */
@@ -112,6 +116,8 @@ data class DraftEntity(
     val coverImageId: String? = null,
     /** v3: that cover's accent colour, computed at import. */
     val coverAccentColor: Int? = null,
+    /** v6 (#160): the date of a letter being written. */
+    val opensOn: LocalDate? = null,
 )
 
 /** Many-to-many entry <-> folder (DECISIONS.md #28). */

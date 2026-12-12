@@ -61,6 +61,7 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.MarkdownBody
 import io.github.akileshd.communis.core.designsystem.component.BodyImages
 import io.github.akileshd.communis.core.designsystem.component.editedText
+import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
 import io.github.akileshd.communis.core.designsystem.component.rememberLongDateFormatter
 import io.github.akileshd.communis.core.designsystem.component.wordCountText
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
@@ -277,6 +278,14 @@ private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceA
                 style = CommunisTheme.type.metaLarge,
                 color = palette.faint,
             )
+            state.opensOn?.let { date ->
+                Text(
+                    stringResource(R.string.letter_opens_on, rememberDateFormatter().format(date)),
+                    style = CommunisTheme.type.metaLarge,
+                    color = palette.accentText,
+                    modifier = Modifier.padding(top = spacing.xxs),
+                )
+            }
             Spacer(Modifier.height(spacing.md))
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             Spacer(Modifier.height(spacing.lg))

@@ -26,6 +26,10 @@ data class Entry(
     val pinned: Boolean,
     /** Orders pinned entries; null when not pinned. */
     val pinnedAt: Instant?,
+    /** A letter to later (#160): the date it opens; null for an ordinary entry. */
+    val opensOn: LocalDate? = null,
+    /** When the letter was first opened on or after that date. */
+    val letterReadAt: Instant? = null,
 )
 
 /** The user-editable part of an entry, used to create or update one. */
@@ -36,6 +40,7 @@ data class EntryContent(
     val coverImageId: String? = null,
     val defaultCoverKey: String? = null,
     val accentColor: Int? = null,
+    val opensOn: LocalDate? = null,
 )
 
 /**

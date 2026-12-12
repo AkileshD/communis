@@ -62,7 +62,7 @@ class EncryptedDatabaseTest {
             close()
         }
         val db = open()
-        assertEquals(1, db.entryDao().observeAllByCreatedAt().first().size)
+        assertEquals(1, db.entryDao().observeAllByCreatedAt(java.time.LocalDate.of(2026, 12, 12)).first().size)
         db.close()
     }
 

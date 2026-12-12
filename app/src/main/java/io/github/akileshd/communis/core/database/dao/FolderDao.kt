@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.FolderEntity
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,9 +23,16 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     fun observeById(id: String): Flow<FolderEntity?>
 
-    /** Entries per folder; folders with none are absent. */
-    @Query("SELECT folderId, COUNT(*) AS count FROM entry_folder_cross_ref GROUP BY folderId")
-    fun observeCounts(): Flow<List<FolderCount>>
+    /** Entries per folder, without letters that haven't opened (#160); folders with none are absent. */
+    @Query(
+        """
+        SELECT ref.folderId AS folderId, COUNT(*) AS count FROM entry_folder_cross_ref AS ref
+        INNER JOIN entries ON entries.id = ref.entryId
+        WHERE entries.opensOn IS NULL OR entries.opensOn <= :today
+        GROUP BY ref.folderId
+        """,
+    )
+    fun observeCounts(today: LocalDate): Flow<List<FolderCount>>
 
     @Query("SELECT * FROM entry_folder_cross_ref")
     fun observeAllRefs(): Flow<List<EntryFolderCrossRef>>

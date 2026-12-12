@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
+/** Lists leave out letters that haven't opened (`opensOn` after `today`, DECISIONS.md #160); search finds them. */
 @Dao
 interface EntryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -25,34 +26,34 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE id = :id")
     fun observeById(id: String): Flow<EntryEntity?>
 
-    @Query("SELECT * FROM entries ORDER BY experiencedOn DESC, createdAt DESC, id")
-    fun observeAllByExperiencedOn(): Flow<List<EntryEntity>>
+    @Query("SELECT * FROM entries WHERE (opensOn IS NULL OR opensOn <= :today) ORDER BY experiencedOn DESC, createdAt DESC, id")
+    fun observeAllByExperiencedOn(today: LocalDate): Flow<List<EntryEntity>>
 
-    @Query("SELECT * FROM entries ORDER BY createdAt DESC, id")
-    fun observeAllByCreatedAt(): Flow<List<EntryEntity>>
+    @Query("SELECT * FROM entries WHERE (opensOn IS NULL OR opensOn <= :today) ORDER BY createdAt DESC, id")
+    fun observeAllByCreatedAt(today: LocalDate): Flow<List<EntryEntity>>
 
-    @Query("SELECT * FROM entries WHERE pinned = 1 ORDER BY pinnedAt DESC, id")
-    fun observePinned(): Flow<List<EntryEntity>>
+    @Query("SELECT * FROM entries WHERE pinned = 1 AND (opensOn IS NULL OR opensOn <= :today) ORDER BY pinnedAt DESC, id")
+    fun observePinned(today: LocalDate): Flow<List<EntryEntity>>
 
     @Query(
         """
         SELECT entries.* FROM entries
         INNER JOIN entry_folder_cross_ref AS ref ON ref.entryId = entries.id
-        WHERE ref.folderId = :folderId
+        WHERE ref.folderId = :folderId AND (entries.opensOn IS NULL OR entries.opensOn <= :today)
         ORDER BY entries.experiencedOn DESC, entries.createdAt DESC, entries.id
         """,
     )
-    fun observeInFolderByExperiencedOn(folderId: String): Flow<List<EntryEntity>>
+    fun observeInFolderByExperiencedOn(folderId: String, today: LocalDate): Flow<List<EntryEntity>>
 
     @Query(
         """
         SELECT entries.* FROM entries
         INNER JOIN entry_folder_cross_ref AS ref ON ref.entryId = entries.id
-        WHERE ref.folderId = :folderId
+        WHERE ref.folderId = :folderId AND (entries.opensOn IS NULL OR entries.opensOn <= :today)
         ORDER BY entries.createdAt DESC, entries.id
         """,
     )
-    fun observeInFolderByCreatedAt(folderId: String): Flow<List<EntryEntity>>
+    fun observeInFolderByCreatedAt(folderId: String, today: LocalDate): Flow<List<EntryEntity>>
 
     /** [match] must be a sanitised FTS4 expression (see FtsQuery). */
     @Query(
@@ -78,7 +79,7 @@ interface EntryDao {
             entries.coverImageId AS coverImageId, entries.defaultCoverKey AS defaultCoverKey,
             entries.accentColor AS accentColor, entries.experiencedOn AS experiencedOn,
             entries.pinned AS pinned,
-            snippet(entries_fts, char(2), char(3), '…', 1, $SNIPPET_TOKENS) AS excerpt
+            snippet(entries_fts, char(2), char(3), '…', 1, $SNIPPET_TOKENS) AS excerpt, entries.opensOn AS opensOn
         FROM entries
         INNER JOIN entries_fts ON entries.rowid = entries_fts.rowid
         WHERE entries_fts MATCH :match
@@ -107,7 +108,7 @@ interface EntryDao {
             substr(entries.bodyPlain, 1, $BODY_PREFIX_CHARS) AS bodyPrefix,
             entries.coverImageId AS coverImageId, entries.defaultCoverKey AS defaultCoverKey,
             entries.accentColor AS accentColor, entries.experiencedOn AS experiencedOn,
-            entries.pinned AS pinned, NULL AS excerpt
+            entries.pinned AS pinned, NULL AS excerpt, entries.opensOn AS opensOn
         FROM entries
         WHERE (:from IS NULL OR entries.experiencedOn >= :from)
             AND (:to IS NULL OR entries.experiencedOn <= :to)
@@ -129,6 +130,24 @@ interface EntryDao {
     @Query("UPDATE entries SET pinned = :pinned, pinnedAt = :pinnedAt WHERE id = :id")
     suspend fun setPinned(id: String, pinned: Boolean, pinnedAt: Instant?): Int
 
+    // --- Letters to later (#160) ---
+
+    @Query("SELECT COUNT(*) AS count, MIN(opensOn) AS next FROM entries WHERE opensOn > :today")
+    fun observeWaitingLetters(today: LocalDate): Flow<WaitingLettersRow>
+
+    /** Letters whose date has come, until they were opened on an earlier day than [startOfToday]. */
+    @Query(
+        """
+        SELECT * FROM entries WHERE opensOn IS NOT NULL AND opensOn <= :today
+            AND (letterReadAt IS NULL OR letterReadAt >= :startOfToday)
+        ORDER BY opensOn DESC, createdAt DESC, id
+        """,
+    )
+    fun observeArrivedLetters(today: LocalDate, startOfToday: Instant): Flow<List<EntryEntity>>
+
+    @Query("UPDATE entries SET letterReadAt = :at WHERE id = :id AND letterReadAt IS NULL AND opensOn IS NOT NULL AND opensOn <= :today")
+    suspend fun markLetterRead(id: String, at: Instant, today: LocalDate): Int
+
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun deleteById(id: String): Int
 
@@ -143,3 +162,6 @@ interface EntryDao {
         const val SNIPPET_TOKENS = 12
     }
 }
+
+/** Row of [EntryDao.observeWaitingLetters]. */
+data class WaitingLettersRow(val count: Int, val next: LocalDate?)
