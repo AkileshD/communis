@@ -72,8 +72,11 @@ object CommunisIcons {
     val Undo: ImageVector = lineIcon("Undo", "M9 6 4.75 10.25 9 14.5M4.75 10.25h9.75a4.75 4.75 0 0 1 0 9.5H11")
     val Redo: ImageVector = lineIcon("Redo", "M15 6l4.25 4.25L15 14.5M19.25 10.25H9.5a4.75 4.75 0 0 0 0 9.5H13")
 
+    /** Entry view → More → Quote card (#144). */
+    val Quote: ImageVector = lineIcon("Quote", "M4.75 6.25h5.5v6c0 2.75-1.75 4.75-4.5 5.5M13.75 6.25h5.5v6c0 2.75-1.75 4.75-4.5 5.5M4.75 6.25v5.5h5.5M13.75 6.25v5.5h5.5")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

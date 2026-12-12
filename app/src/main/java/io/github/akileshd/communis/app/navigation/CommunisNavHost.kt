@@ -22,6 +22,7 @@ import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDesti
 import io.github.akileshd.communis.feature.home.ui.AllEntriesRoute as AllEntriesDestination
 import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
 import io.github.akileshd.communis.feature.profile.ui.ProfileRoute as ProfileScreenRoute
+import io.github.akileshd.communis.feature.quotecard.ui.QuoteCardRoute as QuoteCardDestination
 import io.github.akileshd.communis.feature.search.ui.SearchRoute as SearchDestination
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 
@@ -119,9 +120,11 @@ fun CommunisNavHost(
                     EntryDestination(
                         onBack = { navController.popBackStack() },
                         onEdit = { id -> navController.navigate(EditorRoute(entryId = id)) },
+                        onQuoteCard = { id -> navController.navigate(QuoteCardRoute(id)) },
                     )
                 }
             }
+            composable<QuoteCardRoute> { QuoteCardDestination(onClose = { navController.popBackStack<QuoteCardRoute>(inclusive = true) }) }
         }
     }
 }

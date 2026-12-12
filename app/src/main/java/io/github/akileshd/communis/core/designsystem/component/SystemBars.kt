@@ -8,16 +8,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-/** Light status bar icons while a screen that is dark in both themes is shown (entry view, drawing, quote card). */
+/** Status bar icons for a screen with its own background in both themes (entry view, drawing, quote card); put back after. */
 @Composable
-fun LightStatusBarIcons() {
+fun LightStatusBarIcons(light: Boolean = true) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view) {
+    DisposableEffect(view, light) {
         val window = view.context.findActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightStatusBars = !light
         onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 }

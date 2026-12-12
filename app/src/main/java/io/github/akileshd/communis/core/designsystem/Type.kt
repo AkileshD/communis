@@ -51,6 +51,7 @@ data class CommunisType(
     val body: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Normal, fontSize = 17.sp, lineHeight = 29.sp),
     val highlight: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center),
     /** Serif title on default covers (large cards and the entry hero). */
+    val quoteCard: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 38.sp, textAlign = TextAlign.Center),
     val coverTitle: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.01).em),
     val coverTitleSmall: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp),
     val coverInitial: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp),

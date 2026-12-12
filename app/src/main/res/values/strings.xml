@@ -324,4 +324,7 @@
         <item quantity="one">Drawing page, %1$d stroke</item>
         <item quantity="other">Drawing page, %1$d strokes</item>
     </plurals>
+    <string name="quote_card">Quote card</string>
+    <string name="quote_card_close">Close quote card</string>
+    <string name="quote_card_page">Card %1$d of %2$d</string>
 </resources>
