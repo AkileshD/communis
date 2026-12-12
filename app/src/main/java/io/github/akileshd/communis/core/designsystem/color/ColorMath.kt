@@ -41,6 +41,19 @@ object ColorMath {
         return OPAQUE or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
+    /**
+     * The lightest scrim (in steps of 1%) that keeps light [ink] at [minContrast] over **any** picture
+     * (DECISIONS.md #144). White is the worst case for light ink: every other pixel under the same
+     * scrim comes out darker.
+     */
+    fun scrimAlpha(ink: Int, scrim: Int, minContrast: Double = SCRIM_MIN_CONTRAST): Float {
+        for (percent in 0..100) {
+            val alpha = percent / 100f
+            if (contrast(ink, over(scrim, alpha, WHITE)) >= minContrast) return alpha
+        }
+        return 1f
+    }
+
     /** OKLCh: lightness 0–1, chroma ≥ 0, hue in radians. */
     data class Lch(val l: Double, val c: Double, val h: Double)
 
@@ -137,6 +150,8 @@ object ColorMath {
     const val LABEL_MIN_CONTRAST = 4.6
     private const val LABEL_MIN_MIX = 0.55f
     private const val MIX_STEP = 0.01f
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val SCRIM_MIN_CONTRAST = 4.5
     private const val WCAG_FLARE = 0.05
     private const val OPAQUE = 0xFF shl 24
     private const val LIGHTNESS_STEP = 0.005

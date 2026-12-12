@@ -27,6 +27,10 @@ data class EditorRoute(val entryId: String? = null, val draftId: String? = null,
 @Serializable
 data class EntryRoute(val entryId: String)
 
+/** The entry's highlight, full screen (#144); property name matches EntryViewModel.ARG_ENTRY_ID. */
+@Serializable
+data class QuoteCardRoute(val entryId: String)
+
 /** "See all" from Home. */
 @Serializable
 data object AllEntriesRoute

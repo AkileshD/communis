@@ -95,6 +95,9 @@ data class Sizes(
     val selectedOutline: Dp = 2.dp,
     /** Drawing screen colour swatch (#143). */
     val swatch: Dp = 28.dp,
+    /** Quote card (#144): the small cover on the colour field, and the variant dots. */
+    val quoteCoverHeight: Dp = 140.dp,
+    val quoteDot: Dp = 6.dp,
 )
 
 /** Elevation is used sparingly: Home has no shadows; only the entry hero image and menus lift. */

@@ -90,6 +90,7 @@ import java.time.LocalDate
 fun EntryRoute(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onQuoteCard: (String) -> Unit,
     viewModel: EntryViewModel = hiltViewModel(),
     voice: VoiceViewModel = hiltViewModel(),
 ) {
@@ -108,6 +109,7 @@ fun EntryRoute(
         onEdit = onEdit,
         onTogglePin = viewModel::togglePin,
         onAddToFolder = actions::addToFolder,
+        onQuoteCard = onQuoteCard,
         onDelete = { id, title ->
             actions.delete(id, title)
             onBack()
@@ -130,6 +132,7 @@ fun EntryScreen(
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
     onAddToFolder: (String) -> Unit = {},
+    onQuoteCard: (String) -> Unit = {},
     onDelete: (String, String?) -> Unit = { _, _ -> },
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
@@ -153,7 +156,7 @@ fun EntryScreen(
                 Body(state, voice, voiceActions)
             }
         }
-        Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onDelete)
+        Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onQuoteCard, onDelete)
     }
 }
 
@@ -313,6 +316,7 @@ private fun Controls(
     onEdit: (String) -> Unit,
     onTogglePin: () -> Unit,
     onAddToFolder: (String) -> Unit,
+    onQuoteCard: (String) -> Unit,
     onDelete: (String, String?) -> Unit,
 ) {
     val sizes = CommunisTheme.sizes
@@ -346,6 +350,13 @@ private fun Controls(
                         menuOpen = false
                         onAddToFolder(state.id)
                     })
+                    // Only when there is a highlight to set large (#144).
+                    if (state.highlight != null) {
+                        CommunisMenuItem(CommunisIcons.Quote, stringResource(R.string.quote_card), onClick = {
+                            menuOpen = false
+                            onQuoteCard(state.id)
+                        })
+                    }
                     CommunisMenuItem(CommunisIcons.Trash, stringResource(R.string.action_delete), destructive = true, onClick = {
                         menuOpen = false
                         onDelete(state.id, state.title)
