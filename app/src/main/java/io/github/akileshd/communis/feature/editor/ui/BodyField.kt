@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -48,18 +49,18 @@ internal fun BodyField(
     placeholder: @Composable () -> Unit,
 ) {
     val state = rememberTextFieldState(value.text, value.selection)
-    val latestValue by rememberUpdatedState(value)
+    val sync = remember { FieldSync(value) }
     val latestOnChange by rememberUpdatedState(onValueChange)
     val latestOnImage by rememberUpdatedState(onImage)
     val latestOnFocused by rememberUpdatedState(onFocused)
 
-    // ViewModel → field (load, formatting buttons).
-    LaunchedEffect(value.text, value.selection) { state.syncFrom(value) }
+    // ViewModel → field: loads, formatting buttons, inserted blocks; never the field's own echoes (#163).
+    LaunchedEffect(value.text, value.selection) { if (sync.valueArrived(value)) state.syncFrom(value) }
     // Field → ViewModel (typing, IME, paste of text).
     LaunchedEffect(state) {
         snapshotFlow { state.text.toString() to state.selection }.collect { (text, selection) ->
-            val current = latestValue
-            if (text != current.text || selection != current.selection) latestOnChange(TextFieldValue(text, selection))
+            val now = TextFieldValue(text, selection)
+            if (sync.fieldChanged(now)) latestOnChange(now)
         }
     }
 

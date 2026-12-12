@@ -71,7 +71,7 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | 4 | Find | FTS search + filters (date range, folder, pinned, has photo); share into communis + paste image |
 | R1 | Voice | Voice notes (5 min, mic permission on first record, Settings switch), audio shared in (transcoded), voice markers; schema v4 |
 | R2 | Images (done 2026-12-12; owner's hands-on checks open) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
-| R3 | Looking back (in progress) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
+| R3 | Looking back (done 2026-12-12) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
 | R4 | Details row | One collapsed editor row: stamps, linked entries, favourite moment, first time / again, unfinished; Comfort pile folder |
 | 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images and drawings |
 | 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |

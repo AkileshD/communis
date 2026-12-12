@@ -2,15 +2,16 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-12 · **Phase:** Round 3 Looking back (DECISIONS.md #154–162): all five features built and committed; not run on the phone yet. Round 2 done, its hands-on items still open
+**Last updated:** 2026-12-12 · **Phase:** Round 3 Looking back **done** (DECISIONS.md #154–164), checked on the emulator at the owner's request. Round 2's hands-on items still open. Next: Round 4 Details row
 
 ## Done
 - **Round 3 Looking back** (`DECISIONS.md` #131, #154–#162), one commit per part:
   - **Year in covers**, **Shuffle a memory**, **Then and now**: Archive → Looking back; a row shows only when it has something. Rules are pure and tested (`YearInCovers`, `Memories`, `ThenAndNow`).
   - **A letter to later:** schema **v6** (`MIGRATION_5_6`: `entries.opensOn`, `entries.letterReadAt`, `drafts.opensOn`); out of every list and folder count until its date, found by search; then at the top of Archive until the day after it was opened.
   - **PDF of one entry:** More → Save as PDF; `PdfDocument`, straight to the picked file.
-  - **On the Mac:** 362 unit tests, lint clean, all builds green, no new dependencies. Release APK 5,915,246 → 5,959,978 bytes (+44,732).
-  - **Written, not run yet:** migration 5→6, `LetterTest`, `EntryPdfWriterTest` (instrumented).
+  - **Lost letters fixed (#163):** typing fast in the body could drop letters; in the app since Phase 4. **The debug app on the S25 still has the old code until it is reinstalled.**
+  - **Tests:** **367 unit**, **128 instrumented** on the emulator `Medium_Phone_API_37.0` (API 37; the owner chose it over the S25), lint clean, `clean check` and all builds green, no dependency changes. Release APK 5,915,246 → 5,959,978 bytes (+44,732).
+  - **Checked on the emulator:** every new screen in light, dark and at 200% font; year arrows; shuffle without repeats; writing a letter, finding it in search; the letter arriving with the date moved a day on (app not restarted), staying for the day it was opened, gone the next; a PDF saved through the system picker, opened on the Mac (2 pages, pictures, selectable text, nothing left in the app). No crashes. Screenshots: `~/communis-shots/round3/`. Test data cleared, emulator stopped.
 - **Round 2 parts 2–4: camera, drawing, quote card** (`DECISIONS.md` #141–#144, #149–#152; commits 6d943d9, 600c859, 83b6521):
   - **Camera:** system camera app through the one `FileProvider` (`cacheDir/camera/` only), inline from the add sheet or as the cover ("Take a photo"); draft, target and cursor survive process death; temp file deleted in every outcome, leftovers swept after 1 h. Manifest check allows exactly this provider (plus AndroidX Startup's) and one `<queries>` entry; proven to fail on CAMERA, exported provider, second provider, extra path, wider path, other query, INTERNET, then reverted.
   - **Drawing:** blank page, on an inline image, on the cover; strict `CMDR` codec, splitting eraser, 100-step undo/redo, quadratic smoothing, `ON_STOP` commit, render through the pipeline, Edit / Remove drawing, sweep of unused drawings and strokes files.
@@ -108,8 +109,7 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Next
 1. Fix whatever the owner's hands-on checks find (Round 2 above, share checks from Phase 4).
-2. Round 3 on the S25: the whole instrumented suite, then each screen in dark and light, at font 1.0 and 200%, a letter arriving, a PDF saved and opened.
-3. **Round 4 Details row** (#132). Open #46 (stamp set) and #47 (linked entries) need answers first.
+2. **Round 4 Details row** (#132). Open #46 (stamp set) and #47 (linked entries) need answers first.
 
 ## Blockers / notes
 - Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
@@ -131,6 +131,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+
+### Session 2026-12-12 (Round 3 Looking back)
+- Owner answered #44 and #45; Round 2 pushed; Round 3 planned, approved, built in four parts and checked on the emulator. Found and fixed the lost-letters bug (#163).
 
 ### Session 2026-12-12 (Round 2 Images, parts 2–4)
 - Camera, drawing and quote card built and committed one by one, then the whole of Round 2 tested on the S25 with the owner's OK. Four fixes from the phone checks (#153). Test entries, drafts and generated pictures removed; phone settings restored.

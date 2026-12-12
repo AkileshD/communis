@@ -30,4 +30,13 @@ class EntryTextStatsTest {
         assertNull(EntryText.highlight("Just text.\n- a list"))
         assertNull(EntryText.highlight(">   \n"))
     }
+
+    @Test fun excerptDoesNotRepeatTheLineUsedAsTheTitle() {
+        assertEquals("one\ntwo", EntryText.excerpt("T", " one\ntwo ", 100))
+        assertEquals("two", EntryText.excerpt(null, "one\ntwo", 100))
+        assertEquals("", EntryText.excerpt("  ", "only line", 100))
+        val long = "word ".repeat(40).trim()
+        assertEquals("a cut title still needs its line", long, EntryText.excerpt(null, long, 500))
+        assertEquals("on", EntryText.excerpt("T", "one", 2))
+    }
 }

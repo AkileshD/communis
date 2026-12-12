@@ -63,6 +63,7 @@ import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.domain.model.OnThisDay
 import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import java.time.Clock
 import java.time.LocalDate
@@ -107,7 +108,7 @@ class MemoryViewModel @Inject constructor(
         MemoryUiState(
             // Between opening the screen and the first pick, or after the shown one was deleted.
             loading = current == null && list.isNotEmpty(),
-            memory = current?.let { MemoryUi(images.cardFor(it), it.bodyPlain.trim().take(EXCERPT_CHARS), OnThisDay.ago(it.experiencedOn, today)) },
+            memory = current?.let { MemoryUi(images.cardFor(it), EntryText.excerpt(it.title, it.bodyPlain, EXCERPT_CHARS), OnThisDay.ago(it.experiencedOn, today)) },
             canShuffle = list.size > 1,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), MemoryUiState())

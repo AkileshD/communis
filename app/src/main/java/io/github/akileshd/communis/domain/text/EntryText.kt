@@ -15,6 +15,17 @@ object EntryText {
         return head.substring(0, wordCut).trimEnd() + "…"
     }
 
+    /**
+     * The first [max] characters of the body, to show under [displayTitle]. Without a title of its
+     * own, the entry's first line is already the heading, so it isn't repeated (unless it was cut).
+     */
+    fun excerpt(title: String?, bodyPlain: String, max: Int): String {
+        val body = bodyPlain.trim()
+        if (!title.isNullOrBlank()) return body.take(max)
+        val first = body.lineSequence().firstOrNull().orEmpty().trim()
+        return (if (displayTitle(null, body) == first) body.substringAfter('\n', "").trim() else body).take(max)
+    }
+
     /** Words in plain text: whitespace-separated runs that contain a letter or digit. */
     fun wordCount(plain: String): Int =
         plain.split(whitespace).count { token -> token.any { it.isLetterOrDigit() } }

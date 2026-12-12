@@ -50,6 +50,7 @@ import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.ThenAndNow
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
+import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -81,7 +82,7 @@ class ThenAndNowViewModel @Inject constructor(
         folders.observeMembers(),
         deletion.hidden,
     ) { all, list, members, hidden ->
-        fun side(e: Entry) = SideUi(images.cardFor(e), e.bodyPlain.trim().take(EXCERPT_CHARS))
+        fun side(e: Entry) = SideUi(images.cardFor(e), EntryText.excerpt(e.title, e.bodyPlain, EXCERPT_CHARS))
         ThenAndNowUiState(
             loading = false,
             pairs = ThenAndNow.pairs(all.filterNot { it.id in hidden }, list, members).map { PairUi(side(it.then), side(it.now), it.folder?.name) },
