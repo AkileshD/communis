@@ -264,7 +264,7 @@ private fun FoldersContent(state: OrganiseUiState, onToggle: (String) -> Unit, o
                     .padding(horizontal = CommunisTheme.spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.icon))
+                Icon(if (folder.builtIn) CommunisIcons.Comfort else CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.icon))
                 Spacer(Modifier.width(CommunisTheme.spacing.md))
                 Text(
                     folder.name,
@@ -327,7 +327,7 @@ private val previewState = OrganiseUiState(
     pinned = true,
     contextFolderId = "f1",
     contextFolderName = "Anime",
-    folders = listOf(FolderChoice("f1", "Anime", true), FolderChoice("f2", "Rewatch", false), FolderChoice("f3", "2026", true)),
+    folders = listOf(FolderChoice("comfort", "Comfort pile", false, builtIn = true), FolderChoice("f1", "Anime", true), FolderChoice("f2", "Rewatch", false), FolderChoice("f3", "2026", true)),
 )
 
 @Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)

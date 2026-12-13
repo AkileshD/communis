@@ -51,10 +51,13 @@ data class SearchResultUi(
     val excerpt: String,
     /** A letter still waiting (#160). */
     val opensOn: LocalDate? = null,
+    /** The Unfinished mark (#170), after the date in the meta line. */
+    val unfinished: Boolean = false,
 )
 
 @Immutable
-data class FolderOption(val id: String, val name: String)
+/** [builtIn]: the Comfort pile (#171), first, with its icon. */
+data class FolderOption(val id: String, val name: String, val builtIn: Boolean = false)
 
 sealed interface SearchContent {
     /** Nothing typed, no filter on: a quiet hint, never "every entry". */
@@ -165,6 +168,7 @@ class SearchViewModel @Inject constructor(
             cover = images.coverFor(this),
             excerpt = excerpt ?: plainExcerpt(title, bodyPrefix),
             opensOn = opensOn,
+            unfinished = unfinished,
         )
     }
 
@@ -237,4 +241,4 @@ class SearchViewModel @Inject constructor(
     }
 }
 
-private fun Folder.toOption() = FolderOption(id, name)
+private fun Folder.toOption() = FolderOption(id, name, builtIn = builtIn != null)

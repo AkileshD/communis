@@ -406,6 +406,7 @@ private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
     val date = item.opensOn?.let { stringResource(R.string.letter_opens_on, rememberDateFormatter().format(it)) }
         ?: rememberShortDateFormatter().format(item.experiencedOn)
     val pinnedLabel = stringResource(R.string.search_pinned_mark)
+    val unfinishedLabel = stringResource(R.string.details_unfinished)
     val match = SpanStyle(fontWeight = FontWeight.SemiBold, color = palette.ink)
     val excerpt = remember(item.excerpt, match) { ExcerptText.annotate(item.excerpt, match) }
     val plainExcerpt = remember(item.excerpt) { item.excerpt.filterNot { it == SearchExcerpt.MATCH_START || it == SearchExcerpt.MATCH_END } }
@@ -418,7 +419,7 @@ private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
             .heightIn(min = sizes.thumbHeight + spacing.md)
             .padding(horizontal = spacing.gutter, vertical = spacing.xs)
             .semantics(mergeDescendants = true) {
-                contentDescription = listOfNotNull(title, date, pinnedLabel.takeIf { item.pinned }, plainExcerpt.takeIf { it.isNotBlank() })
+                contentDescription = listOfNotNull(title, date, unfinishedLabel.takeIf { item.unfinished }, pinnedLabel.takeIf { item.pinned }, plainExcerpt.takeIf { it.isNotBlank() })
                     .joinToString(", ")
             },
     ) {
@@ -435,6 +436,9 @@ private fun ResultRow(item: SearchResultUi, onClick: () -> Unit) {
             Text(title, style = CommunisTheme.type.cardTitle, color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = CommunisTheme.type.meta, color = palette.faint, maxLines = 1)
+                if (item.unfinished) {
+                    Text(" · $unfinishedLabel", style = CommunisTheme.type.meta, color = palette.faint, maxLines = 1)
+                }
                 if (item.pinned) {
                     Text(" · ", style = CommunisTheme.type.meta, color = palette.faint)
                     Icon(CommunisIcons.Pin, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(spacing.md))
@@ -583,7 +587,9 @@ private fun FolderSheet(folders: List<FolderOption>, selected: String?, onSelect
                 .semantics { heading() },
         )
         FolderOptionRow(stringResource(R.string.search_folder_any), selected == null) { onSelect(null) }
-        folders.forEach { folder -> FolderOptionRow(folder.name, selected == folder.id) { onSelect(folder.id) } }
+        folders.forEach { folder ->
+            FolderOptionRow(folder.name, selected == folder.id, if (folder.builtIn) CommunisIcons.Comfort else CommunisIcons.Folder) { onSelect(folder.id) }
+        }
         if (folders.isEmpty()) {
             Text(
                 stringResource(R.string.archive_folders_empty),
@@ -596,7 +602,7 @@ private fun FolderSheet(folders: List<FolderOption>, selected: String?, onSelect
 }
 
 @Composable
-private fun FolderOptionRow(name: String, selected: Boolean, onClick: () -> Unit) {
+private fun FolderOptionRow(name: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val sizes = CommunisTheme.sizes
     Surface(
@@ -612,6 +618,10 @@ private fun FolderOptionRow(name: String, selected: Boolean, onClick: () -> Unit
                 .heightIn(min = sizes.touchTarget + CommunisTheme.spacing.xs)
                 .padding(horizontal = CommunisTheme.spacing.lg),
         ) {
+            icon?.let {
+                Icon(it, contentDescription = null, tint = palette.muted, modifier = Modifier.size(sizes.icon))
+                Spacer(Modifier.width(CommunisTheme.spacing.md))
+            }
             Text(name, style = CommunisTheme.type.chipTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (selected) Icon(CommunisIcons.Check, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(sizes.icon))
         }
@@ -628,7 +638,7 @@ private const val RANGE_ALPHA = 0.22f
 private fun previewState(content: SearchContent, filters: SearchFilters = SearchFilters(hasPhoto = true, folderId = "f1")) = SearchUiState(
     query = "quiet",
     filters = filters,
-    folders = listOf(FolderOption("f1", "Anime"), FolderOption("f2", "Films")),
+    folders = listOf(FolderOption("comfort", "Comfort pile", builtIn = true), FolderOption("f1", "Anime"), FolderOption("f2", "Films")),
     content = content,
 )
 
@@ -647,6 +657,7 @@ private fun previewResults() = SearchContent.Results(
             title = "Perfect Days",
             experiencedOn = LocalDate.of(2026, 2, 3),
             pinned = false,
+            unfinished = true,
             cover = CoverUi.Default(CoverPalettes.forEntry(null, "2"), "Perfect Days"),
             excerpt = "…trees and Lou Reed. A \u0002quiet\u0003 morning routine…",
         ),

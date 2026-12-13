@@ -39,6 +39,10 @@ fun rememberDateFormatter(): DateTimeFormatter {
 @Composable
 fun rememberShortDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter("EEEdMMM")
 
+/** "8 Dec": under a cover in the thread strip (#167). */
+@Composable
+fun rememberDayMonthFormatter(): DateTimeFormatter = rememberSkeletonFormatter("dMMM")
+
 /** "Sunday 6 December 2026": entry view date (shown in caps). */
 @Composable
 fun rememberLongDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter("EEEEdMMMMyyyy")

@@ -87,7 +87,8 @@ data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
 data class LetterUi(val entry: EntryCardUi, val writtenOn: LocalDate)
 
 @Immutable
-data class FolderRowUi(val id: String, val name: String, val count: Int)
+/** [builtIn]: the Comfort pile (#171), drawn with its own icon. */
+data class FolderRowUi(val id: String, val name: String, val count: Int, val builtIn: Boolean = false)
 
 /** The screens behind Archive → Looking back, in row order. */
 enum class LookingBack { YearInCovers, Memory, ThenAndNow }
@@ -155,7 +156,7 @@ class ArchiveViewModel @Inject constructor(
     }
 }
 
-private fun FolderSummary.toRow() = FolderRowUi(folder.id, folder.name, entryCount)
+private fun FolderSummary.toRow() = FolderRowUi(folder.id, folder.name, entryCount, builtIn = folder.builtIn != null)
 
 @Composable
 fun ArchiveRoute(
@@ -314,7 +315,7 @@ private fun FolderRow(folder: FolderRowUi, onClick: () -> Unit) {
             .padding(horizontal = CommunisTheme.spacing.gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.folderIcon))
+        Icon(if (folder.builtIn) CommunisIcons.Comfort else CommunisIcons.Folder, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.folderIcon))
         Spacer(Modifier.width(CommunisTheme.spacing.md))
         Text(
             folder.name,

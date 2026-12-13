@@ -159,6 +159,7 @@ fun CommunisNavHost(
                         onBack = { navController.popBackStack() },
                         onEdit = { id -> navController.navigate(EditorRoute(entryId = id)) },
                         onQuoteCard = { id -> navController.navigate(QuoteCardRoute(id)) },
+                        onOpenEntry = openEntry,
                     )
                 }
             }

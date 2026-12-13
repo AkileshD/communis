@@ -77,6 +77,11 @@ import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
 import io.github.akileshd.communis.core.designsystem.motion.coverKey
 import io.github.akileshd.communis.core.designsystem.motion.sharedCover
 import io.github.akileshd.communis.domain.text.EntryText
+import io.github.akileshd.communis.domain.details.EntryDetails
+import io.github.akileshd.communis.domain.details.Experience
+import io.github.akileshd.communis.domain.details.FavouriteMoment
+import io.github.akileshd.communis.domain.details.FixedStamp
+import io.github.akileshd.communis.domain.details.Stamp
 import io.github.akileshd.communis.domain.text.Markdown
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -94,6 +99,7 @@ fun EntryRoute(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onQuoteCard: (String) -> Unit,
+    onOpenEntry: (String) -> Unit = {},
     viewModel: EntryViewModel = hiltViewModel(),
     voice: VoiceViewModel = hiltViewModel(),
     export: ExportViewModel = hiltViewModel(),
@@ -121,6 +127,7 @@ fun EntryRoute(
         },
         voice = voiceState,
         voiceActions = VoiceActions.of(voice),
+        onOpenEntry = onOpenEntry,
     )
     if (ready != null) ExportPdf(ready.id, ready.title, ready.experiencedOn, export)
 }
@@ -143,6 +150,7 @@ fun EntryScreen(
     onDelete: (String, String?) -> Unit = { _, _ -> },
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
+    onOpenEntry: (String) -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     Box(modifier.fillMaxSize()) {
@@ -160,7 +168,7 @@ fun EntryScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Hero(state)
-                Body(state, voice, voiceActions)
+                Body(state, voice, voiceActions, onOpenEntry)
             }
         }
         Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onQuoteCard, onSavePdf, onDelete)
@@ -244,7 +252,7 @@ private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp) {
 
 /** Below the field, on the page background with 24 dp sides: date, title, meta, hairline, body. */
 @Composable
-private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceActions) {
+private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceActions, onOpenEntry: (String) -> Unit) {
     val spacing = CommunisTheme.spacing
     val palette = CommunisTheme.palette
     Column(
@@ -292,6 +300,8 @@ private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceA
                     modifier = Modifier.padding(top = spacing.xxs),
                 )
             }
+            // Details (#166–#170): only when something is set.
+            DetailsMeta(state.details)
             Spacer(Modifier.height(spacing.md))
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             Spacer(Modifier.height(spacing.lg))
@@ -319,6 +329,8 @@ private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceA
                     )
                 }
             }
+            // The thread (#167), after the body.
+            ThreadStrip(state.thread, onOpenEntry, Modifier.padding(top = spacing.xl))
         }
     }
 }
@@ -438,11 +450,19 @@ private val perfectDays = previewState(
     1086, pinned = true,
 )
 
+private fun threadOfThree(): List<ThreadItemUi> = listOf(9, 10, 11).map { n ->
+    val t = "Frieren, episode $n"
+    ThreadItemUi(t, t, LocalDate.of(2026, 12, n - 5), CoverUi.Default(CoverPalettes.forEntry("moss", t), t), isCurrent = n == 10)
+}
+
 private val frieren = previewState(
     "Frieren, episode 10", "moss",
     "What gets me is how little the episode raises its voice. The whole fight is staged like a held breath, " +
         "and the payoff is **one line** about patience.\n\n> Time isn't the enemy in this show.\n\nThe score drops out right before.",
     412, pinned = false,
+).copy(
+    details = EntryDetails(stamps = listOf(Stamp.Fixed(FixedStamp.STAYED)), experience = Experience.AGAIN, moment = FavouriteMoment(4360, "Himmel's statue")),
+    thread = threadOfThree(),
 )
 
 @Preview(showBackground = true, heightDp = 812, widthDp = 375, uiMode = Configuration.UI_MODE_NIGHT_YES)

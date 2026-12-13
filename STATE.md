@@ -2,9 +2,14 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-12 · **Phase:** Round 3 Looking back **done** (DECISIONS.md #154–164), checked on the emulator at the owner's request. Round 2's hands-on items still open. Next: Round 4 Details row
+**Last updated:** 2026-12-13 · **Phase:** Round 4 Details row **done** (DECISIONS.md #166–177), checked on the emulator (no phone this session). Round 2's and Phase 4's hands-on items still open, plus the S25 checklist for Round 4 below.
 
 ## Done
+- **Round 4 Details row** (`DECISIONS.md` #132, #166–#177), docs first, then one commit per part:
+  - **Data:** schema **v7** (`MIGRATION_6_7`, `7.json`): stamps, experience, unfinished, favourite moment + note and `threadId` on entries; the same marks plus `linkToEntryId` and `inComfortPile` on drafts; `folders.builtIn`. The FTS index gets a separate `detailsPlain` column (stamp words + moment note, #174) and is rebuilt. A user folder already called "comfort pile" (any case) is adopted, with its entries; otherwise the Comfort pile is created. Rules are pure and tested (`StampCodec`, `MomentTime`, `ThreadRules`).
+  - **Repositories:** set/clear every mark, link (two threads merge), unlink, a thread Flow, own-word suggestions, title search; all in one transaction each, and deleting an entry shrinks its thread in the same one. Drafts carry every mark and the link; save applies them in the same transaction; Discard drops them. The Comfort pile refuses rename and delete with a typed result, is first everywhere, and its count follows the usual rules.
+  - **Editor:** a collapsed Details row under the date (summary words) that opens to stamps (5 at most, "Up to 5 stamps"), "Your own word…" + Used before, First time / Again / Not set, Unfinished and In Comfort pile switches, favourite moment with an inline error and a note, and the linked entry with Unlink or "Link to an entry". The link sheet searches titles or shows recent entries, without this entry or its thread. Autosave covers all of it.
+  - **Entry view:** stamps and a meta line under the date; a thread strip after the body (2+ entries, date order, tap to open). **Archive / Organise / Search:** Comfort pile first with its icon, no rename/delete; the search meta line gains "Unfinished".
 - **Round 3 Looking back** (`DECISIONS.md` #131, #154–#162), one commit per part:
   - **Year in covers**, **Shuffle a memory**, **Then and now**: Archive → Looking back; a row shows only when it has something. Rules are pure and tested (`YearInCovers`, `Memories`, `ThenAndNow`).
   - **A letter to later:** schema **v6** (`MIGRATION_5_6`: `entries.opensOn`, `entries.letterReadAt`, `drafts.opensOn`); out of every list and folder count until its date, found by search; then at the top of Archive until the day after it was opened.
@@ -104,14 +109,24 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
+- **Owner's S25 checklist for Round 4** (debug build; nothing ran on the phone this session):
+  1. Upgrade over your current debug build: entries, drafts and folders survive; a folder you named "Comfort pile" (any case) becomes the built-in one with its entries, listed first, with no rename/delete.
+  2. Details row on an expanded editor: stamps wrap without clipping in light, dark and at your largest font; the 6th stamp says "Up to 5 stamps"; your own word via the keyboard's Done key.
+  3. Favourite moment: type a letter → the error shows at once; a valid time enables the note.
+  4. Link three entries out of date order; the thread strip shows them in date order; tapping a cover opens it on top. Link an entry from another thread → the threads merge. Unlink.
+  5. Delete an entry in a thread → Undo restores it in the thread; let a delete commit → the thread shrinks.
+  6. TalkBack: the Details header reads "Details, <summary>, collapsed/expanded"; a stamp reads "Stamp: <word>" with selected/not selected; the switches and Unlink are reachable (the emulator's TalkBack has no speech, so only focus was seen).
+  7. Search a stamp word you typed and a moment note.
 - **Owner's hands-on checks for Round 2** (debug build on the S25): pinch-zoom and pan in the picture viewer; drawing with a finger or stylus (feel, brush widths, colours: open #50); your own photos in the six layouts; a sticker or GIF from Gboard / Samsung Keyboard into the text (it should land inline at the cursor).
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. Fix whatever the owner's hands-on checks find (Round 2 above, share checks from Phase 4).
-2. **Round 4 Details row** (#132). Open #46 (stamp set) and #47 (linked entries) need answers first.
+1. Fix whatever the owner's hands-on checks find (Round 4 checklist, Round 2, Phase 4 share checks).
+2. Owner answers open #54–55 (`DECISIONS.md`), then the next round in `PLAN.md`.
 
 ## Blockers / notes
+- No Compose UI test library is in the project, so TalkBack labels are checked by hand only (adding `ui-test-junit4` would need the owner's OK).
+- `MigrationTestHelper` doesn't make Room's FTS sync triggers (Room makes them in `onPostMigrate` when the app opens the file); `version1To7OpensThroughRoom` checks search after a real Room open.
 - End of every session: `./gradlew --stop`, `adb kill-server`, and stop the emulator if you started it (#165).
 - Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
@@ -133,6 +148,11 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Session log
 
+### Session 2026-12-13 (Round 4 Details row)
+- Docs committed first (#166–176, open #54–55), then data, repositories, editor and entry view in four commits. #177 records the UI as built, incl. (g): a saved, linked entry keeps "Link to an entry" so threads can merge.
+- Emulator only (`Medium_Phone_API_37.0`, headless): upgrade from the Round 3 build with a user "comfort Pile" folder and a draft; ~8 entries covering every mark; threads linked out of order, merged (5), unlinked; delete + undo; a draft's link kept through Keep writing; Comfort pile via the switch, Add to folder and the Search filter; search by own stamp word and moment note; light, dark, 200% font; TalkBack focus. Screenshots in `~/communis-shots/round4/`. Test data cleared.
+- Found on the emulator and fixed: a crash opening a draft (fields used by `init` declared below it; regression test with an immediate dispatcher); the moment error never showing (the note field is disabled until a time is valid, so the time field never lost focus).
+
 ### Session 2026-12-12 (Round 3 Looking back)
 - Owner answered #44 and #45; Round 2 pushed; Round 3 planned, approved, built in four parts and checked on the emulator. Found and fixed the lost-letters bug (#163).
 
@@ -153,6 +173,7 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Keep writing bar:** the instrumented share tests (image and audio) run in the debug app and leave "Untitled" drafts behind, which is why Keep writing keeps appearing in the debug build. Not a release bug. Discard those drafts in the debug app, or (next session) make the e2e tests discard the draft they create.
 | Date | Summary |
 |---|---|
+| 2026-12-13 | Round 4 Details row: schema v7, stamps / first time–again / unfinished / favourite moment, threads (link, merge, unlink), Comfort pile built-in folder, details in search. 418 unit + 146 instrumented green on the emulator (no phone); release APK 5,959,978 → 6,026,690 bytes (+1.1%). S25 checklist left for the owner. |
 | 2026-12-11 | Home revamp: All entries off Home, Recent last 5 at 50%, larger pinned chips, softer grain and hairline (#118, #119); date headline at 200% and Pinned scroll fixed (#120). 186 unit + 75 instrumented green on the S25. |
 | 2026-12-11 | UI polish: 12/6 dp picture corners, Recent gap 16 dp, Search fresh from the bar (#38 → #116), active chips first + wrap at large font (#39 → #117). 186 unit + 75 instrumented green on the S25; screenshots in both themes. |
 | 2026-12-10 | Phase 4: search filters + UI, share into communis, paste, Find on the web, drafts cover (v3), stricter manifest check; 178 unit + 72 instrumented green on the S25; scripted phone checks done, hands-on share checks left to the owner. |

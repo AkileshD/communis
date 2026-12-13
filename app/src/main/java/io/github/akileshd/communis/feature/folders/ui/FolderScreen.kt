@@ -75,7 +75,8 @@ sealed interface FolderUiState {
     data object Error : FolderUiState
 
     @Immutable
-    data class Ready(val id: String, val name: String, val entries: List<EntryCardUi>) : FolderUiState
+    /** [builtIn]: the Comfort pile (#171): no Rename or Delete. */
+    data class Ready(val id: String, val name: String, val entries: List<EntryCardUi>, val builtIn: Boolean = false) : FolderUiState
 }
 
 /** One folder: its entries, rename, delete (entries stay). */
@@ -97,7 +98,7 @@ class FolderViewModel @Inject constructor(
         if (folder == null) {
             FolderUiState.Missing
         } else {
-            FolderUiState.Ready(folder.id, folder.name, list.filterNot { it.id in hidden }.map(images::cardFor))
+            FolderUiState.Ready(folder.id, folder.name, list.filterNot { it.id in hidden }.map(images::cardFor), builtIn = folder.builtIn != null)
         }
     }
         .catch { emit(FolderUiState.Error) }
@@ -177,7 +178,7 @@ fun FolderScreen(
                 Icon(CommunisIcons.Back, stringResource(R.string.nav_back), Modifier.size(CommunisTheme.sizes.icon))
             }
             Spacer(Modifier.weight(1f))
-            if (state is FolderUiState.Ready) {
+            if (state is FolderUiState.Ready && !state.builtIn) {
                 var menuOpen by rememberSaveable { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { menuOpen = true }) {

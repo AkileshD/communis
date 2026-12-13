@@ -13,6 +13,9 @@ import io.github.akileshd.communis.core.designsystem.cover.CoverUi
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.coverFor
 import io.github.akileshd.communis.domain.model.Entry
+import io.github.akileshd.communis.domain.model.ThreadEntry
+import io.github.akileshd.communis.domain.details.EntryDetails
+import kotlinx.coroutines.flow.combine
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
 import io.github.akileshd.communis.domain.text.EntryText
@@ -61,8 +64,16 @@ sealed interface EntryUiState {
         val images: Map<String, InlineImageUi> = emptyMap(),
         /** A letter found before its date (#160): when it opens. */
         val opensOn: LocalDate? = null,
+        /** The Details marks (#166–#170); the meta block shows only when something is set. */
+        val details: EntryDetails = EntryDetails.EMPTY,
+        /** The thread this entry is in (#167), oldest first; empty when it is in none. */
+        val thread: List<ThreadItemUi> = emptyList(),
     ) : EntryUiState
 }
+
+/** One cover in the entry view's thread strip (#167). */
+@Immutable
+data class ThreadItemUi(val id: String, val title: String?, val experiencedOn: LocalDate, val cover: CoverUi, val isCurrent: Boolean)
 
 /** The hero's flat colour field and the label tint on it (DECISIONS.md #83). */
 @Immutable
@@ -105,7 +116,9 @@ class EntryViewModel @Inject constructor(
             if (entry == null) {
                 flowOf(EntryUiState.Missing)
             } else {
-                imageRefs.observeInline(BodyTokens.imageIds(entry.body)).map { inline -> toUi(entry, inline) }
+                combine(imageRefs.observeInline(BodyTokens.imageIds(entry.body)), entries.observeThread(entry.id)) { inline, thread ->
+                    toUi(entry, inline, thread)
+                }
             }
         }
         .catch { emit(EntryUiState.Missing) }
@@ -117,7 +130,7 @@ class EntryViewModel @Inject constructor(
         viewModelScope.launch { entries.setPinned(ready.id, !ready.pinned) }
     }
 
-    private suspend fun toUi(entry: Entry, inline: Map<String, InlineImage>): EntryUiState.Ready {
+    private suspend fun toUi(entry: Entry, inline: Map<String, InlineImage>, thread: List<ThreadEntry>): EntryUiState.Ready {
         val cover = images.coverFor(entry)
         val aspect = when (cover) {
             is CoverUi.Default -> null
@@ -140,6 +153,10 @@ class EntryViewModel @Inject constructor(
             blocks = Markdown.parse(entry.body),
             images = inline.toUi(images),
             opensOn = entry.opensOn?.takeIf { Letter.isWaiting(it, clock.instant().atZone(zone).toLocalDate()) },
+            details = entry.details,
+            thread = thread.map { t ->
+                ThreadItemUi(t.id, EntryText.displayTitle(t.title, t.bodyPrefix), t.experiencedOn, images.coverFor(t), isCurrent = t.id == entry.id)
+            },
         )
     }
 
