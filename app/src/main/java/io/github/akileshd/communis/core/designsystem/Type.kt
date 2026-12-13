@@ -33,6 +33,8 @@ internal val Literata = FontFamily(
 data class CommunisType(
     /** Section labels: caps, +12% tracking, Muted. */
     val sectionLabel: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.12.em),
+    /** A stamp's word (#166, #176 d): drawn in capitals with +8% tracking, standing in for small caps. */
+    val stamp: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.08.em),
     /** Home card titles. */
     val cardTitle: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
     /** Pinned chip titles. */

@@ -84,8 +84,28 @@ object CommunisIcons {
     /** Entry view → More → Save as PDF (#161). */
     val Page: ImageVector = lineIcon("Page", "M6 3.75h8l4 4v12.5H6zM13.75 4v4h4M9 12.25h6M9 15.75h6")
 
+    // --- Round 4: the Details row (#166–#172) ---
+
+    /** The Details row: three short lines with a dot before each, a list of small marks. */
+    val Details: ImageVector = lineIcon("Details", "M9.5 7h10M9.5 12h10M9.5 17h10M4.75 6.25h1.5v1.5h-1.5zM4.75 11.25h1.5v1.5h-1.5zM4.75 16.25h1.5v1.5h-1.5z")
+
+    /** A stamp: a tag with a punched hole, drawn small before fixed stamp words. */
+    val Stamp: ImageVector = lineIcon("Stamp", "M4.25 4.25h7.5l8 8-7.5 7.5-8-8z" + circle(8.5f, 8.5f, 1.25f))
+
+    /** Linked entries / threads (#167): two chain links. */
+    val Link: ImageVector = lineIcon("Link", "M10.5 13.5l3-3M9 10.5l-3 3a2.75 2.75 0 0 0 3.9 3.9l3-3M15 13.5l3-3a2.75 2.75 0 0 0-3.9-3.9l-3 3")
+
+    /** Favourite moment (#168): a clock face with its hands. */
+    val Moment: ImageVector = lineIcon("Moment", circle(12f, 12f, 8.25f) + "M12 7.5V12l3 2")
+
+    /** Comfort pile (#171): a stack of three soft layers. */
+    val Comfort: ImageVector = lineIcon("Comfort", "M4.25 9.5 12 5.25l7.75 4.25L12 13.75zM4.25 13.75 12 18l7.75-4.25M4.25 17 12 21.25 19.75 17")
+
+    /** Again (#169): a circular arrow. */
+    val Again: ImageVector = lineIcon("Again", "M19.25 12a7.25 7.25 0 1 1-2.1-5.1M17.5 3.75v3.5H14")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter, Page)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter, Page, Details, Stamp, Link, Moment, Comfort, Again)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

@@ -12,6 +12,7 @@ import io.github.akileshd.communis.feature.editor.ui.FormatAction
 import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
+import io.github.akileshd.communis.testing.FakeFolderRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
@@ -49,6 +50,7 @@ import org.junit.Test
 class EditorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val entries = FakeEntryRepository()
+    private val folders = FakeFolderRepository().also { entries.folders = it }
     private val drafts = FakeDraftRepository().also { entries.drafts = it }
     private val refs = FakeImageRefRepository()
     private val images = FakeImageStore(refs)
@@ -78,7 +80,7 @@ class EditorViewModelTest {
         SavedStateHandle(
             mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId, EditorViewModel.ARG_SHARE_KEY to shareKey),
         ),
-        entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "editor-${ids++}" }, clock, zone, appScope,
+        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 
     private fun body(text: String) = TextFieldValue(text, TextRange(text.length))

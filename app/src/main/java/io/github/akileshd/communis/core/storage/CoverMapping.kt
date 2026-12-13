@@ -8,6 +8,7 @@ import io.github.akileshd.communis.core.designsystem.component.InlineImageUi
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.InlineImage
 import io.github.akileshd.communis.domain.model.SearchResult
+import io.github.akileshd.communis.domain.model.ThreadEntry
 import io.github.akileshd.communis.domain.text.EntryText
 
 /** Builds what the UI needs to draw an entry's cover. */
@@ -32,6 +33,14 @@ fun ImageStore.coverFor(result: SearchResult): CoverUi {
     val title = EntryText.displayTitle(result.title, result.bodyPrefix)
     val imageId = result.coverImageId ?: return CoverUi.Default(palette, title)
     return CoverUi.Image(fileFor(imageId), result.accentColor?.let(::Color), palette, title)
+}
+
+/** Cover for a thread member or a linked entry (#167): a light projection like a search row. */
+fun ImageStore.coverFor(entry: ThreadEntry): CoverUi {
+    val palette = CoverPalettes.forEntry(entry.defaultCoverKey, entry.id)
+    val title = EntryText.displayTitle(entry.title, entry.bodyPrefix)
+    val imageId = entry.coverImageId ?: return CoverUi.Default(palette, title)
+    return CoverUi.Image(fileFor(imageId), entry.accentColor?.let(::Color), palette, title)
 }
 
 /** Inline token ids → what the image components draw (#136). Captions come from the tokens. */

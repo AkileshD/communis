@@ -18,6 +18,7 @@ import io.github.akileshd.communis.feature.editor.ui.FormatAction
 import io.github.akileshd.communis.feature.share.PendingShareHolder
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
+import io.github.akileshd.communis.testing.FakeFolderRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeAudioRepository
 import io.github.akileshd.communis.testing.FakeAudioStore
@@ -56,6 +57,7 @@ import org.junit.Test
 class EditorCameraTest {
     private val dispatcher = StandardTestDispatcher()
     private val entries = FakeEntryRepository()
+    private val folders = FakeFolderRepository().also { entries.folders = it }
     private val drafts = FakeDraftRepository().also { entries.drafts = it }
     private val refs = FakeImageRefRepository().apply {
         // A picture is in use while the stored draft's body names it.
@@ -86,7 +88,7 @@ class EditorCameraTest {
     private var ids = 0
 
     private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) = EditorViewModel(
-        handle, entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings,
+        handle, entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings,
         { "editor-${ids++}" }, clock, zone, appScope,
     )
 

@@ -112,6 +112,10 @@ import io.github.akileshd.communis.feature.editor.images.EditorImage
 import io.github.akileshd.communis.feature.editor.images.EditorImageActions
 import io.github.akileshd.communis.feature.editor.images.editorPlacements
 import io.github.akileshd.communis.feature.editor.images.groupedTail
+import io.github.akileshd.communis.feature.editor.details.DetailsActions
+import io.github.akileshd.communis.feature.editor.details.DetailsRow
+import io.github.akileshd.communis.feature.editor.details.LinkSheet
+import io.github.akileshd.communis.feature.editor.details.previewFrieren
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.net.toUri
 import java.time.LocalDate
@@ -288,6 +292,25 @@ fun EditorRoute(
             },
             removeVoice = viewModel::removeVoice,
         ),
+        detailsActions = remember(viewModel) {
+            DetailsActions(
+                toggleExpanded = viewModel::onToggleDetails,
+                toggleStamp = viewModel::onToggleStamp,
+                ownWordChange = viewModel::onOwnWordChange,
+                addOwnWord = viewModel::onAddOwnWord,
+                addSuggestion = viewModel::onAddSuggestion,
+                experienceChange = viewModel::onExperienceChange,
+                unfinishedChange = viewModel::onUnfinishedChange,
+                momentTimeChange = viewModel::onMomentTimeChange,
+                momentNoteChange = viewModel::onMomentNoteChange,
+                openLinkSheet = viewModel::onOpenLinkSheet,
+                unlink = viewModel::onUnlink,
+                comfortPileChange = viewModel::onComfortPileChange,
+                linkQueryChange = viewModel::onLinkQueryChange,
+                linkTo = viewModel::onLinkTo,
+                closeLinkSheet = viewModel::onCloseLinkSheet,
+            )
+        },
     ) }
 }
 
@@ -331,6 +354,7 @@ fun EditorScreen(
     onCancelAudioImport: () -> Unit = {},
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
+    detailsActions: DetailsActions = DetailsActions(),
 ) {
     val spacing = CommunisTheme.spacing
     val ownPackage = LocalContext.current.packageName
@@ -421,6 +445,11 @@ fun EditorScreen(
                 state.letterDate?.let { date ->
                     Spacer(Modifier.height(spacing.xs))
                     DateChip(stringResource(R.string.letter_opens_on, rememberDateFormatter().format(date)), CommunisIcons.Letter, onClick = { showOpensOnPicker = true })
+                }
+                // Details (#172): one collapsed line under the date chips; expands in place.
+                if (!state.isLoading) {
+                    Spacer(Modifier.height(spacing.xs))
+                    DetailsRow(state.details, detailsActions)
                 }
                 state.audioImportProgress?.let { p -> AudioImportRow(p, onCancelAudioImport) }
                 if (state.addingInline > 0) AddingImagesLine()
@@ -553,6 +582,8 @@ fun EditorScreen(
             )
         }
     }
+
+    state.details.linkSheet?.let { LinkSheet(it, detailsActions) }
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.experiencedOn.toEpochDay() * MILLIS_PER_DAY)
@@ -907,6 +938,42 @@ private fun EditorScreenPreview() {
                 body = TextFieldValue("Toilets, trees and **Lou Reed**."),
                 experiencedOn = LocalDate.of(2026, 12, 8),
                 hasDraft = true,
+            ),
+            onClose = {}, onTitleChange = {}, onBodyChange = {}, onDateChange = {}, onFormat = {}, onSave = {},
+            onDismissCoverSheet = {}, onPickFromDevice = {}, onCoverChosen = {}, onDiscardDraft = {}, onErrorShown = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 1200)
+@Composable
+private fun EditorDetailsPreview() {
+    CommunisTheme(darkTheme = false) {
+        EditorScreen(
+            state = EditorUiState(
+                isLoading = false,
+                title = "Frieren, episode 10",
+                body = TextFieldValue("The flashback with the bell. I didn't expect to cry the second time."),
+                experiencedOn = LocalDate.of(2026, 12, 8),
+                details = previewFrieren(),
+            ),
+            onClose = {}, onTitleChange = {}, onBodyChange = {}, onDateChange = {}, onFormat = {}, onSave = {},
+            onDismissCoverSheet = {}, onPickFromDevice = {}, onCoverChosen = {}, onDiscardDraft = {}, onErrorShown = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 1200, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun EditorDetailsDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        EditorScreen(
+            state = EditorUiState(
+                isLoading = false,
+                title = "Perfect Days",
+                body = TextFieldValue("Toilets, trees and **Lou Reed**."),
+                experiencedOn = LocalDate.of(2026, 12, 8),
+                details = io.github.akileshd.communis.feature.editor.details.DetailsUi(expanded = true, inComfortPile = true),
             ),
             onClose = {}, onTitleChange = {}, onBodyChange = {}, onDateChange = {}, onFormat = {}, onSave = {},
             onDismissCoverSheet = {}, onPickFromDevice = {}, onCoverChosen = {}, onDiscardDraft = {}, onErrorShown = {},

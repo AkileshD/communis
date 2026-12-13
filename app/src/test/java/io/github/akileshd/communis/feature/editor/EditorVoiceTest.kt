@@ -21,6 +21,7 @@ import io.github.akileshd.communis.testing.FakeDrawingRepository
 import io.github.akileshd.communis.testing.FakeDrawingStore
 import io.github.akileshd.communis.testing.FakeDraftRepository
 import io.github.akileshd.communis.testing.FakeEntryRepository
+import io.github.akileshd.communis.testing.FakeFolderRepository
 import io.github.akileshd.communis.testing.FakeImageRefRepository
 import io.github.akileshd.communis.testing.FakeImageStore
 import io.github.akileshd.communis.testing.T0
@@ -56,6 +57,7 @@ class EditorVoiceTest {
     private val dispatcher = StandardTestDispatcher()
     private val appScope = CoroutineScope(dispatcher + SupervisorJob())
     private val entries = FakeEntryRepository()
+    private val folders = FakeFolderRepository().also { entries.folders = it }
     private val drafts = FakeDraftRepository().also { entries.drafts = it }
     private val refs = FakeImageRefRepository()
     private val images = FakeImageStore(refs)
@@ -82,7 +84,7 @@ class EditorVoiceTest {
     }
 
     private fun TestScope.vm(shareKey: String? = null) = EditorViewModel(
-        SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey)), entries, drafts, SaveEntry(entries, refs, images, audioStore, drawingStore),
+        SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey)), entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore),
         images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "key-${ids++}" }, Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
     ).also { advanceUntilIdle() }
 

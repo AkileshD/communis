@@ -27,9 +27,23 @@ import io.github.akileshd.communis.domain.text.BodyPieces
 import io.github.akileshd.communis.domain.text.BodyTokens
 import java.io.File
 import io.github.akileshd.communis.domain.model.DraftContent
+import io.github.akileshd.communis.domain.model.NewEntryRelations
 import io.github.akileshd.communis.domain.model.SaveDraftResult
 import io.github.akileshd.communis.domain.repository.DraftRepository
 import io.github.akileshd.communis.domain.repository.EntryRepository
+import io.github.akileshd.communis.domain.repository.FolderRepository
+import io.github.akileshd.communis.core.storage.coverFor
+import io.github.akileshd.communis.domain.details.Experience
+import io.github.akileshd.communis.domain.details.Stamp
+import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.domain.model.ThreadEntry
+import io.github.akileshd.communis.domain.text.EntryText
+import io.github.akileshd.communis.feature.editor.details.DetailsUi
+import io.github.akileshd.communis.feature.editor.details.LinkRowUi
+import io.github.akileshd.communis.feature.editor.details.LinkSheetUi
+import io.github.akileshd.communis.feature.editor.details.LinkedEntryUi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import io.github.akileshd.communis.domain.text.MarkdownEdit
 import io.github.akileshd.communis.feature.editor.domain.CoverChoice
 import io.github.akileshd.communis.feature.editor.domain.SaveEntry
@@ -129,6 +143,8 @@ data class EditorUiState(
     val savedLetter: Boolean = false,
     /** One-shot: the draft was discarded; leave the editor. */
     val closed: Boolean = false,
+    /** The Details row (#172) and its link sheet. */
+    val details: DetailsUi = DetailsUi(),
 ) {
     /** The "Opens …" chip shows while the letter still waits; one that has arrived is edited like any entry. */
     val letterDate: LocalDate? get() = opensOn?.takeIf { Letter.isWaiting(it, today) }
@@ -168,6 +184,7 @@ class EditorViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val entries: EntryRepository,
     private val drafts: DraftRepository,
+    private val folders: FolderRepository,
     private val saveEntry: SaveEntry,
     private val images: ImageStore,
     private val imageRefs: ImageRefRepository,
@@ -202,6 +219,14 @@ class EditorViewModel @Inject constructor(
     private var autosaveJob: Job? = null
     private var dirty = false
     private var finished = false
+
+    // Details row state (#167, #175). Declared before init: load() can reach observeDetails()
+    // synchronously on Main.immediate, before properties declared further down are initialised.
+    /** Members of the thread this editor's entry is in (or would join), never offered by the link sheet. */
+    private var threadIds: Set<String> = emptySet()
+    private val pendingLink = MutableStateFlow<String?>(null)
+    private val linkQuery = MutableStateFlow("")
+    private var linkSheetJob: Job? = null
 
     init {
         // Inline pictures follow the body's tokens (#136); drawings follow their renders.
@@ -259,8 +284,14 @@ class EditorViewModel @Inject constructor(
                 hasCoverImage = entry?.coverImageId != null,
                 cover = draft?.cover,
                 coverFile = draft?.cover?.let { c -> images.fileFor(c.imageId) },
+                details = DetailsUi.of(
+                    draft?.details ?: entry?.details ?: it.details.details,
+                    draft?.relations?.takeIf { entry == null } ?: it.details.relations,
+                    savedEntry = entry != null,
+                ),
             )
         }
+        observeDetails(entry?.id)
     }
 
     fun onTitleChange(title: String) = edit { it.copy(title = title) }
@@ -368,7 +399,10 @@ class EditorViewModel @Inject constructor(
         if (finished || !dirty) return
         dirty = false
         val s = _uiState.value
-        val result = drafts.save(draftId, DraftContent(entryId, s.title, s.body.text, s.experiencedOn, s.cover, s.opensOn))
+        val result = drafts.save(
+            draftId,
+            DraftContent(entryId, s.title, s.body.text, s.experiencedOn, s.cover, s.opensOn, s.details.details, s.details.relations.takeIf { entryId == null } ?: NewEntryRelations()),
+        )
         when (result) {
             is SaveDraftResult.Saved -> {
                 draftId = result.draft.id
@@ -407,7 +441,11 @@ class EditorViewModel @Inject constructor(
             writes.withLock {
                 val s = _uiState.value
                 val result = saveEntry(
-                    SaveRequest(entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice, s.cover, s.opensOn),
+                    SaveRequest(
+                        entryId, draftId, s.title.ifBlank { null }, s.body.text, s.experiencedOn, choice, s.cover, s.opensOn,
+                        details = s.details.details,
+                        relations = s.details.relations.takeIf { entryId == null } ?: NewEntryRelations(),
+                    ),
                 )
                 if (result is SaveEntryResult.Saved) {
                     finished = true
@@ -844,6 +882,162 @@ class EditorViewModel @Inject constructor(
         discardInline(listOf(imageId))
     }
 
+    // --- Details row (DECISIONS.md #166–#177) ---
+
+    /**
+     * After load: own words for suggestions; for a saved entry its thread and Comfort pile
+     * membership (they act at once, #175); for a new one the entry its draft will link to.
+     */
+    private fun observeDetails(savedId: String?) {
+        viewModelScope.launch {
+            entries.observeOwnStampWords().collect { words -> _uiState.update { it.copy(details = it.details.withOwnWords(words)) } }
+        }
+        if (savedId != null) {
+            viewModelScope.launch {
+                entries.observeThread(savedId).collect { thread ->
+                    threadIds = thread.mapTo(HashSet()) { it.id }
+                    val linked = neighbourIn(thread, savedId)?.let { linkedUi(it, thread.size) }
+                    _uiState.update { it.copy(details = it.details.copy(linked = linked)) }
+                }
+            }
+            viewModelScope.launch {
+                folders.observeInComfortPile(savedId).collect { inPile -> _uiState.update { it.copy(details = it.details.copy(inComfortPile = inPile)) } }
+            }
+        } else {
+            pendingLink.value = _uiState.value.details.relations.linkToEntryId
+            viewModelScope.launch {
+                pendingLink.flatMapLatest { target ->
+                    if (target == null) flowOf(null to emptyList()) else combine(entries.observeEntry(target), entries.observeThread(target)) { e, t -> e to t }
+                }.collect { (target, thread) ->
+                    threadIds = thread.mapTo(HashSet()) { it.id } + listOfNotNull(target?.id)
+                    val linked = target?.let { e ->
+                        LinkedEntryUi(e.id, EntryText.displayTitle(e.title, e.bodyPlain), images.coverFor(e), thread.size.coerceAtLeast(1) + 1)
+                    }
+                    // A target deleted meanwhile: the draft's link is cleared by its foreign key, and here.
+                    _uiState.update { s ->
+                        val relations = if (target == null && pendingLink.value != null) s.details.relations.copy(linkToEntryId = null) else s.details.relations
+                        s.copy(details = s.details.copy(linked = linked, relations = relations))
+                    }
+                }
+            }
+        }
+    }
+
+    /** The entry shown as "linked": the one just before this entry in its thread, else the one after. */
+    private fun neighbourIn(thread: List<ThreadEntry>, id: String): ThreadEntry? {
+        val at = thread.indexOfFirst { it.id == id }
+        if (at < 0 || thread.size < 2) return null
+        return thread.getOrNull(at - 1) ?: thread.getOrNull(at + 1)
+    }
+
+    private fun linkedUi(e: ThreadEntry, size: Int) = LinkedEntryUi(e.id, EntryText.displayTitle(e.title, e.bodyPrefix), images.coverFor(e), size)
+
+    /** Applies a Details change: autosaves when a mark or a pending relation changed. */
+    private fun editDetails(change: (DetailsUi) -> DetailsUi) {
+        val before = _uiState.value.details
+        val after = change(before)
+        if (after.details != before.details || after.relations != before.relations) {
+            edit { it.copy(details = change(it.details)) }
+        } else {
+            _uiState.update { it.copy(details = change(it.details)) }
+        }
+    }
+
+    fun onToggleDetails() = _uiState.update { it.copy(details = it.details.copy(expanded = !it.details.expanded)) }
+
+    fun onToggleStamp(stamp: Stamp) = editDetails { it.toggle(stamp) }
+
+    fun onOwnWordChange(text: String) = _uiState.update { it.copy(details = it.details.withOwnWord(text)) }
+
+    fun onAddOwnWord() = editDetails { it.addOwnWord() }
+
+    fun onAddSuggestion(word: String) = editDetails { it.addSuggestion(word) }
+
+    fun onExperienceChange(experience: Experience?) = editDetails { it.withExperience(experience) }
+
+    fun onUnfinishedChange(on: Boolean) = editDetails { it.withUnfinished(on) }
+
+    fun onMomentTimeChange(text: String) = editDetails { it.withMomentText(text) }
+
+    fun onMomentNoteChange(text: String) = editDetails { it.withMomentNote(text) }
+
+    /** In Comfort pile: at once for a saved entry; on the draft for a new one (#175). */
+    fun onComfortPileChange(on: Boolean) {
+        if (finished || _uiState.value.isLoading) return
+        val saved = entryId
+        if (saved == null) {
+            editDetails { it.copy(inComfortPile = on, relations = it.relations.copy(inComfortPile = on)) }
+            return
+        }
+        _uiState.update { it.copy(details = it.details.copy(inComfortPile = on)) }
+        appScope.launch { folders.setInComfortPile(saved, on) }
+    }
+
+    fun onOpenLinkSheet() {
+        if (finished || _uiState.value.isLoading) return
+        linkQuery.value = ""
+        _uiState.update { it.copy(details = it.details.copy(linkSheet = LinkSheetUi())) }
+        linkSheetJob?.cancel()
+        linkSheetJob = viewModelScope.launch {
+            linkQuery.flatMapLatest { query ->
+                if (query.isBlank()) {
+                    entries.observeEntries(EntrySort.EXPERIENCED_ON).map { list ->
+                        list.asSequence().filter { offered(it.id) }.take(LINK_RECENT).map { e ->
+                            LinkRowUi(e.id, EntryText.displayTitle(e.title, e.bodyPlain), e.experiencedOn, images.coverFor(e))
+                        }.toList()
+                    }
+                } else {
+                    // Waiting letters are never offered (#176 e); search marks them with opensOn.
+                    entries.searchTitles(query).map { list ->
+                        list.filter { it.opensOn == null && offered(it.id) }.map { r ->
+                            LinkRowUi(r.id, EntryText.displayTitle(r.title, r.bodyPrefix), r.experiencedOn, images.coverFor(r))
+                        }
+                    }
+                }.map { rows -> query to rows }
+            }.collect { (query, rows) ->
+                _uiState.update { s -> s.copy(details = s.details.copy(linkSheet = s.details.linkSheet?.copy(rows = rows, loaded = true)?.takeIf { it.query == query } ?: s.details.linkSheet)) }
+            }
+        }
+    }
+
+    /** Neither this entry nor its thread (#167). */
+    private fun offered(id: String): Boolean = id != entryId && id !in threadIds
+
+    fun onLinkQueryChange(query: String) {
+        _uiState.update { it.copy(details = it.details.copy(linkSheet = it.details.linkSheet?.copy(query = query))) }
+        linkQuery.value = query
+    }
+
+    fun onCloseLinkSheet() {
+        linkSheetJob?.cancel()
+        linkSheetJob = null
+        _uiState.update { it.copy(details = it.details.copy(linkSheet = null)) }
+    }
+
+    /** A row of the link sheet: links and closes. */
+    fun onLinkTo(targetId: String) {
+        onCloseLinkSheet()
+        if (finished || _uiState.value.isLoading) return
+        val saved = entryId
+        if (saved == null) {
+            pendingLink.value = targetId
+            editDetails { it.copy(relations = it.relations.copy(linkToEntryId = targetId)) }
+        } else {
+            appScope.launch { entries.link(saved, targetId) }
+        }
+    }
+
+    fun onUnlink() {
+        if (finished || _uiState.value.isLoading) return
+        val saved = entryId
+        if (saved == null) {
+            pendingLink.value = null
+            editDetails { it.copy(relations = it.relations.copy(linkToEntryId = null), linked = null) }
+        } else {
+            appScope.launch { entries.unlink(saved) }
+        }
+    }
+
     fun onErrorShown() = _uiState.update { it.copy(error = null) }
 
     fun onNavigated() = _uiState.update { it.copy(savedEntryId = null, closed = false) }
@@ -888,5 +1082,8 @@ class EditorViewModel @Inject constructor(
         private const val KEY_CAPTURE_CURSOR = "captureCursor"
         private const val KEY_AWAITING_WEB = "awaitingWeb"
         const val AUTOSAVE_DELAY_MS = 800L
+
+        /** The link sheet's recent entries (#167). */
+        private const val LINK_RECENT = 10
     }
 }

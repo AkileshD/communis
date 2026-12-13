@@ -14,6 +14,7 @@ import io.github.akileshd.communis.core.database.repository.RoomAudioRepository
 import io.github.akileshd.communis.core.database.repository.RoomDraftRepository
 import io.github.akileshd.communis.core.database.repository.RoomDrawingRepository
 import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
+import io.github.akileshd.communis.core.database.repository.RoomFolderRepository
 import io.github.akileshd.communis.core.database.repository.RoomImageRefRepository
 import io.github.akileshd.communis.core.storage.AppImageStore
 import io.github.akileshd.communis.core.storage.audio.AppAudioStore
@@ -77,7 +78,7 @@ class InlineImageImportTest {
         val factory = viewModelFactory {
             initializer {
                 EditorViewModel(
-                    SavedStateHandle(), entries, drafts, SaveEntry(entries, refs, images, audio, drawings), images, refs,
+                    SavedStateHandle(), entries, drafts, RoomFolderRepository(db, clock, ids), SaveEntry(entries, refs, images, audio, drawings), images, refs,
                     PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), RoomDrawingRepository(db, clock), ids, clock, ZoneId.of("UTC"), appScope,
                 )
             }

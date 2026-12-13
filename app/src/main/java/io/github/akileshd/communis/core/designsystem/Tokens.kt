@@ -62,6 +62,9 @@ data class Sizes(
     val thumbWidth: Dp = 40.dp,
     val thumbHeight: Dp = 56.dp,
     val keepWritingHeight: Dp = 52.dp,
+    /** A stamp (#166): at least this tall, its icon this size. */
+    val stampHeight: Dp = 32.dp,
+    val stampIcon: Dp = 14.dp,
     /** Entry hero (colour field) height with and without a highlight. */
     val heroWithHighlight: Dp = 430.dp,
     val heroPlain: Dp = 320.dp,
