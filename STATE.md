@@ -109,14 +109,8 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
-- **Owner's S25 checklist for Round 4** (debug build; nothing ran on the phone this session):
-  1. Upgrade over your current debug build: entries, drafts and folders survive; a folder you named "Comfort pile" (any case) becomes the built-in one with its entries, listed first, with no rename/delete.
-  2. Details row on an expanded editor: stamps wrap without clipping in light, dark and at your largest font; the 6th stamp says "Up to 5 stamps"; your own word via the keyboard's Done key.
-  3. Favourite moment: type a letter → the error shows at once; a valid time enables the note.
-  4. Link three entries out of date order; the thread strip shows them in date order; tapping a cover opens it on top. Link an entry from another thread → the threads merge. Unlink.
-  5. Delete an entry in a thread → Undo restores it in the thread; let a delete commit → the thread shrinks.
-  6. TalkBack: the Details header reads "Details, <summary>, collapsed/expanded"; a stamp reads "Stamp: <word>" with selected/not selected; the switches and Unlink are reachable (the emulator's TalkBack has no speech, so only focus was seen).
-  7. Search a stamp word you typed and a moment note.
+- **Round 4 on the S25** (run by the agent on 2026-12-13, debug build over the Round 3 build): items 1–5 and 7 pass: upgrade with a user "comfort Pile" folder and a draft (adopted, first, no menu; draft kept); 6th stamp refused and wrapping at 200% font in light and dark; moment error on a letter, note after a valid time; three entries linked out of date order shown in date order, cover tap opens on top, merge to 5, unlink, delete + undo, committed delete shrinks the thread; search by own stamp word, moment note, "Unfinished" meta, Comfort pile first in the folder filter. No crashes. Screenshots in `~/communis-shots/round4/s25/`; test entries and draft removed.
+  - **Left for the owner:** TalkBack (item 6). One UI won't let adb turn TalkBack on, so listen yourself: the Details header should read "Details, <summary>, collapsed/expanded", a stamp "Stamp: <word>" with selected/not selected; switches and Unlink reachable. The accessibility tree already carries these labels.
 - **Owner's hands-on checks for Round 2** (debug build on the S25): pinch-zoom and pan in the picture viewer; drawing with a finger or stylus (feel, brush widths, colours: open #50); your own photos in the six layouts; a sticker or GIF from Gboard / Samsung Keyboard into the text (it should land inline at the cursor).
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
@@ -149,6 +143,7 @@ _Update at the end of every session. Newest information at the top of each secti
 ## Session log
 
 ### Session 2026-12-13 (Round 4 Details row)
+- Later the same day, on the S25: the Round 4 checklist above, all but TalkBack passed.
 - Docs committed first (#166–176, open #54–55), then data, repositories, editor and entry view in four commits. #177 records the UI as built, incl. (g): a saved, linked entry keeps "Link to an entry" so threads can merge.
 - Emulator only (`Medium_Phone_API_37.0`, headless): upgrade from the Round 3 build with a user "comfort Pile" folder and a draft; ~8 entries covering every mark; threads linked out of order, merged (5), unlinked; delete + undo; a draft's link kept through Keep writing; Comfort pile via the switch, Add to folder and the Search filter; search by own stamp word and moment note; light, dark, 200% font; TalkBack focus. Screenshots in `~/communis-shots/round4/`. Test data cleared.
 - Found on the emulator and fixed: a crash opening a draft (fields used by `init` declared below it; regression test with an immediate dispatcher); the moment error never showing (the note field is disabled until a time is valid, so the time field never lost focus).
