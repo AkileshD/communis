@@ -102,6 +102,7 @@ private fun FolderNameError.message(): Int = when (this) {
     FolderNameError.Blank -> R.string.folder_name_blank
     FolderNameError.TooLong -> R.string.folder_name_too_long
     FolderNameError.Duplicate -> R.string.folder_name_duplicate
+    FolderNameError.BuiltIn -> R.string.folder_built_in
 }
 
 @Preview

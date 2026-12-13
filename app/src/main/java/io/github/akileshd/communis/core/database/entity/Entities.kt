@@ -1,5 +1,6 @@
 package io.github.akileshd.communis.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
@@ -39,6 +40,7 @@ data class ImageRefEntity(
         Index("experiencedOn"),
         Index("createdAt"),
         Index("pinned", "pinnedAt"),
+        Index("threadId"),
     ],
 )
 data class EntryEntity(
@@ -58,6 +60,20 @@ data class EntryEntity(
     val opensOn: LocalDate? = null,
     /** v6: when the letter was first opened on or after [opensOn]. */
     val letterReadAt: Instant? = null,
+    /** v7 (DECISIONS.md #166, #173): the stamp list, written by StampCodec; null when none. */
+    val stamps: String? = null,
+    /** v7 (#167): entries sharing this id are one thread. */
+    val threadId: String? = null,
+    /** v7 (#168): the favourite moment in whole seconds. */
+    val favouriteMomentSec: Int? = null,
+    /** v7: its note, ≤ 80 characters. */
+    val favouriteMomentNote: String? = null,
+    /** v7 (#169): `FIRST` or `AGAIN`, null when not set. Read leniently (unknown → not set). */
+    val experience: String? = null,
+    /** v7 (#170). */
+    @ColumnInfo(defaultValue = "0") val unfinished: Boolean = false,
+    /** v7 (#174): stamp words + moment note, for FTS only; never counted as words. */
+    val detailsPlain: String? = null,
 )
 
 /** External-content FTS4 index over entries (DECISIONS.md #30); Room keeps it in sync with triggers. */
@@ -66,11 +82,13 @@ data class EntryEntity(
 data class EntryFtsEntity(
     val title: String?,
     val bodyPlain: String,
+    /** v7 (#174). */
+    val detailsPlain: String?,
 )
 
 @Entity(
     tableName = "folders",
-    indices = [Index("sortOrder"), Index("nameKey", unique = true)],
+    indices = [Index("sortOrder"), Index("nameKey", unique = true), Index("builtIn", unique = true)],
 )
 data class FolderEntity(
     @PrimaryKey val id: String,
@@ -79,6 +97,8 @@ data class FolderEntity(
     val nameKey: String,
     val createdAt: Instant,
     val sortOrder: Int,
+    /** v7 (#171): `COMFORT` for the Comfort pile; null for the user's own folders. Unique. */
+    val builtIn: String? = null,
 )
 
 /**
@@ -101,8 +121,14 @@ data class FolderEntity(
             childColumns = ["coverImageId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = EntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkToEntryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("entryId", unique = true), Index("updatedAt"), Index("coverImageId")],
+    indices = [Index("entryId", unique = true), Index("updatedAt"), Index("coverImageId"), Index("linkToEntryId")],
 )
 data class DraftEntity(
     @PrimaryKey val id: String,
@@ -118,6 +144,16 @@ data class DraftEntity(
     val coverAccentColor: Int? = null,
     /** v6 (#160): the date of a letter being written. */
     val opensOn: LocalDate? = null,
+    /** v7 (#173): the marks being set, as on [EntryEntity]. */
+    val stamps: String? = null,
+    val favouriteMomentSec: Int? = null,
+    val favouriteMomentNote: String? = null,
+    val experience: String? = null,
+    @ColumnInfo(defaultValue = "0") val unfinished: Boolean = false,
+    /** v7 (#167, #175): a new entry's chosen link, made on save; SET NULL if that entry goes. */
+    val linkToEntryId: String? = null,
+    /** v7 (#175): a new entry's In Comfort pile switch, applied on save. */
+    @ColumnInfo(defaultValue = "0") val inComfortPile: Boolean = false,
 )
 
 /** Many-to-many entry <-> folder (DECISIONS.md #28). */

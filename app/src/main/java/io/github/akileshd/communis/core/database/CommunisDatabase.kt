@@ -59,7 +59,7 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun drawingDao(): DrawingDao
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */
@@ -71,6 +71,7 @@ abstract class CommunisDatabase : RoomDatabase() {
             Room.databaseBuilder(context, CommunisDatabase::class.java, name)
                 .openHelperFactory(openHelperFactory)
                 .addMigrations(*Migrations.ALL)
+                .addCallback(ComfortPile.callback)
                 .build()
     }
 }

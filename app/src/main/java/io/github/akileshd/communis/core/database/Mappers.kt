@@ -15,6 +15,13 @@ import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.ImageRef
 import io.github.akileshd.communis.domain.model.SearchResult
+import io.github.akileshd.communis.domain.details.EntryDetails
+import io.github.akileshd.communis.domain.details.Experience
+import io.github.akileshd.communis.domain.details.FavouriteMoment
+import io.github.akileshd.communis.domain.details.MomentTime
+import io.github.akileshd.communis.domain.details.StampCodec
+import io.github.akileshd.communis.domain.model.BuiltInFolder
+import io.github.akileshd.communis.domain.model.NewEntryRelations
 import java.time.LocalDate
 
 internal fun EntryEntity.toDomain() = Entry(
@@ -32,9 +39,43 @@ internal fun EntryEntity.toDomain() = Entry(
     pinnedAt = pinnedAt,
     opensOn = opensOn,
     letterReadAt = letterReadAt,
+    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote),
+    threadId = threadId,
 )
 
-internal fun FolderEntity.toDomain() = Folder(id = id, name = name, createdAt = createdAt, sortOrder = sortOrder)
+/**
+ * The marks from their columns (#173). Lenient: an unknown experience reads as not set, a moment
+ * out of range is dropped, the stamp codec never throws.
+ */
+internal fun detailsOf(stamps: String?, experience: String?, unfinished: Boolean, momentSec: Int?, momentNote: String?) = EntryDetails(
+    stamps = StampCodec.decode(stamps),
+    experience = Experience.entries.firstOrNull { it.name == experience },
+    unfinished = unfinished,
+    moment = momentSec?.takeIf { it in 0..MomentTime.MAX_SECONDS }?.let { FavouriteMoment(it, MomentTime.cleanNote(momentNote)) },
+)
+
+/** The marks as their columns (#173). */
+internal data class DetailsColumns(val stamps: String?, val experience: String?, val unfinished: Boolean, val momentSec: Int?, val momentNote: String?)
+
+internal fun EntryDetails.columns() = DetailsColumns(
+    stamps = StampCodec.encode(stamps),
+    experience = experience?.name,
+    unfinished = unfinished,
+    momentSec = moment?.seconds?.coerceIn(0, MomentTime.MAX_SECONDS),
+    momentNote = moment?.let { MomentTime.cleanNote(it.note) },
+)
+
+internal fun io.github.akileshd.communis.core.database.dao.ThreadRow.toDomain() = io.github.akileshd.communis.domain.model.ThreadEntry(
+    id = id,
+    title = title,
+    bodyPrefix = bodyPrefix,
+    coverImageId = coverImageId,
+    defaultCoverKey = defaultCoverKey,
+    accentColor = accentColor,
+    experiencedOn = experiencedOn,
+)
+
+internal fun FolderEntity.toDomain() = Folder(id = id, name = name, createdAt = createdAt, sortOrder = sortOrder, builtIn = BuiltInFolder.ofKey(builtIn))
 
 internal fun ImageRefEntity.toDomain() = ImageRef(
     id = id,
@@ -56,6 +97,8 @@ internal fun DraftEntity.toDomain() = Draft(
     updatedAt = updatedAt,
     cover = coverImageId?.let { DraftCover(it, coverAccentColor) },
     opensOn = opensOn,
+    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote),
+    relations = NewEntryRelations(linkToEntryId, inComfortPile),
 )
 
 internal fun SearchRow.toDomain(today: LocalDate) = SearchResult(
@@ -69,6 +112,7 @@ internal fun SearchRow.toDomain(today: LocalDate) = SearchResult(
     pinned = pinned,
     excerpt = excerpt,
     opensOn = opensOn?.takeIf { it > today },
+    unfinished = unfinished,
 )
 
 internal fun AudioRefEntity.toDomain() = AudioRef(

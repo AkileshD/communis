@@ -131,5 +131,67 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /**
+     * v7 adds the Details row (DECISIONS.md #166–#176). `entries` gains the marks, `threadId`
+     * (indexed) and `detailsPlain`; the FTS4 table is rebuilt with `detailsPlain` as a third
+     * column and refilled (Room drops and re-creates its sync triggers around every migration).
+     * `drafts` gains the marks, `linkToEntryId` (FK SET NULL, so the table is rebuilt like 2→3) and
+     * `inComfortPile`; its audio and image cross-refs are copied aside and back, so a cascade can
+     * never drop them whatever the foreign-key setting. `folders` gains `builtIn` (unique), then
+     * the Comfort pile is made or adopted. Existing rows keep their data; every new column is NULL
+     * or 0. SQL copied from the exported 7.json.
+     */
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            listOf("stamps TEXT", "threadId TEXT", "favouriteMomentSec INTEGER", "favouriteMomentNote TEXT", "experience TEXT",
+                "unfinished INTEGER NOT NULL DEFAULT 0", "detailsPlain TEXT").forEach { column ->
+                val (name, type) = column.split(" ", limit = 2)
+                db.execSQL("ALTER TABLE `entries` ADD COLUMN `$name` $type")
+            }
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_entries_threadId` ON `entries` (`threadId`)")
+
+            listOf("BEFORE_UPDATE", "BEFORE_DELETE", "AFTER_UPDATE", "AFTER_INSERT").forEach {
+                db.execSQL("DROP TRIGGER IF EXISTS room_fts_content_sync_entries_fts_$it")
+            }
+            db.execSQL("DROP TABLE IF EXISTS `entries_fts`")
+            db.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS `entries_fts` USING FTS4(`title` TEXT, `bodyPlain` TEXT NOT NULL, " +
+                    "`detailsPlain` TEXT, tokenize=unicode61, content=`entries`)",
+            )
+            db.execSQL("INSERT INTO `entries_fts`(`entries_fts`) VALUES ('rebuild')")
+
+            db.execSQL("CREATE TEMP TABLE `keep_draft_audio` AS SELECT * FROM `draft_audio_cross_ref`")
+            db.execSQL("CREATE TEMP TABLE `keep_draft_image` AS SELECT * FROM `draft_image_cross_ref`")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `drafts_new` (`id` TEXT NOT NULL, `entryId` TEXT, `title` TEXT, `body` TEXT NOT NULL, " +
+                    "`experiencedOn` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `coverImageId` TEXT, " +
+                    "`coverAccentColor` INTEGER, `opensOn` INTEGER, `stamps` TEXT, `favouriteMomentSec` INTEGER, `favouriteMomentNote` TEXT, " +
+                    "`experience` TEXT, `unfinished` INTEGER NOT NULL DEFAULT 0, `linkToEntryId` TEXT, `inComfortPile` INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(`id`), FOREIGN KEY(`entryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "FOREIGN KEY(`coverImageId`) REFERENCES `image_refs`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`linkToEntryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL(
+                "INSERT INTO `drafts_new` (`id`, `entryId`, `title`, `body`, `experiencedOn`, `createdAt`, `updatedAt`, `coverImageId`, " +
+                    "`coverAccentColor`, `opensOn`) SELECT `id`, `entryId`, `title`, `body`, `experiencedOn`, `createdAt`, `updatedAt`, " +
+                    "`coverImageId`, `coverAccentColor`, `opensOn` FROM `drafts`",
+            )
+            db.execSQL("DROP TABLE `drafts`")
+            db.execSQL("ALTER TABLE `drafts_new` RENAME TO `drafts`")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_drafts_entryId` ON `drafts` (`entryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_updatedAt` ON `drafts` (`updatedAt`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_coverImageId` ON `drafts` (`coverImageId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_linkToEntryId` ON `drafts` (`linkToEntryId`)")
+            db.execSQL("INSERT OR IGNORE INTO `draft_audio_cross_ref` SELECT * FROM `keep_draft_audio`")
+            db.execSQL("INSERT OR IGNORE INTO `draft_image_cross_ref` SELECT * FROM `keep_draft_image`")
+            db.execSQL("DROP TABLE `keep_draft_audio`")
+            db.execSQL("DROP TABLE `keep_draft_image`")
+
+            db.execSQL("ALTER TABLE `folders` ADD COLUMN `builtIn` TEXT")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_folders_builtIn` ON `folders` (`builtIn`)")
+            ComfortPile.ensure(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

@@ -39,6 +39,8 @@ data class SearchResult(
     val excerpt: String?,
     /** Set only for a letter still waiting (#160): search finds it and says when it opens. */
     val opensOn: LocalDate? = null,
+    /** The Unfinished mark (#170), shown in the meta line. */
+    val unfinished: Boolean = false,
 )
 
 /** Exactly what the search queries bind, derived from the user's text and filters. */

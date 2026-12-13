@@ -18,6 +18,7 @@ fun encryptedFactory(seed: Int = 7) = EncryptedOpenHelperFactory { fixedKey(seed
 fun inMemoryEncryptedDb(): CommunisDatabase =
     Room.inMemoryDatabaseBuilder(appContext, CommunisDatabase::class.java)
         .openHelperFactory(encryptedFactory())
+        .addCallback(ComfortPile.callback)
         .build()
 
 /** Millisecond clock that the test advances by hand. */

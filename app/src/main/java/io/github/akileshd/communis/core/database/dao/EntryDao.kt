@@ -79,7 +79,8 @@ interface EntryDao {
             entries.coverImageId AS coverImageId, entries.defaultCoverKey AS defaultCoverKey,
             entries.accentColor AS accentColor, entries.experiencedOn AS experiencedOn,
             entries.pinned AS pinned,
-            snippet(entries_fts, char(2), char(3), '…', 1, $SNIPPET_TOKENS) AS excerpt, entries.opensOn AS opensOn
+            snippet(entries_fts, char(2), char(3), '…', 1, $SNIPPET_TOKENS) AS excerpt, entries.opensOn AS opensOn,
+            entries.unfinished AS unfinished
         FROM entries
         INNER JOIN entries_fts ON entries.rowid = entries_fts.rowid
         WHERE entries_fts MATCH :match
@@ -108,7 +109,7 @@ interface EntryDao {
             substr(entries.bodyPlain, 1, $BODY_PREFIX_CHARS) AS bodyPrefix,
             entries.coverImageId AS coverImageId, entries.defaultCoverKey AS defaultCoverKey,
             entries.accentColor AS accentColor, entries.experiencedOn AS experiencedOn,
-            entries.pinned AS pinned, NULL AS excerpt, entries.opensOn AS opensOn
+            entries.pinned AS pinned, NULL AS excerpt, entries.opensOn AS opensOn, entries.unfinished AS unfinished
         FROM entries
         WHERE (:from IS NULL OR entries.experiencedOn >= :from)
             AND (:to IS NULL OR entries.experiencedOn <= :to)
@@ -151,6 +152,60 @@ interface EntryDao {
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun deleteById(id: String): Int
 
+    // --- Details row (#166–#170, #174) ---
+
+    @Query(
+        """
+        UPDATE entries SET stamps = :stamps, experience = :experience, unfinished = :unfinished,
+            favouriteMomentSec = :momentSec, favouriteMomentNote = :momentNote, detailsPlain = :detailsPlain,
+            updatedAt = :updatedAt
+        WHERE id = :id
+        """,
+    )
+    suspend fun setDetails(
+        id: String,
+        stamps: String?,
+        experience: String?,
+        unfinished: Boolean,
+        momentSec: Int?,
+        momentNote: String?,
+        detailsPlain: String?,
+        updatedAt: Instant,
+    ): Int
+
+    /** Encoded stamp lists that hold an own word, newest edit first (suggestions, #166). */
+    @Query("SELECT stamps FROM entries WHERE stamps LIKE '%c:%' ORDER BY updatedAt DESC, id LIMIT $STAMP_LISTS")
+    fun observeOwnStampLists(): Flow<List<String>>
+
+    // --- Threads (#167) ---
+
+    @Query("SELECT threadId FROM entries WHERE id = :id")
+    fun observeThreadIdOf(id: String): Flow<String?>
+
+    /** The thread ids of [ids] and of every member of their threads: the input of ThreadRules. */
+    @Query(
+        """
+        SELECT id, threadId FROM entries WHERE id IN (:ids)
+            OR threadId IN (SELECT threadId FROM entries WHERE id IN (:ids) AND threadId IS NOT NULL)
+        """,
+    )
+    suspend fun threadState(ids: List<String>): List<ThreadStateRow>
+
+    @Query("UPDATE entries SET threadId = :threadId WHERE id = :id")
+    suspend fun setThreadId(id: String, threadId: String?): Int
+
+    /** One thread, oldest experienced first; letters still waiting are left out, except [entryId] itself (#176 e). */
+    @Query(
+        """
+        SELECT id, title, substr(bodyPlain, 1, $BODY_PREFIX_CHARS) AS bodyPrefix, coverImageId, defaultCoverKey,
+            accentColor, experiencedOn
+        FROM entries
+        WHERE threadId = :threadId AND (id = :entryId OR opensOn IS NULL OR opensOn <= :today)
+        ORDER BY experiencedOn, createdAt, id
+        """,
+    )
+    fun observeThread(threadId: String, entryId: String, today: LocalDate): Flow<List<ThreadRow>>
+
     @Query("SELECT EXISTS(SELECT 1 FROM entries WHERE id = :id)")
     suspend fun exists(id: String): Boolean
 
@@ -160,8 +215,25 @@ interface EntryDao {
 
         /** FTS4 snippet length in tokens: about one line on a phone. */
         const val SNIPPET_TOKENS = 12
+
+        /** How many recent stamp lists the suggestions look at. */
+        const val STAMP_LISTS = 200
     }
 }
 
 /** Row of [EntryDao.observeWaitingLetters]. */
 data class WaitingLettersRow(val count: Int, val next: LocalDate?)
+
+/** Row of [EntryDao.threadState]. */
+data class ThreadStateRow(val id: String, val threadId: String?)
+
+/** Row of [EntryDao.observeThread]. */
+data class ThreadRow(
+    val id: String,
+    val title: String?,
+    val bodyPrefix: String,
+    val coverImageId: String?,
+    val defaultCoverKey: String?,
+    val accentColor: Int?,
+    val experiencedOn: LocalDate,
+)

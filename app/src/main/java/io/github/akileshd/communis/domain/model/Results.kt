@@ -33,6 +33,27 @@ sealed interface FolderNameResult {
     /** Another folder already has this name (ignoring case). */
     data object DuplicateName : FolderNameResult
     data object NotFound : FolderNameResult
+
+    /** A built-in folder (the Comfort pile, #171) can't be renamed. */
+    data object BuiltIn : FolderNameResult
+}
+
+sealed interface DeleteFolderResult {
+    data object Deleted : DeleteFolderResult
+    data object NotFound : DeleteFolderResult
+
+    /** A built-in folder (the Comfort pile, #171) can't be deleted. */
+    data object BuiltIn : DeleteFolderResult
+}
+
+sealed interface LinkEntryResult {
+    data object Linked : LinkEntryResult
+
+    /** An entry can't be linked to itself (#167). */
+    data object SelfLink : LinkEntryResult
+
+    /** Either entry no longer exists. */
+    data object NotFound : LinkEntryResult
 }
 
 sealed interface FolderMembershipResult {

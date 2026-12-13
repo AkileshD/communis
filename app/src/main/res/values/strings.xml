@@ -362,4 +362,57 @@
     <string name="pdf_failed">Couldn\'t save the PDF.</string>
     <string name="pdf_close">Close</string>
     <string name="pdf_voice_note">Voice note, %1$s</string>
+
+    <!-- Round 4: the Details row (DECISIONS.md #166–176) -->
+    <string name="folder_built_in">The Comfort pile can\'t be renamed or deleted.</string>
+    <string name="details_title">Details</string>
+    <string name="details_collapsed">collapsed</string>
+    <string name="details_expanded">expanded</string>
+    <string name="details_separator">" · "</string>
+    <plurals name="details_stamp_count">
+        <item quantity="one">%d stamp</item>
+        <item quantity="other">%d stamps</item>
+    </plurals>
+    <string name="details_linked">Linked</string>
+    <string name="details_stamps">Stamps</string>
+    <string name="stamp_moved">Moved me</string>
+    <string name="stamp_laughed">Laughed</string>
+    <string name="stamp_cried">Cried</string>
+    <string name="stamp_comforting">Comforting</string>
+    <string name="stamp_unsettling">Unsettling</string>
+    <string name="stamp_beautiful">Beautiful</string>
+    <string name="stamp_slow_burn">Slow burn</string>
+    <string name="stamp_stayed">Stayed with me</string>
+    <string name="stamp_label">Stamp: %1$s</string>
+    <string name="stamp_selected">selected</string>
+    <string name="stamp_not_selected">not selected</string>
+    <string name="stamp_remove">Remove</string>
+    <string name="stamp_full">Up to 5 stamps</string>
+    <string name="stamp_own_hint">Your own word…</string>
+    <string name="stamp_suggested">Used before</string>
+    <string name="details_seen">First time / again</string>
+    <string name="seen_not_set">Not set</string>
+    <string name="seen_first">First time</string>
+    <string name="seen_again">Again</string>
+    <string name="details_unfinished">Unfinished</string>
+    <string name="details_unfinished_hint">Still watching, paused or dropped</string>
+    <string name="details_moment">Favourite moment</string>
+    <string name="moment_hint">1:12:40</string>
+    <string name="moment_invalid">Use m:ss or h:mm:ss, up to 99:59:59.</string>
+    <string name="moment_note_hint">A note, if you like</string>
+    <string name="details_link">Linked entry</string>
+    <string name="link_to_entry">Link to an entry</string>
+    <string name="link_unlink">Unlink</string>
+    <string name="details_comfort">In Comfort pile</string>
+    <plurals name="thread_count">
+        <item quantity="one">Thread · %d entry</item>
+        <item quantity="other">Thread · %d entries</item>
+    </plurals>
+    <string name="thread_current">%1$s, this entry</string>
+    <string name="link_sheet_title">Link to an entry</string>
+    <string name="link_search_hint">Search titles</string>
+    <string name="link_recent">Recent</string>
+    <string name="link_empty">No other entries yet</string>
+    <string name="link_no_match">No titles match</string>
+    <string name="entry_moment">Favourite moment %1$s</string>
 </resources>

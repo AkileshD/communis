@@ -17,8 +17,15 @@ interface FolderDao {
     @Query("SELECT * FROM folders WHERE id = :id")
     suspend fun getById(id: String): FolderEntity?
 
-    @Query("SELECT * FROM folders ORDER BY sortOrder, createdAt, id")
+    /** Built-in folders (the Comfort pile, #171) first, then by sort order. */
+    @Query("SELECT * FROM folders ORDER BY (builtIn IS NULL), sortOrder, createdAt, id")
     fun observeAll(): Flow<List<FolderEntity>>
+
+    @Query("SELECT * FROM folders WHERE builtIn = :key")
+    suspend fun getBuiltIn(key: String): FolderEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM entry_folder_cross_ref AS ref INNER JOIN folders ON folders.id = ref.folderId WHERE ref.entryId = :entryId AND folders.builtIn = :key)")
+    fun observeInBuiltIn(entryId: String, key: String): Flow<Boolean>
 
     @Query("SELECT * FROM folders WHERE id = :id")
     fun observeById(id: String): Flow<FolderEntity?>

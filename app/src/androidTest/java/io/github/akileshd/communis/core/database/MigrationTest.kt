@@ -53,6 +53,41 @@ class MigrationTest {
         appContext.deleteDatabase(name)
     }
 
+    /**
+     * 1 -> 7 the way the app does it: Room opens a version 1 file with every migration and its open
+     * callback. The entry survives, the Comfort pile exists, and search follows stamp words and the
+     * moment note through the triggers Room makes after migrating.
+     */
+    @Test fun version1To7OpensThroughRoom() = runTest {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 1).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, " +
+                    "experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'Frieren', 'b', 'the bell tower', NULL, NULL, NULL, 20000, 1000, 1000, 0, NULL)",
+            )
+            close()
+        }
+        val db = CommunisDatabase.build(appContext, encryptedFactory(), name)
+        val all = db.entryDao().observeAllByCreatedAt(java.time.LocalDate.of(2026, 12, 12)).first()
+        assertEquals(listOf("e1"), all.map { it.id })
+        val sql = db.openHelper.writableDatabase
+        fun matches(q: String) = sql.query("SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH '$q'").use { c -> c.moveToFirst(); c.getInt(0) }
+        assertEquals(1, matches("tower"))
+        sql.execSQL("UPDATE entries SET detailsPlain = 'Cried rain on glass Himmel statue' WHERE id = 'e1'")
+        assertEquals(1, matches("glass"))
+        assertEquals(1, matches("himmel"))
+        assertEquals(1, matches("tower"))
+        sql.query("SELECT name, builtIn FROM folders").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("Comfort pile", c.getString(0))
+            assertEquals("COMFORT", c.getString(1))
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
     /** 1 -> 2 adds `drafts`: existing entries survive and drafts work, incl. the FK cascade. */
     @Test fun migrate1To2KeepsEntriesAndAddsDrafts() {
         appContext.deleteDatabase(name)
@@ -290,6 +325,125 @@ class MigrationTest {
             c.moveToFirst()
             assertEquals(1, c.getInt(0))
         }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /**
+     * 6 -> 7 adds the Details row (#166–#176): rows and draft cross-refs are kept, the new columns
+     * are empty, the index finds old text and the new column, the draft link is SET NULL with its
+     * entry, and the Comfort pile is made first in order.
+     */
+    @Test fun migrate6To7KeepsDataAndAddsDetails() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 6).apply {
+            execSQL("INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) VALUES ('i1', 'DEVICE', 10, 20, 'image/jpeg', 5, 1000)")
+            execSQL("INSERT INTO audio_refs (id, mimeType, byteSize, durationMs, waveform, source, createdAt) VALUES ('a1', 'audio/mp4', 10, 5000, X'00FF', 'RECORDED', 3000)")
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, experiencedOn, createdAt, updatedAt, pinned, pinnedAt, opensOn, letterReadAt) " +
+                    "VALUES ('e1', 'Lighthouse', 'b', 'tower', 'i1', 'dusk', 7, 20000, 1000, 1001, 1, 1002, NULL, NULL), " +
+                    "('e2', 'Other', 'c', 'c', NULL, 'moss', NULL, 20001, 1000, 1001, 0, NULL, 30000, NULL)",
+            )
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor, opensOn) " +
+                    "VALUES ('d1', 'e1', 'Draft title', 'draft\n[[voice:a1]]', 20002, 2000, 2001, 'i1', 3, NULL)",
+            )
+            execSQL("INSERT INTO draft_audio_cross_ref (draftId, audioId) VALUES ('d1', 'a1')")
+            execSQL("INSERT INTO draft_image_cross_ref (draftId, imageId) VALUES ('d1', 'i1')")
+            execSQL("INSERT INTO folders (id, name, nameKey, createdAt, sortOrder) VALUES ('f1', 'Anime', 'anime', 1000, 0)")
+            execSQL("INSERT INTO entry_folder_cross_ref (entryId, folderId) VALUES ('e1', 'f1')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 7, true, Migrations.MIGRATION_6_7)
+        db.query("SELECT title, coverImageId, pinnedAt, opensOn, stamps, threadId, favouriteMomentSec, favouriteMomentNote, experience, unfinished, detailsPlain FROM entries ORDER BY id").use { c ->
+            assertEquals(2, c.count)
+            c.moveToFirst()
+            assertEquals("Lighthouse", c.getString(0))
+            assertEquals("i1", c.getString(1))
+            assertEquals(1002L, c.getLong(2))
+            assertTrue((3..8).all { c.isNull(it) })
+            assertEquals(0, c.getInt(9))
+            assertTrue(c.isNull(10))
+            c.moveToNext()
+            assertEquals(30000L, c.getLong(3))
+        }
+        db.query("SELECT entryId, title, body, coverImageId, coverAccentColor, stamps, experience, unfinished, linkToEntryId, inComfortPile FROM drafts").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("e1", c.getString(0))
+            assertEquals("Draft title", c.getString(1))
+            assertEquals("draft\n[[voice:a1]]", c.getString(2))
+            assertEquals("i1", c.getString(3))
+            assertEquals(3, c.getInt(4))
+            assertTrue(c.isNull(5) && c.isNull(6) && c.isNull(8))
+            assertEquals(0, c.getInt(7))
+            assertEquals(0, c.getInt(9))
+        }
+        db.query("SELECT (SELECT COUNT(*) FROM draft_audio_cross_ref), (SELECT COUNT(*) FROM draft_image_cross_ref), (SELECT COUNT(*) FROM entry_folder_cross_ref)").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+            assertEquals(1, c.getInt(1))
+            assertEquals(1, c.getInt(2))
+        }
+        db.query("SELECT name, nameKey, builtIn FROM folders ORDER BY (builtIn IS NULL), sortOrder").use { c ->
+            assertEquals(2, c.count)
+            c.moveToFirst()
+            assertEquals("Comfort pile", c.getString(0))
+            assertEquals("comfort pile", c.getString(1))
+            assertEquals("COMFORT", c.getString(2))
+            c.moveToNext()
+            assertEquals("Anime", c.getString(0))
+            assertTrue(c.isNull(2))
+        }
+        // The rebuilt index has the old text and the new column. Its sync triggers are made by Room
+        // when the app opens the database (onPostMigrate), so version1To7OpensThroughRoom checks those.
+        fun matches(q: String) = db.query("SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH '$q'").use { c -> c.moveToFirst(); c.getInt(0) }
+        assertEquals(1, matches("tower"))
+        db.query("SELECT detailsPlain FROM entries_fts").use { c -> assertEquals(2, c.count) }
+        // Only one built-in Comfort pile can exist; a second "comfort pile" name is refused too.
+        assertTrue(runCatching { db.execSQL("INSERT INTO folders (id, name, nameKey, createdAt, sortOrder, builtIn) VALUES ('x', 'X', 'x', 1, 1, 'COMFORT')") }.isFailure)
+        assertTrue(runCatching { db.execSQL("INSERT INTO folders (id, name, nameKey, createdAt, sortOrder) VALUES ('y', 'Comfort Pile', 'comfort pile', 1, 1)") }.isFailure)
+        // A draft's link is cleared, not cascaded, when its entry goes.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("UPDATE drafts SET linkToEntryId = 'e2' WHERE id = 'd1'")
+        db.execSQL("DELETE FROM entries WHERE id = 'e2'")
+        db.query("SELECT COUNT(*), linkToEntryId FROM drafts").use { c ->
+            c.moveToFirst()
+            assertEquals(1, c.getInt(0))
+            assertTrue(c.isNull(1))
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /** 6 -> 7 adopts a user folder already called "comfort Pile" (any case) with its entries: no second one. */
+    @Test fun migrate6To7AdoptsAnExistingComfortPileFolder() {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 6).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, experiencedOn, createdAt, updatedAt, pinned, pinnedAt) " +
+                    "VALUES ('e1', 'Perfect Days', 'b', 'b', NULL, 'dusk', NULL, 20000, 1000, 1001, 0, NULL)",
+            )
+            execSQL("INSERT INTO folders (id, name, nameKey, createdAt, sortOrder) VALUES ('f0', 'Books', 'books', 1000, 0), ('mine', 'comfort Pile', 'comfort pile', 1000, 1)")
+            execSQL("INSERT INTO entry_folder_cross_ref (entryId, folderId) VALUES ('e1', 'mine')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 7, true, Migrations.MIGRATION_6_7)
+        db.query("SELECT id, name, builtIn FROM folders WHERE nameKey = 'comfort pile' OR builtIn IS NOT NULL").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("mine", c.getString(0))
+            assertEquals("Comfort pile", c.getString(1))
+            assertEquals("COMFORT", c.getString(2))
+        }
+        db.query("SELECT (SELECT COUNT(*) FROM folders), (SELECT COUNT(*) FROM entry_folder_cross_ref WHERE folderId = 'mine')").use { c ->
+            c.moveToFirst()
+            assertEquals(2, c.getInt(0))
+            assertEquals(1, c.getInt(1))
+        }
+        // Running it again (every open does) changes nothing.
+        ComfortPile.ensure(db)
+        db.query("SELECT COUNT(*) FROM folders").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
         db.close()
         appContext.deleteDatabase(name)
     }

@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 enum class OrganiseSheet { None, Actions, Folders }
 
 @Immutable
-data class FolderChoice(val id: String, val name: String, val checked: Boolean)
+data class FolderChoice(val id: String, val name: String, val checked: Boolean, val builtIn: Boolean = false)
 
 @Immutable
 data class OrganiseUiState(
@@ -41,7 +41,7 @@ data class OrganiseUiState(
 )
 
 /** Errors for the folder name dialog. */
-enum class FolderNameError { Blank, TooLong, Duplicate }
+enum class FolderNameError { Blank, TooLong, Duplicate, BuiltIn }
 
 /**
  * Long-press actions and the folder picker (DESIGN.md → Long press, DECISIONS.md #98), hosted once
@@ -78,7 +78,7 @@ class OrganiseViewModel @Inject constructor(
                         pinned = entry.pinned,
                         contextFolderId = t.folderId?.takeIf { it in memberOf },
                         contextFolderName = all.firstOrNull { it.id == t.folderId }?.name,
-                        folders = all.map { FolderChoice(it.id, it.name, it.id in memberOf) },
+                        folders = all.map { FolderChoice(it.id, it.name, it.id in memberOf, builtIn = it.builtIn != null) },
                     )
                 }
             }
@@ -165,4 +165,5 @@ internal fun FolderNameResult.toError(): FolderNameError? = when (this) {
     FolderNameResult.TooLong -> FolderNameError.TooLong
     FolderNameResult.DuplicateName -> FolderNameError.Duplicate
     FolderNameResult.NotFound -> FolderNameError.Blank
+    FolderNameResult.BuiltIn -> FolderNameError.BuiltIn
 }

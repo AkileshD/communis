@@ -14,4 +14,5 @@ data class SearchRow(
     val pinned: Boolean,
     val excerpt: String?,
     val opensOn: LocalDate?,
+    val unfinished: Boolean = false,
 )
