@@ -58,7 +58,7 @@ class LetterTest {
             entries.observeEntriesInFolder(folder.id, EntrySort.CREATED_AT).first(),
         ).map { list -> list.map { it.id }.toSet() }
         assertTrue(lists().all { it == setOf(plain.id) })
-        assertEquals(1, folders.observeFolderSummaries().first().single().entryCount)
+        assertEquals(1, folders.observeFolderSummaries().first().single { it.folder.builtIn == null }.entryCount)
         assertEquals(WaitingLetters(1, today.plusDays(2)), entries.observeWaitingLetters().first())
         assertTrue(entries.observeArrivedLetters().first().isEmpty())
         val found = search("lanterns").associateBy { it.id }
@@ -69,7 +69,7 @@ class LetterTest {
         // Its day comes.
         clock.advance(2 * day)
         assertTrue(lists().all { it == setOf(plain.id, letter.id) })
-        assertEquals(2, folders.observeFolderSummaries().first().single().entryCount)
+        assertEquals(2, folders.observeFolderSummaries().first().single { it.folder.builtIn == null }.entryCount)
         assertEquals(WaitingLetters.NONE, entries.observeWaitingLetters().first())
         assertEquals(listOf(letter.id), entries.observeArrivedLetters().first().map { it.id })
         assertNull(search("lanterns").first { it.id == letter.id }.opensOn)

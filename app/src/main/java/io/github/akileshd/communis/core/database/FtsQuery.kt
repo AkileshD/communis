@@ -21,4 +21,7 @@ object FtsQuery {
         if (terms.isEmpty()) return null
         return terms.joinToString(" ") { "$it*" }
     }
+
+    /** Like [build], but every term must match the `title` column (the link sheet, #176 f). */
+    fun buildTitles(raw: String): String? = build(raw)?.split(' ')?.joinToString(" ") { "title:$it" }
 }

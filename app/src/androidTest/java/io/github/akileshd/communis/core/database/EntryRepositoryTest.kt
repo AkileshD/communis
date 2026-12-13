@@ -107,7 +107,7 @@ class EntryRepositoryTest {
         assertNull(entries.getEntry(e.id))
         assertTrue(entries.observeEntriesInFolder(folder.id, EntrySort.CREATED_AT).first().isEmpty())
         assertTrue(entries.search("searchable").first().isEmpty())
-        assertEquals(1, folders.observeFolders().first().size)
+        assertEquals(1, folders.observeFolders().first().count { it.builtIn == null })
         assertEquals(DeleteEntryResult.NotFound, entries.delete(e.id))
     }
 

@@ -6,6 +6,8 @@ import io.github.akileshd.communis.core.database.CommunisDatabase
 import io.github.akileshd.communis.core.database.entity.EntryFolderCrossRef
 import io.github.akileshd.communis.core.database.entity.FolderEntity
 import io.github.akileshd.communis.core.database.toDomain
+import io.github.akileshd.communis.domain.model.BuiltInFolder
+import io.github.akileshd.communis.domain.model.DeleteFolderResult
 import io.github.akileshd.communis.domain.model.Folder
 import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.FolderName
@@ -78,15 +80,24 @@ class RoomFolderRepository @Inject constructor(
             is FolderName.Validation.Valid -> v
         }
         return db.withTransaction {
+            val folder = folders.getById(id) ?: return@withTransaction FolderNameResult.NotFound
+            if (folder.builtIn != null) return@withTransaction FolderNameResult.BuiltIn
             val holder = folders.getByNameKey(valid.key)
             if (holder != null && holder.id != id) return@withTransaction FolderNameResult.DuplicateName
             if (folders.rename(id, valid.name, valid.key) == 0) return@withTransaction FolderNameResult.NotFound
-            val folder = folders.getById(id) ?: return@withTransaction FolderNameResult.NotFound
-            FolderNameResult.Success(folder.toDomain())
+            val renamed = folders.getById(id) ?: return@withTransaction FolderNameResult.NotFound
+            FolderNameResult.Success(renamed.toDomain())
         }
     }
 
-    override suspend fun delete(id: String): Boolean = folders.deleteById(id) > 0
+    override suspend fun delete(id: String): DeleteFolderResult = db.withTransaction {
+        val folder = folders.getById(id) ?: return@withTransaction DeleteFolderResult.NotFound
+        when {
+            folder.builtIn != null -> DeleteFolderResult.BuiltIn
+            folders.deleteById(id) > 0 -> DeleteFolderResult.Deleted
+            else -> DeleteFolderResult.NotFound
+        }
+    }
 
     override suspend fun addEntry(entryId: String, folderId: String): FolderMembershipResult = db.withTransaction {
         when {
@@ -101,4 +112,21 @@ class RoomFolderRepository @Inject constructor(
 
     override suspend fun removeEntry(entryId: String, folderId: String): Boolean =
         folders.deleteCrossRef(entryId, folderId) > 0
+
+    override fun observeInComfortPile(entryId: String): Flow<Boolean> = folders.observeInBuiltIn(entryId, BuiltInFolder.COMFORT.key)
+
+    override suspend fun setInComfortPile(entryId: String, inPile: Boolean): FolderMembershipResult = db.withTransaction {
+        val pile = folders.getBuiltIn(BuiltInFolder.COMFORT.key) ?: return@withTransaction FolderMembershipResult.FolderNotFound
+        when {
+            !entries.exists(entryId) -> FolderMembershipResult.EntryNotFound
+            inPile -> {
+                folders.insertCrossRef(EntryFolderCrossRef(entryId, pile.id))
+                FolderMembershipResult.Success
+            }
+            else -> {
+                folders.deleteCrossRef(entryId, pile.id)
+                FolderMembershipResult.Success
+            }
+        }
+    }
 }

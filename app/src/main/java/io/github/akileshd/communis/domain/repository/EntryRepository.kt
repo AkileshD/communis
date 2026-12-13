@@ -1,6 +1,10 @@
 package io.github.akileshd.communis.domain.repository
 
+import io.github.akileshd.communis.domain.details.EntryDetails
 import io.github.akileshd.communis.domain.model.DeleteEntryResult
+import io.github.akileshd.communis.domain.model.LinkEntryResult
+import io.github.akileshd.communis.domain.model.NewEntryRelations
+import io.github.akileshd.communis.domain.model.ThreadEntry
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.EntrySort
@@ -48,8 +52,11 @@ interface EntryRepository {
 
     suspend fun getEntry(id: String): Entry?
 
-    /** Creates the entry; deletes draft [draftId] (if any) in the same transaction. */
-    suspend fun create(content: EntryContent, draftId: String? = null): Entry
+    /**
+     * Creates the entry; deletes draft [draftId] (if any) and applies [relations] (#175: the draft's
+     * link, dropped quietly if that entry is gone, and Comfort pile) in the same transaction.
+     */
+    suspend fun create(content: EntryContent, draftId: String? = null, relations: NewEntryRelations = NewEntryRelations()): Entry
 
     /** Updates the entry; deletes draft [draftId] (if any) in the same transaction. */
     suspend fun update(id: String, content: EntryContent, draftId: String? = null): UpdateEntryResult
@@ -57,6 +64,32 @@ interface EntryRepository {
     /** Returns false if the entry does not exist. */
     suspend fun setPinned(id: String, pinned: Boolean): Boolean
 
-    /** Hard delete (trash vs undo is open, DECISIONS.md open #2). Folder memberships go with it. */
+    /**
+     * Hard delete (after the undo window, #100). Folder memberships go with it, and its thread
+     * shrinks in the same transaction (a thread left with one entry is cleared, #167).
+     */
     suspend fun delete(id: String): DeleteEntryResult
+
+    // --- Details row (#166–#176) ---
+
+    /** Sets (or, with [EntryDetails.EMPTY], clears) every mark of entry [id] and re-indexes them. False if it doesn't exist. */
+    suspend fun setDetails(id: String, details: EntryDetails): Boolean
+
+    /** The user's own stamp words used before, newest first, distinct ignoring case (suggestions, #166). */
+    fun observeOwnStampWords(): Flow<List<String>>
+
+    /** Puts [entryId] in [targetId]'s thread, merging threads (#167), in one transaction. */
+    suspend fun link(entryId: String, targetId: String): LinkEntryResult
+
+    /** Takes [entryId] out of its thread; a thread left with one entry is cleared. False if it wasn't in one. */
+    suspend fun unlink(entryId: String): Boolean
+
+    /**
+     * [entryId]'s thread in "experienced on" order, oldest first, including the entry; empty when
+     * it isn't linked. Letters still waiting are left out, except [entryId] itself (#176 e).
+     */
+    fun observeThread(entryId: String): Flow<List<ThreadEntry>>
+
+    /** The link sheet's search (#176 f): entries whose title matches every word, newest first, waiting letters included (callers drop them). */
+    fun searchTitles(text: String): Flow<List<SearchResult>>
 }

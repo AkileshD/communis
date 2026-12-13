@@ -4,7 +4,9 @@ import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.ImportImageResult
 import io.github.akileshd.communis.core.storage.audio.AudioStore
 import io.github.akileshd.communis.core.storage.drawing.DrawingStore
+import io.github.akileshd.communis.domain.details.EntryDetails
 import io.github.akileshd.communis.domain.model.DraftCover
+import io.github.akileshd.communis.domain.model.NewEntryRelations
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.ImageSource
@@ -39,6 +41,10 @@ data class SaveRequest(
     val draftCover: DraftCover? = null,
     /** A letter to later (#160). */
     val opensOn: LocalDate? = null,
+    /** The Details row's marks (#166–#170). */
+    val details: EntryDetails = EntryDetails.EMPTY,
+    /** A new entry's link and Comfort pile choice (#175); ignored when updating. */
+    val relations: NewEntryRelations = NewEntryRelations(),
 )
 
 sealed interface SaveEntryResult {
@@ -89,10 +95,11 @@ class SaveEntry @Inject constructor(
             defaultCoverKey = existing?.defaultCoverKey,
             accentColor = accent,
             opensOn = request.opensOn,
+            details = request.details,
         )
         val result = try {
             if (existing == null) {
-                SaveEntryResult.Saved(entries.create(content, request.draftId).id)
+                SaveEntryResult.Saved(entries.create(content, request.draftId, request.relations).id)
             } else {
                 when (val r = entries.update(existing.id, content, request.draftId)) {
                     is UpdateEntryResult.Updated -> {

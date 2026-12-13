@@ -40,6 +40,19 @@ import io.github.akileshd.communis.domain.model.DrawingContent
 import io.github.akileshd.communis.domain.model.DrawingRef
 import io.github.akileshd.communis.domain.repository.DrawingRepository
 import io.github.akileshd.communis.domain.text.PlainText
+import io.github.akileshd.communis.domain.details.EntryDetails
+import io.github.akileshd.communis.domain.details.Stamp
+import io.github.akileshd.communis.domain.details.ThreadRules
+import io.github.akileshd.communis.domain.model.BuiltInFolder
+import io.github.akileshd.communis.domain.model.DeleteFolderResult
+import io.github.akileshd.communis.domain.model.Folder
+import io.github.akileshd.communis.domain.model.FolderMembershipResult
+import io.github.akileshd.communis.domain.model.FolderNameResult
+import io.github.akileshd.communis.domain.model.FolderSummary
+import io.github.akileshd.communis.domain.model.LinkEntryResult
+import io.github.akileshd.communis.domain.model.NewEntryRelations
+import io.github.akileshd.communis.domain.model.ThreadEntry
+import io.github.akileshd.communis.domain.repository.FolderRepository
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +65,7 @@ val T0: Instant = Instant.parse("2026-12-08T10:00:00Z")
 class FakeEntryRepository : EntryRepository {
     val entries = MutableStateFlow<Map<String, Entry>>(emptyMap())
     var drafts: FakeDraftRepository? = null
+    var folders: FakeFolderRepository? = null
     var failWrites = false
     private var next = 0
 
@@ -92,19 +106,21 @@ class FakeEntryRepository : EntryRepository {
     }
     override suspend fun getEntry(id: String): Entry? = entries.value[id]
 
-    override suspend fun create(content: EntryContent, draftId: String?): Entry {
+    override suspend fun create(content: EntryContent, draftId: String?, relations: NewEntryRelations): Entry {
         if (failWrites) throw IllegalStateException("disk full")
         val id = "entry-${next++}"
         val e = entry(id, content)
         put(e)
+        relations.linkToEntryId?.takeIf { it in entries.value }?.let { link(id, it) }
+        if (relations.inComfortPile) folders?.setInComfortPile(id, true)
         draftId?.let { drafts?.discard(it) }
-        return e
+        return entries.value.getValue(id)
     }
 
     override suspend fun update(id: String, content: EntryContent, draftId: String?): UpdateEntryResult {
         if (failWrites) throw IllegalStateException("disk full")
         val old = entries.value[id] ?: return UpdateEntryResult.NotFound
-        val e = entry(id, content).copy(createdAt = old.createdAt, defaultCoverKey = content.defaultCoverKey ?: old.defaultCoverKey)
+        val e = entry(id, content).copy(createdAt = old.createdAt, defaultCoverKey = content.defaultCoverKey ?: old.defaultCoverKey, threadId = old.threadId)
         put(e)
         draftId?.let { drafts?.discard(it) }
         val orphan = old.coverImageId?.takeIf { it != e.coverImageId }
@@ -122,6 +138,7 @@ class FakeEntryRepository : EntryRepository {
     override suspend fun delete(id: String): DeleteEntryResult {
         if (failDelete) throw IllegalStateException("db error")
         val e = entries.value[id] ?: return DeleteEntryResult.NotFound
+        applyThreads(ThreadRules.remove(threadState(), id))
         entries.value = entries.value - id
         deleted += id
         return DeleteEntryResult.Deleted(listOfNotNull(e.coverImageId))
@@ -131,8 +148,49 @@ class FakeEntryRepository : EntryRepository {
         id = id, title = c.title, body = c.body, bodyPlain = PlainText.fromMarkdown(c.body),
         coverImageId = c.coverImageId, defaultCoverKey = c.defaultCoverKey ?: DefaultCoverKeys.forId(id),
         accentColor = c.accentColor, experiencedOn = c.experiencedOn, createdAt = T0, updatedAt = T0,
-        pinned = false, pinnedAt = null, opensOn = c.opensOn,
+        pinned = false, pinnedAt = null, opensOn = c.opensOn, details = c.details,
     )
+
+    // --- Details (#166–#176) ---
+
+    override suspend fun setDetails(id: String, details: EntryDetails): Boolean {
+        val e = entries.value[id] ?: return false
+        put(e.copy(details = details))
+        return true
+    }
+
+    override fun observeOwnStampWords(): Flow<List<String>> = entries.map { m ->
+        m.values.sortedByDescending { it.updatedAt }.flatMap { it.details.stamps }.filterIsInstance<Stamp.Custom>().map { it.word }.distinctBy { it.lowercase() }
+    }
+
+    private fun threadState(): Map<String, String?> = entries.value.mapValues { it.value.threadId }
+    private fun applyThreads(changes: Map<String, String?>) = changes.forEach { (id, t) -> entries.value[id]?.let { put(it.copy(threadId = t)) } }
+    private var threads = 0
+
+    override suspend fun link(entryId: String, targetId: String): LinkEntryResult {
+        if (entryId == targetId) return LinkEntryResult.SelfLink
+        if (entryId !in entries.value || targetId !in entries.value) return LinkEntryResult.NotFound
+        val r = ThreadRules.link(threadState(), entryId, targetId) { "thread-${threads++}" } as ThreadRules.LinkResult.Changes
+        applyThreads(r.threadIds)
+        return LinkEntryResult.Linked
+    }
+
+    override suspend fun unlink(entryId: String): Boolean = ThreadRules.unlink(threadState(), entryId).also(::applyThreads).isNotEmpty()
+
+    override fun observeThread(entryId: String): Flow<List<ThreadEntry>> = entries.map { m ->
+        val t = m[entryId]?.threadId ?: return@map emptyList()
+        m.values.filter { it.threadId == t }.sortedWith(compareBy<Entry> { it.experiencedOn }.thenBy { it.createdAt }.thenBy { it.id })
+            .map { ThreadEntry(it.id, it.title, it.bodyPlain, it.coverImageId, it.defaultCoverKey, it.accentColor, it.experiencedOn) }
+    }
+
+    /** Titles containing every word of [text], newest first. */
+    override fun searchTitles(text: String): Flow<List<SearchResult>> = entries.map { m ->
+        val words = text.lowercase().split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return@map emptyList()
+        m.values.filter { e -> words.all { w -> e.title.orEmpty().lowercase().contains(w) } }
+            .sortedByDescending { it.experiencedOn }
+            .map { SearchResult(it.id, it.title, it.bodyPlain, it.coverImageId, it.defaultCoverKey, it.accentColor, it.experiencedOn, it.pinned, null, it.opensOn?.takeIf { d -> d > today }) }
+    }
 
     private inline fun <T> MutableStateFlow<T>.update(f: (T) -> T) { value = f(value) }
 }
@@ -155,7 +213,8 @@ class FakeDraftRepository : DraftRepository {
         }
         val existing = id?.let { drafts.value[it] } ?: content.entryId?.let { getForEntry(it) }
         val now = T0.plusSeconds(++clock)
-        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now, content.cover, content.opensOn)
+        val relations = content.relations.takeIf { content.entryId == null } ?: NewEntryRelations()
+        val d = Draft(existing?.id ?: id ?: "draft-${next++}", content.entryId, content.title?.takeIf { it.isNotBlank() }, content.body, content.experiencedOn, existing?.createdAt ?: now, now, content.cover, content.opensOn, content.details, relations)
         drafts.value = drafts.value + (d.id to d)
         return SaveDraftResult.Saved(d)
     }
@@ -424,3 +483,33 @@ fun entryOn(id: String, on: java.time.LocalDate, title: String? = id, body: Stri
     id = id, title = title, body = body, bodyPlain = PlainText.fromMarkdown(body), coverImageId = null, defaultCoverKey = null, accentColor = null,
     experiencedOn = on, createdAt = T0, updatedAt = T0, pinned = false, pinnedAt = null,
 )
+
+/** Folders in memory with the Comfort pile built in (#171). */
+class FakeFolderRepository : FolderRepository {
+    val comfort = Folder("comfort", "Comfort pile", T0, -1, BuiltInFolder.COMFORT)
+    val folders = MutableStateFlow(listOf(comfort))
+    val members = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+
+    override fun observeFolders(): Flow<List<Folder>> = folders
+    override fun observeFolderSummaries(): Flow<List<FolderSummary>> = folders.map { l -> l.map { FolderSummary(it, members.value[it.id].orEmpty().size) } }
+    override fun observeMembers(): Flow<Map<String, Set<String>>> = members
+    override fun observeFolder(id: String): Flow<Folder?> = folders.map { l -> l.firstOrNull { it.id == id } }
+    override fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>> = members.map { m -> m.filterValues { entryId in it }.keys }
+    override suspend fun create(name: String): FolderNameResult = error("not used")
+    override suspend fun rename(id: String, name: String): FolderNameResult = if (id == comfort.id) FolderNameResult.BuiltIn else error("not used")
+    override suspend fun delete(id: String): DeleteFolderResult = if (id == comfort.id) DeleteFolderResult.BuiltIn else error("not used")
+    override suspend fun addEntry(entryId: String, folderId: String): FolderMembershipResult {
+        members.value = members.value + (folderId to (members.value[folderId].orEmpty() + entryId))
+        return FolderMembershipResult.Success
+    }
+    override suspend fun removeEntry(entryId: String, folderId: String): Boolean {
+        val had = entryId in members.value[folderId].orEmpty()
+        members.value = members.value + (folderId to (members.value[folderId].orEmpty() - entryId))
+        return had
+    }
+    override fun observeInComfortPile(entryId: String): Flow<Boolean> = members.map { entryId in it[comfort.id].orEmpty() }
+    override suspend fun setInComfortPile(entryId: String, inPile: Boolean): FolderMembershipResult {
+        if (inPile) addEntry(entryId, comfort.id) else removeEntry(entryId, comfort.id)
+        return FolderMembershipResult.Success
+    }
+}

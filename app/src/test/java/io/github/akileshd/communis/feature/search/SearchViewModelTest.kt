@@ -250,7 +250,9 @@ private class FakeFolders : FolderRepository {
     override fun observeFolderIdsForEntry(entryId: String): Flow<Set<String>> = emptyFlow()
     override suspend fun create(name: String): FolderNameResult = error("not used")
     override suspend fun rename(id: String, name: String): FolderNameResult = error("not used")
-    override suspend fun delete(id: String): Boolean = error("not used")
+    override suspend fun delete(id: String): io.github.akileshd.communis.domain.model.DeleteFolderResult = error("not used")
     override suspend fun addEntry(entryId: String, folderId: String): FolderMembershipResult = error("not used")
     override suspend fun removeEntry(entryId: String, folderId: String): Boolean = error("not used")
+    override fun observeInComfortPile(entryId: String): Flow<Boolean> = emptyFlow()
+    override suspend fun setInComfortPile(entryId: String, inPile: Boolean): FolderMembershipResult = error("not used")
 }

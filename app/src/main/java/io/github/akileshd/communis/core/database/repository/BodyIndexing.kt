@@ -5,6 +5,7 @@ import io.github.akileshd.communis.core.database.entity.DraftAudioCrossRef
 import io.github.akileshd.communis.core.database.entity.DraftImageCrossRef
 import io.github.akileshd.communis.core.database.entity.EntryAudioCrossRef
 import io.github.akileshd.communis.core.database.entity.EntryImageCrossRef
+import io.github.akileshd.communis.domain.details.EntryDetails
 import io.github.akileshd.communis.domain.text.BodyTokens
 import io.github.akileshd.communis.domain.text.PlainText
 
@@ -54,6 +55,12 @@ internal class BodyIndexing(db: CommunisDatabase) {
     }
 
     suspend fun bodyPlain(body: String): String = bodyPlain(body, owned(body))
+
+    /**
+     * `detailsPlain` (#174): the stamp words and the favourite moment's note, one per line, for the
+     * FTS index only; null when there are none. Never part of the word count, which reads `bodyPlain`.
+     */
+    fun detailsPlain(details: EntryDetails): String? = details.indexText
 
     /** Replaces the entry's cross-refs; returns the audio and image ids it no longer names. */
     suspend fun replaceEntryRefs(entryId: String, owned: Owned): Pair<List<String>, List<String>> {

@@ -28,4 +28,10 @@ class FtsQueryTest {
         val long = "x".repeat(500)
         assertEquals("x".repeat(FtsQuery.MAX_TERM_LENGTH) + "*", FtsQuery.build(long))
     }
+
+    @Test fun titleQueryPutsEveryTermOnTheTitleColumn() {
+        assertEquals("title:frieren* title:10*", FtsQuery.buildTitles("Frieren, episode-10".replace("episode-", "")))
+        assertEquals("title:or* title:near*", FtsQuery.buildTitles("OR NEAR"))
+        assertEquals(null, FtsQuery.buildTitles("!!"))
+    }
 }

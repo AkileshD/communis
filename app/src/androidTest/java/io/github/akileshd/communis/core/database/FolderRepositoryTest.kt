@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.akileshd.communis.core.common.UuidIdGenerator
 import io.github.akileshd.communis.core.database.repository.RoomEntryRepository
 import io.github.akileshd.communis.core.database.repository.RoomFolderRepository
+import io.github.akileshd.communis.domain.model.DeleteFolderResult
 import io.github.akileshd.communis.domain.model.EntryContent
 import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.FolderMembershipResult
@@ -37,7 +38,7 @@ class FolderRepositoryTest {
         val b = folder("Books")
         assertEquals("Films", a.name)
         assertEquals(listOf(0, 1), listOf(a.sortOrder, b.sortOrder))
-        assertEquals(listOf(a, b), folders.observeFolders().first())
+        assertEquals(listOf(a, b), folders.observeFolders().first().filter { it.builtIn == null })
     }
 
     @Test fun blankNamesRejected() = runTest {
@@ -52,7 +53,7 @@ class FolderRepositoryTest {
         assertEquals(FolderNameResult.DuplicateName, folders.create("  FILMS "))
         val other = folder("Books")
         assertEquals(FolderNameResult.DuplicateName, folders.rename(other.id, "fILMs"))
-        assertEquals(2, folders.observeFolders().first().size)
+        assertEquals(2, folders.observeFolders().first().count { it.builtIn == null })
     }
 
     @Test fun renameToOwnNameInOtherCaseAllowed() = runTest {
@@ -98,8 +99,8 @@ class FolderRepositoryTest {
         val e = entry("keep me")
         val f = folder("F")
         folders.addEntry(e.id, f.id)
-        assertTrue(folders.delete(f.id))
-        assertFalse(folders.delete(f.id))
+        assertEquals(DeleteFolderResult.Deleted, folders.delete(f.id))
+        assertEquals(DeleteFolderResult.NotFound, folders.delete(f.id))
         assertNotNull(entries.getEntry(e.id))
         assertTrue(folders.observeFolderIdsForEntry(e.id).first().isEmpty())
     }
@@ -113,7 +114,7 @@ class FolderRepositoryTest {
         folders.addEntry(e2.id, a.id)
         folders.addEntry(e1.id, b.id)
         folders.removeEntry(e1.id, b.id)
-        val summaries = folders.observeFolderSummaries().first()
+        val summaries = folders.observeFolderSummaries().first().filter { it.folder.builtIn == null }
         assertEquals(listOf(a.id to 2, b.id to 0), summaries.map { it.folder.id to it.entryCount })
         assertEquals(a, folders.observeFolder(a.id).first())
         folders.delete(a.id)
