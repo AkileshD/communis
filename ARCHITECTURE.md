@@ -35,7 +35,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ drawing/       full-screen drawing screen, shown inside the editor's destination: pointer input + Canvas, tools, undo/redo, save (#142, #143, #150); the maths is in domain/drawing, the renderer in core/storage/drawing
 │  ├─ quotecard/     full-screen quote card, three variants (#144)
 │  ├─ export/        PDF of one entry: dialog, page flow, PdfDocument writer (#161)
-│  └─ (later) R4: details row inside editor/; stamps/links in domain/
+│  └─ (R4, #166–176) the Details row lives in editor/details/ (row, stamps, moment field, link sheet); the rules (stamp codec, moment parser, thread rules, summary) in domain/details/
 └─ domain/          models + use cases shared across features
 ```
 Each feature: `ui/` (screens, ViewModel, UiState), `domain/` only if logic is feature-specific, `data/` via shared repositories.
@@ -57,6 +57,13 @@ Entry
   pinnedAt: Instant?                // order of pinned items
   opensOn: LocalDate?               // v6 (migration 5→6, tested): a letter to later; left out of every list but search until that date (#160)
   letterReadAt: Instant?            // v6: first opened on or after opensOn; it leaves the top of Archive after that day
+  stamps: String?                   // v7 (migration 6→7, tested; #166, #173): the stamp list, encoded by StampCodec
+  threadId: String?                 // v7, indexed: entries with the same id are one thread (#167)
+  favouriteMomentSec: Int?          // v7: whole seconds (#168)
+  favouriteMomentNote: String?      // v7: ≤ 80 characters, one line
+  experience: FIRST | AGAIN | null  // v7, stored by name (#169)
+  unfinished: Boolean               // v7, not null, default false (#170)
+  detailsPlain: String?             // v7: stamp words + moment note, one per line, for FTS only (#174)
 
 Draft                               // schema v2 (migration 1→2, tested); v3 adds the cover (migration 2→3, tested)
   id: String (UUID)
@@ -67,10 +74,14 @@ Draft                               // schema v2 (migration 1→2, tested); v3 a
   coverImageId: String?             // v3: a cover chosen before saving (share, paste, web); FK image_refs SET NULL
   coverAccentColor: Int?            // v3: its accent, computed at import
   opensOn: LocalDate?               // v6: the letter's date, kept while writing
+  stamps, favouriteMomentSec, favouriteMomentNote, experience, unfinished   // v7: the marks, as on Entry
+  linkToEntryId: String?            // v7: a new entry's chosen link, made on save (FK entries SET NULL, #167, #175)
+  inComfortPile: Boolean            // v7: a new entry's Comfort pile switch, applied on save (#175)
   createdAt, updatedAt: Instant
 
 Folder
   id: String (UUID), name (trimmed, 1–50 characters), nameKey (NFC + lower-case name, unique: names can't repeat ignoring case), createdAt, sortOrder
+  builtIn: String?                  // v7, unique: "COMFORT" marks the Comfort pile (#171); null for user folders
 
 EntryFolderCrossRef (entryId, folderId)   // many-to-many (decided); composite PK, FKs with CASCADE delete, index on folderId
 
@@ -81,7 +92,7 @@ ImageRef
   mimeType, byteSize
   createdAt
 
-EntryFts (FTS4, contentEntity = Entry: title, bodyPlain)   // FTS4 decided; Room-native
+EntryFts (FTS4, contentEntity = Entry: title, bodyPlain, detailsPlain)   // FTS4 decided; Room-native; detailsPlain added in v7 (#174)
 
 AudioRef                            // schema v4 (migration 3→4, tested); DECISIONS #122–126
   id: String (UUID; also the file name in filesDir/audio)
@@ -119,6 +130,10 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 - **Cross-refs, not body parsing, decide ownership.** Every entry or draft write parses its body's tokens (`BodyTokens`) and replaces that row's cross-refs **in the same transaction**. `audioId` uses **RESTRICT**: the sweep only deletes audio no cross-ref names, and if a bug ever tried to delete audio still in use the write fails instead of silently unlinking it. Entry/draft deletion cascades to their cross-refs, which leaves the audio for the sweep (after the undo window, #100).
 - **`bodyPlain` = `PlainText(body)`, then the labels of every marker on the body's voice notes (in token order, one per line), then the image captions (in token order, one per line, #136).** Recomputed on every entry save and whenever a marker label changes, so FTS finds labels and captions.
 - **Image ownership (#139):** the image cross-refs name every image the body uses: inline images directly, and for a drawing token its render and base. Covers are owned by `coverImageId`. An image ref is deleted only when no cover, no image cross-ref and no drawing (render or base) names it. Deleting an entry cascades its cross-refs; its images, drawings and strokes files are removed after the undo window (#100).
+- **Stamps (#166, #176):** `StampCodec` v1 writes `s1:` then items joined by `|`: `f:<KEY>` for a fixed stamp (MOVED, LAUGHED, CRIED, COMFORTING, UNSETTLING, BEAUTIFUL, SLOW_BURN, STAYED) or `c:<word>` for the user's own word, with `%`, `|`, CR and LF percent-escaped. Reading never throws: another version or a broken item gives nothing, unknown keys are dropped, words are re-checked (trimmed, 1–24 characters, one line), a word equal to a fixed stamp's becomes it, then duplicates (ignoring case) and anything past 5 go. An empty list is stored as NULL.
+- **FTS text (#174) = `title` + `bodyPlain` + `detailsPlain`.** `bodyPlain` is the plain body + marker labels + captions (above); `detailsPlain` is the entry's stamp words (fixed stamps by their English word) and its favourite moment note, one per line, NULL when there are none. Both are computed by `BodyIndexing` on every entry save. **The word count counts `bodyPlain` only**, so stamps and the note never change it (marker labels and captions still count, #133).
+- **Threads (#167, #175, #176):** a thread is the set of entries sharing `threadId`. One pure function, `ThreadRules`, takes the current thread ids of the entries involved and returns the new ones; the repository applies them in one transaction. **Link** A→B: refused for A = B; already together → nothing; else every entry of A's and B's threads (and A, B) gets B's thread id, or A's, or a new UUID, in that order (two threads merge). **Unlink** A: A's id is cleared; if one entry is left, its id is cleared too. **Delete** A (the commit after the #100 undo window): same as unlink, in the delete's transaction. **Draft link:** a new entry's draft keeps `linkToEntryId`; `create` makes the link in the same transaction and drops it quietly if the target is gone (the FK has already set it NULL if it was deleted). A saved entry links and unlinks at once. `observeThread(entryId)` follows the entry's `threadId` and emits light projections ordered `experiencedOn`, `createdAt`, `id` ascending; waiting letters other than the entry itself are left out.
+- **Comfort pile (#171, #176):** `ComfortPile.ensure(db)` (plain SQL) runs in `MIGRATION_6_7` and on every database open: if no folder has `builtIn = 'COMFORT'`, it marks the folder whose `nameKey` is `comfort pile`, or inserts one (name "Comfort pile", first in `sortOrder`). Folder queries order `builtIn IS NULL`, then `sortOrder`, so it is first everywhere. `FolderRepository.rename`/`delete` refuse it with a typed `BuiltIn` result.
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
 - **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
 - **Waiting letters (#160):** every list query takes today's local date and leaves out `opensOn > today`; the repository reads the date each time a list starts being observed. Only `search`, `getEntry`/`observeEntry` and the letters queries see them.
@@ -166,6 +181,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
   ```
 - Encryption: AES-256-GCM, key derived from a **user backup password** (decided; Keystore keys are device-bound and can't restore on another phone). A lost password means the backup is unrecoverable; the export screen says so plainly and asks for the password twice.
 - KDF: PBKDF2-HMAC-SHA256 (built into the platform, ≥ 600k iterations, 16-byte random salt) is the default; Argon2id only if a vetted library is approved. Params are stored in the header so they can be raised later.
+- Round 4 (#121 amended, #173): `entries.json` carries every v7 column (stamps as their codec string, threadId, favourite moment, experience, unfinished, detailsPlain; the drafts' link and Comfort pile choice) and the built-in folder with its `builtIn` marker; import keeps one Comfort pile (merge rules with #21).
 - Inner payload: a zip with
   ```
   manifest.json   // formatVersion, appVersion, createdAt, counts, sha256 per file

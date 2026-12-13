@@ -20,10 +20,12 @@ A private journal for what you watch, read, hear and experience: movies, episode
 - **Archive:** Pinned, Folders, and On this day (entries experienced on the same date in past months and years).
 - **Pinned:** the one "favourite" concept. There is no separate favourite flag.
 - **Create / edit:** minimal editor with lightweight formatting (provisional: bold, italic, quote, list). Optional title + body + editable "experienced on" date. Unfinished entries are autosaved as drafts.
+- **Details row** (Round 4, DECISIONS.md #166–176): one optional, collapsed row in the editor under the date, holding five marks: **stamps** (8 designed words plus your own, up to 5, never ratings), **first time / again**, **unfinished**, **favourite moment** (a timestamp with a short note), **linked entries** (a thread, read in date order). Plus an In Comfort pile switch. Stamp words and the moment note are searchable.
 - **Cover image on save:** the app asks for an image from the device (Photo Picker), a pasted image (when the clipboard holds one), or the web via the user's own browser ("Find on the web", then share the image back). Any app can also **share an image into communis** (Android share sheet), which opens a new entry with it as the cover; pasting or inserting an image from the keyboard into the editor works too. Skipping is allowed; the entry then gets a designed default cover: a palette-based textured gradient with the title set in the display type. Imported images are downscaled to 2560 px on the long edge, re-encoded, and stripped of metadata.
 - **Entry view:** elongated top section with the image centred in its original aspect ratio; surrounding space filled with a gradient, quote or other visual; text below.
 - **Long press on an entry:** delete, pin/unpin, add to folder.
 - **Folders:** user-created; an entry can be in several folders.
+- **Comfort pile** (Round 4, #171): a built-in folder that always exists, always first, can't be renamed or deleted.
 - **Search:** full-text search with four filters: date range ("experienced on"), folder, pinned only, has photo. No search history.
 - **Backup:** export a password-encrypted backup file to the phone; import it on any device with the password. A lost password means the backup can't be opened (user accepted this).
 - **Image search (opt-in) — parked, undecided (owner leaning no; DECISIONS.md #109):** search online for a cover image. Off by default, enabled in Settings; only the query leaves the device. The rest of the app never uses the network.
@@ -46,13 +48,13 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
   10. **Then and now:** an entry beside an older one (same title, else the same folder).
   11. **A letter to later:** written now, kept out of the lists until a chosen date, then at the top of Archive as an entry (still findable in search before).  No notification.
   12. **Printable export:** a PDF of **one entry**, saved where you choose, **only when you tap it**; the screen says it isn't encrypted.
-- **Round 4 Details row** (per entry, one collapsed row in the editor)
-  13. **Stamps or mood:** a small designed set plus your own words; never ratings.
-  14. **Linked entries:** a rewatch or the next episode, so a series reads as one thread.
-  15. **Favourite moment:** a timestamp in the film or episode (e.g. 1:12:40).
+- **Round 4 Details row** (per entry, one collapsed row in the editor; DECISIONS.md #166–176)
+  13. **Stamps or mood:** 8 designed word stamps plus your own words, up to 5 per entry; never ratings.
+  14. **Linked entries:** a rewatch or the next episode, so a series reads as one thread (date order; shown after the body in the entry view).
+  15. **Favourite moment:** a timestamp in the film or episode (e.g. 1:12:40), with an optional note.
   16. **First time / again.**
   17. **Unfinished.**
-  18. **Comfort pile:** a built-in special folder, not a new screen.
+  18. **Comfort pile:** a built-in special folder, not a new screen (first in every folder list; a switch in Details).
 
 ### Later / undecided
 - Curated in-app image library.
@@ -72,8 +74,8 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | R1 | Voice | Voice notes (5 min, mic permission on first record, Settings switch), audio shared in (transcoded), voice markers; schema v4 |
 | R2 | Images (done 2026-12-12; owner's hands-on checks open) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
 | R3 | Looking back (done 2026-12-12) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
-| R4 | Details row | One collapsed editor row: stamps, linked entries, favourite moment, first time / again, unfinished; Comfort pile folder |
-| 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images and drawings |
+| R4 | Details row | One collapsed editor row: stamps, linked entries (threads), favourite moment, first time / again, unfinished; Comfort pile folder; entry view meta block and thread section; schema v7 |
+| 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images, drawings, the v7 details columns and the Comfort pile |
 | 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |
 | 7 | Image search (parked, owner leaning no) | ~~Isolated network package, provider integration, settings toggle, browser/share import as extra~~ Parked (#109); browser/share import moved to Phase 4 |
 | 8+ | Extras | In-app images, categories, ~~inline images~~ (→ R2) (each needs a decision first) |
