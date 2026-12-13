@@ -116,7 +116,7 @@ private fun ThreadCover(item: ThreadItemUi, onOpen: (String) -> Unit) {
             cover = item.cover,
             titleSize = CoverTitle.Initial,
             modifier = Modifier
-                .size(sizes.thumbWidth, sizes.thumbHeight)
+                .size(sizes.threadThumbWidth, sizes.threadThumbHeight)
                 .coverFrame(CommunisTheme.shapeTokens.coverSmall),
         )
         Spacer(Modifier.height(spacing.xxs))

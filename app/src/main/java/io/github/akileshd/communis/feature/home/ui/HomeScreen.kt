@@ -6,6 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -105,11 +114,11 @@ fun HomeScreen(
                 else -> {
                     // Lazy rows anchor on the first visible key; when a newer entry is added in
                     // front, scroll back so the newest is what you see.
-                    val recentState = rememberLazyListState()
+                    val recentState = rememberPagerState { ready.recent.size + 1 }
                     val pinnedState = rememberLazyListState()
                     val newestId = ready.recent.firstOrNull()?.id
                     LaunchedEffect(newestId) {
-                        recentState.scrollToItem(0)
+                        recentState.scrollToPage(0)
                     }
                     // A new pin goes first; show it instead of keeping the old scroll anchor.
                     val newestPinId = ready.pinned.firstOrNull()?.id
@@ -117,17 +126,7 @@ fun HomeScreen(
                     SectionRow(stringResource(R.string.home_recent)) {
                         SeeAllLink(onSeeAll)
                     }
-                    LazyRow(
-                        state = recentState,
-                        contentPadding = PaddingValues(horizontal = spacing.gutter),
-                        // 24 dp between cards and before See all.
-                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
-                    ) {
-                        items(ready.recent, key = { it.id }) { entry ->
-                            RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) })
-                        }
-                        item(key = "see-all") { SeeAllCard(ready.all.size, coverWidth, coverHeight, onSeeAll) }
-                    }
+                    RecentCarousel(ready, recentState, coverWidth, coverHeight, onOpenEntry, onSeeAll)
                     if (ready.pinned.isNotEmpty()) {
                         SectionRow(stringResource(R.string.home_pinned))
                         LazyRow(
@@ -154,6 +153,46 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .padding(start = spacing.gutter, end = spacing.gutter, bottom = spacing.md),
             )
+        }
+    }
+}
+
+/**
+ * Recent as a centred carousel (#178): each cover snaps to the middle, one per swipe, and the
+ * neighbours peek in at `sizes.recentSideScale`. See all is the last card.
+ */
+@Composable
+private fun RecentCarousel(
+    ready: HomeUiState.Ready,
+    state: PagerState,
+    coverWidth: Dp,
+    coverHeight: Dp,
+    onOpenEntry: (String) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    val sides = CommunisTheme.sizes.recentSideScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = state,
+            pageSize = PageSize.Fixed(coverWidth),
+            contentPadding = PaddingValues(horizontal = ((maxWidth - coverWidth) / 2).coerceAtLeast(CommunisTheme.spacing.gutter)),
+            pageSpacing = CommunisTheme.spacing.md,
+            flingBehavior = PagerDefaults.flingBehavior(state, pagerSnapDistance = PagerSnapDistance.atMost(1)),
+            key = { page -> ready.recent.getOrNull(page)?.id ?: "see-all" },
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            val scaled = Modifier.graphicsLayer {
+                val distance = abs((state.currentPage - page) + state.currentPageOffsetFraction).coerceAtMost(1f)
+                val scale = 1f - (1f - sides) * distance
+                scaleX = scale
+                scaleY = scale
+            }
+            val entry = ready.recent.getOrNull(page)
+            if (entry != null) {
+                RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) }, modifier = scaled)
+            } else {
+                SeeAllCard(ready.all.size, coverWidth, coverHeight, onSeeAll, modifier = scaled)
+            }
         }
     }
 }

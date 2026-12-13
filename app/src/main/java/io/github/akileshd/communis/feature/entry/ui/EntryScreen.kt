@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -162,22 +163,28 @@ fun EntryScreen(
                 color = CommunisTheme.palette.ink,
                 modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 2, start = spacing.lg),
             )
-            is EntryUiState.Ready -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Hero(state)
-                Body(state, voice, voiceActions, onOpenEntry)
+            is EntryUiState.Ready -> {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scroll),
+                ) {
+                    Hero(state, scroll)
+                    Body(state, voice, voiceActions, onOpenEntry)
+                }
             }
         }
         Controls(state, onBack, onEdit, onTogglePin, onAddToFolder, onQuoteCard, onSavePdf, onDelete)
     }
 }
 
-/** Field fades in over 180 ms, the highlight 60 ms later (DESIGN.md → Motion). */
+/**
+ * Field fades in over 180 ms, the highlight 60 ms later (DESIGN.md → Motion). Scrolling down, the
+ * image shrinks, fades and drifts at half speed until the hero has gone, so the text takes over (#178).
+ */
 @Composable
-private fun Hero(state: EntryUiState.Ready) {
+private fun Hero(state: EntryUiState.Ready, scroll: ScrollState) {
     val sizes = CommunisTheme.sizes
     val motion = CommunisTheme.motion
     val fieldAlpha = remember { Animatable(0f) }
@@ -192,6 +199,7 @@ private fun Hero(state: EntryUiState.Ready) {
             .drawBehind { drawRect(field.color.copy(alpha = fieldAlpha.value)) },
     ) {
         val imageMaxWidth = maxWidth - sizes.heroImageInset
+        val heroPx = constraints.minHeight.coerceAtLeast(1).toFloat()
         Column(
             Modifier
                 .fillMaxWidth()
@@ -200,7 +208,18 @@ private fun Hero(state: EntryUiState.Ready) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            HeroImage(state, imageMaxWidth)
+            HeroImage(
+                state,
+                imageMaxWidth,
+                Modifier.graphicsLayer {
+                    val t = (scroll.value / heroPx).coerceIn(0f, 1f)
+                    val scale = 1f - (1f - sizes.heroCollapsedScale) * t
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - t
+                    translationY = scroll.value * PARALLAX
+                },
+            )
             state.highlight?.let { highlight ->
                 Column(
                     Modifier
@@ -224,14 +243,14 @@ private fun Hero(state: EntryUiState.Ready) {
 
 /** Image at its original ratio (max width screen − 72 dp, max height 220 dp), hairline + soft shadow. */
 @Composable
-private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp) {
+private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp, modifier: Modifier = Modifier) {
     val sizes = CommunisTheme.sizes
     val shape = CommunisTheme.shapeTokens.coverLarge
     val aspect = state.coverAspect ?: if (state.cover is CoverUi.Default) sizes.defaultCoverAspect else FALLBACK_ASPECT
     val width = minOf(maxWidth, sizes.heroImageMaxHeight * aspect)
     val height = width / aspect
     val origin = LocalCoverOrigin.current
-    val frame = Modifier
+    val frame = modifier
         .sharedCover(origin.section?.let { coverKey(it, state.id) })
         .size(width, height)
         .shadow(sizes.heroImageShadow, shape, clip = false)
@@ -422,6 +441,8 @@ private fun RoundButton(
     }
 }
 
+/** The hero image drifts down at this fraction of the scroll, so it seems to sink as it shrinks. */
+private const val PARALLAX = 0.5f
 private const val HERO_EDGE_ALPHA = 0.10f
 private const val FALLBACK_ASPECT = 1.5f
 

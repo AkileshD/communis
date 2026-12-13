@@ -144,6 +144,7 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ### Session 2026-12-13 (Round 4 Details row)
 - Later the same day, on the S25: the Round 4 checklist above, all but TalkBack passed.
+- Then #178 at the owner's request: centred Recent carousel, smaller entry hero that shrinks on scroll, smaller thread covers. `check` + release build green; **not yet seen on a device**: check the swipe feel and scroll shrink on the S25.
 - Docs committed first (#166–176, open #54–55), then data, repositories, editor and entry view in four commits. #177 records the UI as built, incl. (g): a saved, linked entry keeps "Link to an entry" so threads can merge.
 - Emulator only (`Medium_Phone_API_37.0`, headless): upgrade from the Round 3 build with a user "comfort Pile" folder and a draft; ~8 entries covering every mark; threads linked out of order, merged (5), unlinked; delete + undo; a draft's link kept through Keep writing; Comfort pile via the switch, Add to folder and the Search filter; search by own stamp word and moment note; light, dark, 200% font; TalkBack focus. Screenshots in `~/communis-shots/round4/`. Test data cleared.
 - Found on the emulator and fixed: a crash opening a draft (fields used by `init` declared below it; regression test with an immediate dispatcher); the moment error never showing (the note field is disabled until a time is valid, so the time field never lost focus).

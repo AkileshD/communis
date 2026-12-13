@@ -61,17 +61,24 @@ data class Sizes(
     val folderIcon: Dp = 26.dp,
     val thumbWidth: Dp = 40.dp,
     val thumbHeight: Dp = 56.dp,
+    /** Thread strip covers on the entry view, smaller than list thumbs so the text leads (#178). */
+    val threadThumbWidth: Dp = 30.dp,
+    val threadThumbHeight: Dp = 42.dp,
+    /** Home Recent: covers either side of the centred one are drawn at this scale (#178). */
+    val recentSideScale: Float = 0.9f,
     val keepWritingHeight: Dp = 52.dp,
     /** A stamp (#166): at least this tall, its icon this size. */
     val stampHeight: Dp = 32.dp,
     val stampIcon: Dp = 14.dp,
     /** Entry hero (colour field) height with and without a highlight. */
-    val heroWithHighlight: Dp = 430.dp,
-    val heroPlain: Dp = 320.dp,
+    val heroWithHighlight: Dp = 390.dp,
+    val heroPlain: Dp = 280.dp,
     val heroControl: Dp = 44.dp,
     /** Hero image: max width is the screen minus this, max height [heroImageMaxHeight]. */
     val heroImageInset: Dp = 72.dp,
-    val heroImageMaxHeight: Dp = 220.dp,
+    val heroImageMaxHeight: Dp = 184.dp,
+    /** Scrolling away, the hero image shrinks to this scale and fades (#178). */
+    val heroCollapsedScale: Float = 0.7f,
     val heroImageShadow: Dp = 16.dp,
     /** Default covers in the hero are drawn at the Recent card's ratio. */
     val defaultCoverAspect: Float = 214f / 272f,
