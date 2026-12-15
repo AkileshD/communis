@@ -202,11 +202,12 @@ abstract class CheckSourceRulesTask : DefaultTask() {
 
     @TaskAction
     fun run() {
-        // The ONLY package allowed to touch the network (ARCHITECTURE.md -> Network).
-        val networkPackage = "io/github/akileshd/communis/core/network/imagesearch/"
+        // The ONLY file allowed to touch the network (CLAUDE.md §5, DECISIONS.md #202, #206).
+        val networkFile = "io/github/akileshd/communis/core/network/update/UpdateChecker.kt"
         val networkApis = Regex(
-            """java\.net\.|javax\.net\.|HttpURLConnection|HttpsURLConnection|openConnection|""" +
-                """\bSocket\b|SocketChannel|okhttp3|io\.ktor|retrofit2|DownloadManager""",
+            """java\.net\.|javax\.net\.|HttpURLConnection|HttpsURLConnection|openConnection|\bURL\(|""" +
+                """\w*Socket\b|SocketChannel|okhttp3?|io\.ktor|retrofit2|DownloadManager|coil3?\.network|""" +
+                """\bCronet|UrlRequest""",
         )
         val forbidden = listOf(
             Regex("""\bWebView\b""") to "WebView is forbidden",
@@ -224,8 +225,8 @@ abstract class CheckSourceRulesTask : DefaultTask() {
             } ?: path
             file.readLines().forEachIndexed { i, line ->
                 val code = line.substringBefore("//")
-                if (networkApis.containsMatchIn(code) && !rel.startsWith(networkPackage)) {
-                    violations += "$rel:${i + 1}: network API outside core/network/imagesearch"
+                if (networkApis.containsMatchIn(code) && rel != networkFile) {
+                    violations += "$rel:${i + 1}: network API outside core/network/update/UpdateChecker.kt"
                 }
                 forbidden.forEach { (regex, msg) ->
                     if (regex.containsMatchIn(code)) violations += "$rel:${i + 1}: $msg"
@@ -286,9 +287,9 @@ abstract class CheckDependencyPinsTask : DefaultTask() {
 }
 
 /**
- * Verifies the merged manifest: no unexpected permissions (and never INTERNET while image search is
- * parked, DECISIONS.md #109; the only permissions are RECORD_AUDIO, USE_BIOMETRIC and AndroidX's
- * signature one, #122, #183), backups off, and exactly two exported components, each with exactly its expected intent
+ * Verifies the merged manifest: no unexpected permissions (exactly RECORD_AUDIO, USE_BIOMETRIC, INTERNET for the
+ * opt-in update check and AndroidX's signature one, #122, #183, #202; never CAMERA or REQUEST_INSTALL_PACKAGES),
+ * the network security config (HTTPS only, system CAs only, #206), backups off, and exactly two exported components, each with exactly its expected intent
  * filter: the launcher (MAIN/LAUNCHER) and the share activity (SEND, DEFAULT, mimeTypes
  * "image/" + "*" and "audio/" + "*"), DECISIONS.md #108, #124. Content providers are exactly the
  * camera FileProvider (not exported, per-URI grants, its paths file allowing only cacheDir/camera/)
@@ -310,6 +311,11 @@ abstract class CheckMergedManifestTask : DefaultTask() {
 
     @get:Input
     abstract val applicationId: Property<String>
+
+    /** Every source set's network_security_config.xml: exactly one may exist, so no variant can loosen it. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val networkSecurityConfigs: ConfigurableFileCollection
 
     /** Every source set's camera_paths.xml: exactly one may exist, so no variant can override it. */
     @get:InputFiles
@@ -389,7 +395,7 @@ abstract class CheckMergedManifestTask : DefaultTask() {
             val perms = doc.getElementsByTagName(tag)
             for (i in 0 until perms.length) {
                 val name = (perms.item(i) as Element).getAttributeNS(ns, "name")
-                if (name == "android.permission.INTERNET") violations += "INTERNET must not be declared (image search is parked, #109)"
+                if (name == "android.permission.REQUEST_INSTALL_PACKAGES") violations += "REQUEST_INSTALL_PACKAGES must never be declared: Android's installer does updates (#202)"
                 if (name == "android.permission.CAMERA") violations += "CAMERA must never be declared (#122, #129)"
                 if (name.startsWith("android.permission.FOREGROUND_SERVICE")) violations += "$name: no foreground service (#122)"
                 if (name !in allowedPermissions.get()) violations += "unexpected permission: $name"
@@ -401,6 +407,15 @@ abstract class CheckMergedManifestTask : DefaultTask() {
         if (app.getAttributeNS(ns, "dataExtractionRules").isEmpty()) violations += "dataExtractionRules missing"
         if (app.getAttributeNS(ns, "fullBackupContent").isEmpty()) violations += "fullBackupContent missing"
         if (app.getAttributeNS(ns, "usesCleartextTraffic") == "true") violations += "cleartext traffic enabled"
+        val nsc = app.getAttributeNS(ns, "networkSecurityConfig")
+        if (nsc != "@xml/network_security_config") violations += "networkSecurityConfig must be @xml/network_security_config (is '$nsc', #206)"
+        val configs = networkSecurityConfigs.files.sorted()
+        if (configs.size != 1) violations += "expected exactly one network_security_config.xml (found $configs)"
+        configs.forEach { f ->
+            val got = parse(f).documentElement.signature(null)
+            val want = "network-security-config(){base-config(cleartextTrafficPermitted=false){trust-anchors(){certificates(src=system){}}}}"
+            if (got != want) violations += "${f.name} must be exactly $want: HTTPS only, system CAs only (is $got)"
+        }
 
         val expected = mapOf(
             launcherActivity.get() to listOf(
@@ -503,14 +518,15 @@ androidComponents {
             group = "verification"
             description = "Merged manifest hardening for ${variant.name} (CLAUDE.md §5)."
             manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            // No INTERNET: in-app image search is parked (DECISIONS.md #109); the task also rejects it by name.
-            // RECORD_AUDIO is the one runtime permission (voice notes, #122); USE_BIOMETRIC is install-time,
-            // for the app lock's BiometricPrompt (#183). Never USE_FINGERPRINT, CAMERA or INTERNET.
+            // RECORD_AUDIO is the one runtime permission (voice notes, #122); USE_BIOMETRIC is install-time, for the
+            // app lock's BiometricPrompt (#183); INTERNET is install-time, for the opt-in update check only (#202).
+            // Never USE_FINGERPRINT, CAMERA, ACCESS_NETWORK_STATE or REQUEST_INSTALL_PACKAGES.
             allowedPermissions.set(
                 variant.applicationId.map {
                     setOf(
                         "android.permission.RECORD_AUDIO",
                         "android.permission.USE_BIOMETRIC",
+                        "android.permission.INTERNET",
                         "$it.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
                     )
                 },
@@ -519,6 +535,7 @@ androidComponents {
             shareActivity.set("io.github.akileshd.communis.feature.share.ShareReceiverActivity")
             applicationId.set(variant.applicationId)
             cameraPaths.from(fileTree("src") { include("*/res/**/camera_paths.xml") })
+            networkSecurityConfigs.from(fileTree("src") { include("*/res/**/network_security_config.xml") })
         }
         tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(verify) }
         tasks.named("check") { dependsOn(verify) }

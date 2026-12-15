@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  communis talks to one host, for the opt-in update check only (DECISIONS.md #202, #206):
+  HTTPS only, system certificate authorities only, no user-added CAs, no debug overrides.
+  Verified by :app:check<Variant>ManifestHardening.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
