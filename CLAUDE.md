@@ -45,11 +45,11 @@ communis: a private, offline-first Android journal for thoughts about any media 
 - Tests: unit tests for domain logic, repository and backup (import/export/validation) code; Room DAO tests on device/instrumented. Crypto and import paths must have tests before they are considered done.
 
 ## 5. Security rules (non-negotiable)
-- **No network while image search is parked.** In-app image search is parked (`DECISIONS.md` #109): the app declares **no `INTERNET`** permission, and the build check fails if it appears. If the owner ever decides yes, `INTERNET` comes with image search and the only code allowed to open a connection is `core/network/imagesearch` (rules in `ARCHITECTURE.md` → Network). It is off by default, enabled by the user in Settings, sends only the search query, and talks only to allowlisted HTTPS hosts. Never add any other network call, and never add analytics, crash reporters, ads, telemetry, or any SDK that phones home. Every other part of the app must work fully offline.
+- **Network: `INTERNET` is declared only for the opt-in update check** (`DECISIONS.md` #202, #206). The only code allowed to open a connection is `core/network/update/UpdateChecker`; never add any other network call. It is off until the user says yes, asks `api.github.com` only for the latest release's version number, sends no user or device data, and talks only to its one allowlisted HTTPS host (rules in `ARCHITECTURE.md` → Network and Updates). In-app image search stays parked (#109). Never add analytics, crash reporters, ads, telemetry, or any SDK that phones home. Every other part of the app must work fully offline.
 - Database: SQLCipher, key handled as described in `ARCHITECTURE.md` (random DB key wrapped by an Android Keystore key). Never log, hard-code or persist the raw key unwrapped.
 - Images and all user data live in app-private storage (`filesDir`), never in shared storage.
 - Manifest: `android:allowBackup="false"`, `android:dataExtractionRules` and `android:fullBackupContent` that exclude everything. `exported=false` on every component except the launcher activity and the share activity (`ShareReceiverActivity`, one `ACTION_SEND` filter with `image/*` and `audio/*`: it receives one image or one audio file; rules in `ARCHITECTURE.md` → Share target).
-- Pick images with the system Photo Picker / SAF. Do not request storage or media permissions. The only runtime permission is `RECORD_AUDIO` for voice notes (DECISIONS #122), asked only on the first tap of record. The manifest's permission allowlist is exactly `RECORD_AUDIO` + `USE_BIOMETRIC` (install-time, for the app lock, DECISIONS #183) + AndroidX's signature permission (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Never declare `CAMERA`: photos come from the system camera app (`ACTION_IMAGE_CAPTURE`).
+- Pick images with the system Photo Picker / SAF. Do not request storage or media permissions. The only runtime permission is `RECORD_AUDIO` for voice notes (DECISIONS #122), asked only on the first tap of record. The manifest's permission allowlist is exactly `RECORD_AUDIO` + `USE_BIOMETRIC` (install-time, for the app lock, DECISIONS #183) + `INTERNET` (install-time, for the opt-in update check only, #202) + AndroidX's signature permission (`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`). Never `REQUEST_INSTALL_PACKAGES`: Android's own installer does updates. Never declare `CAMERA`: photos come from the system camera app (`ACTION_IMAGE_CAPTURE`).
 - The one allowed content provider is the camera `FileProvider` (DECISIONS #141): `exported=false`, `grantUriPermissions=true`, its paths file allows only `cacheDir/camera/`. No other provider, and the build check fails if one appears.
 - Backups are encrypted (see `ARCHITECTURE.md`). Treat every imported file as hostile: validate size limits, entry counts, paths (no zip-slip, no absolute paths, no `..`), MIME/magic bytes, schema version, and decode images safely with size bounds.
 - `FLAG_SECURE` on all windows while app lock is enabled. Hide content in the recents screen when locked.
@@ -58,6 +58,14 @@ communis: a private, offline-first Android journal for thoughts about any media 
 - Never use `WebView`, dynamic code loading, reflection-based serialisation of untrusted input, or `Runtime.exec`.
 - Use `kotlinx.serialization` (or another explicitly approved, non-reflective parser) for backup JSON.
 - If you're unsure whether something is safe, stop and ask.
+
+## 5a. Release rules (non-negotiable)
+- Never change the `applicationId` or the release signing key: users update in place (`DECISIONS.md` #200), and either change would force a reinstall that deletes their journal.
+- `versionCode` only goes up, and always follows `MAJOR*10000 + MINOR*100 + PATCH` from `versionName` (#203; the build checks it).
+- Every release is built, verified and published by `scripts/release.sh` on the owner's Mac (#201, #210); never by hand, never in CI.
+- Never commit keystores (`*.p12`, `*.jks`, `*.keystore`), `keystore.properties`, `dist/`, APKs or R8 mapping files. The keystore and its passwords stay with the owner; agents never see the passwords.
+- A released schema version is a fixed point (#212): never edit it; every change is a new version with a migration, and the migration tests cover every schema from 1 to current.
+- Every release has a `CHANGELOG.md` section, written for users; it is the release notes and the in-app What's new.
 
 ## 6. Dependency hygiene
 - Every dependency and plugin is declared in `gradle/libs.versions.toml` with an **exact pinned version**. No `+`, no ranges, no `latest.release`.
@@ -76,7 +84,7 @@ communis: a private, offline-first Android journal for thoughts about any media 
 
 ## 8. Don't
 - Don't invent answers to open questions; record them.
-- Don't add network access outside the image-search package, new permissions, or SDKs without approval.
+- Don't add network access outside `UpdateChecker`, new permissions, or SDKs without approval.
 - Don't add ratings, reviews, sharing, social or cloud features. "No sharing" means nothing is shared **out** of communis; **receiving** an image from another app (share sheet, paste) is allowed (`DECISIONS.md` #108).
 - Don't use default Material 3 look unchanged (default purple, stock components with no styling).
 - Don't scaffold features that aren't in the current phase of `PLAN.md`.

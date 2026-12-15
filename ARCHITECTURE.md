@@ -14,9 +14,10 @@ io.github.akileshd.communis     // applicationId + root package
 │  │  ├─ audio/       AppAudioStore: audio files (app-private), shared-audio import, transcode, validate (#123, #124)
 │  │  ├─ drawing/     strokes file codec (CMDR), DrawingStore: strokes files in filesDir/drawings (#142)
 │  │  └─ camera/      CameraFiles: temp capture files in cacheDir/camera + the FileProvider (#141)
-│  ├─ datastore/     preferences (lock enabled, image search enabled, theme, etc.)
+│  ├─ datastore/     preferences (lock, theme, voice notes, backup date, update check state, etc.)
 │  ├─ network/
-│  │  └─ imagesearch/  (parked, not created; DECISIONS #109) the ONLY code that would be allowed to touch the network
+│  │  ├─ update/       UpdateChecker: the ONLY code allowed to open a connection (#202, #206); pure version, schedule and parse rules beside it
+│  │  └─ imagesearch/  (parked, not created; DECISIONS #109)
 │  └─ common/        result types, dispatchers, time utils
 ├─ feature/
 │  ├─ home/          Home (Recent, Pinned, Keep writing), See all list
@@ -32,6 +33,8 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ backup/        export/import UI and use cases
 │  ├─ lock/          app lock (the phone's own screen lock, #183)
 │  ├─ keyloss/       shown when the DB key can't be recovered (#55)
+│  ├─ updates/       the update question, update prompt, What's new sheet, Settings → Updates (#207, #208)
+│  ├─ about/         About and open-source licences (#209)
 │  ├─ drawing/       full-screen drawing screen, shown inside the editor's destination: pointer input + Canvas, tools, undo/redo, save (#142, #143, #150); the maths is in domain/drawing, the renderer in core/storage/drawing
 │  ├─ quotecard/     full-screen quote card, three variants (#144)
 │  ├─ export/        PDF of one entry: dialog, page flow, PdfDocument writer (#161)
@@ -205,18 +208,16 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 - **Merge (#187, #194):** import always merges; nothing on the phone is overwritten or deleted. `BackupMerge` (pure) turns phone + backup into the rows to insert and the summary the screen shows. Entry ids already on the phone are skipped; folders match by name key (the Comfort pile maps to the phone's); imported entries keep their thread ids and join a thread with the same id, then threads of one are cleared; drafts are added when their id is new and, for edit drafts, their entry exists and has no draft; media and markers come only when something added uses them.
 - **Key-loss restore (#195):** from the key-loss screen, the same pick → password → checks → summary. On Add the unreadable DB (+ `-wal`, `-shm`) and old key file move to `noBackupFilesDir/unreadable-<timestamp>/` (failure stops before anything is created), the open helper is closed (dropping the cached passphrase) and reopened, which makes a new key, then the commit runs into the empty journal. Then the normal gate.
 
-## Network (image search only)
-**Parked (DECISIONS.md #109).** In-app image search is undecided (owner leaning no). The app currently declares **no `INTERNET` permission** and `core/network/imagesearch` does not exist; `check<Variant>ManifestHardening` fails the build if `INTERNET` appears. Images from the web come in through the user's own browser and the share sheet (see Share target). The rules below apply only if the owner decides to build it.
+## Network
+**`INTERNET` is declared for the opt-in update check only** (DECISIONS.md #202, #206). The only code allowed to open a connection is `core/network/update/UpdateChecker`; see Updates below for what it sends. Every other part of the app works fully offline.
 
-If built, `INTERNET` would be declared because image search needs it. Isolation rules:
-- **One door.** All network code lives in `core/network/imagesearch`. One client class performs every request. No other package may use `HttpURLConnection`, `URL.openConnection`, sockets, OkHttp, Ktor, or a network-capable image loader (Coil's `coil-network-*` artifacts are banned; `checkDependencyPins`/`checkSourceRules` enforce it). Add a lint/detekt rule or a Gradle check (`grep` in CI script) that fails the build if network APIs appear elsewhere.
-- **Off by default.** The client checks the DataStore `imageSearchEnabled` flag on every call and refuses when off. The toggle lives in Settings with a one-line explanation of what is sent.
-- **Only the query leaves the device.** Requests carry the search text and required API params, nothing else: no entry text, IDs, device info, or custom headers. Generic User-Agent.
-- **Allowlisted hosts, HTTPS only.** The client rejects any host not in a hard-coded allowlist (the provider's API + image CDN). `network_security_config.xml` sets `cleartextTrafficPermitted="false"` and trusts system CAs only (no user CAs).
-- **Downloads are hostile input.** Max response size, timeouts, MIME + magic-byte check, bounded decode, then re-encode into app-private storage like any other image. Stored with `ImageRef.source = SEARCH`.
-- **No background traffic.** No prefetch, no WorkManager, no retries in the background; requests happen only while the user is on the search sheet.
+**One-door rules** (enforced by the build):
+- `checkSourceRules` fails the build if `HttpURLConnection`, `HttpsURLConnection`, `URL(`, `openConnection`, `Socket`, `java.net.http`, `javax.net`, OkHttp, Ktor, Retrofit or `DownloadManager` appears in any main source file other than `UpdateChecker.kt`. `checkDependencyPins` bans Coil's `coil-network-*` artifacts (no network image loading).
+- `network_security_config.xml` (applied app-wide): `cleartextTrafficPermitted="false"`, trust anchors = system CAs only (no user CAs). `check<Variant>ManifestHardening` requires the attribute and reads the file.
+- No HTTP library, no WorkManager, no alarms, no background traffic, no analytics, crash reporting or telemetry.
+
+**Image search: parked (#109).** In-app image search is undecided (owner leaning no); `core/network/imagesearch` does not exist. If the owner ever decides yes, it gets its own row and these rules, amended there: one client class in `core/network/imagesearch`; off by default (DataStore `imageSearchEnabled`, checked on every call); only the query leaves the device (no entry text, IDs or device info; generic User-Agent); a hard-coded host allowlist, HTTPS only; downloads treated as hostile (size cap, timeouts, MIME + magic bytes, bounded decode, re-encode, `ImageRef.source = SEARCH`); requests only while the search sheet is open. Provider and API-key handling stay open (#8, #9).
 - **Web route (built, Phase 4):** "Find on the web" opens the user's own search app with the query (`ACTION_WEB_SEARCH`); the user then shares the image back to communis (see Share target) or picks it via Photo Picker. This path needs no network code in the app.
-- Provider and API-key handling: open (a key shipped in an APK can be extracted).
 
 ## Share target (DECISIONS.md #108, #110)
 communis can **receive** ~~one image~~ one image or one audio file (#124) from other apps. Nothing is ever shared out.
@@ -236,14 +237,26 @@ One entry → `PdfDocument` (A4, bundled fonts) → the file the user picked wit
 - **Settings → Voice notes** (DataStore `voice_notes_enabled`, default on). Off: the mic is hidden everywhere and the app never asks; existing notes still play (playback needs no permission). Turning it off on API 33+ calls `revokeSelfPermissionOnKill(RECORD_AUDIO)`, so the grant is gone once the process ends.
 - Recording **stops and keeps** what it has on `ON_STOP` (app in the background). There is **no foreground service** and no `FOREGROUND_SERVICE*` permission.
 - **Never declare `CAMERA`**: the camera button uses `ACTION_IMAGE_CAPTURE`, which needs no permission unless `CAMERA` is declared (#141).
-- **Camera FileProvider (#141):** `androidx.core.content.FileProvider` (already on the classpath via core-ktx), `exported=false`, `grantUriPermissions=true`, authority `<applicationId>.camera`, paths file `camera_paths.xml` with exactly one `<cache-path path="camera/">`. One `<queries>` entry: `<intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>`, so the Camera option is hidden when nothing handles it. `uses-feature android.hardware.camera required=false`. `check<Variant>ManifestHardening` allows exactly this provider (not exported, grants on, that paths resource), AndroidX Startup's `InitializationProvider` (no data) and this queries entry, and reads the paths file itself; another provider, an exported one, any other path, `CAMERA` or `INTERNET` fails the build.
+- **Camera FileProvider (#141):** `androidx.core.content.FileProvider` (already on the classpath via core-ktx), `exported=false`, `grantUriPermissions=true`, authority `<applicationId>.camera`, paths file `camera_paths.xml` with exactly one `<cache-path path="camera/">`. One `<queries>` entry: `<intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>`, so the Camera option is hidden when nothing handles it. `uses-feature android.hardware.camera required=false`. `check<Variant>ManifestHardening` allows exactly this provider (not exported, grants on, that paths resource), AndroidX Startup's `InitializationProvider` (no data) and this queries entry, and reads the paths file itself; another provider, an exported one, any other path or `CAMERA` fails the build.
 - **`USE_BIOMETRIC`** (#183): install-time (normal), for the app lock's `BiometricPrompt`. Not a runtime permission; nothing is asked.
-- `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + `USE_BIOMETRIC` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `INTERNET`, `CAMERA`, `USE_FINGERPRINT`, `FOREGROUND_SERVICE*`) fails the build.
+- **`INTERNET`** (#202): install-time (normal), for the opt-in update check only (see Updates). Nothing is asked; the check stays off until the user says yes. No `ACCESS_NETWORK_STATE` (an offline check simply fails quietly) and never `REQUEST_INSTALL_PACKAGES` (Android's own installer does updates).
+- `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + `USE_BIOMETRIC` + `INTERNET` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `REQUEST_INSTALL_PACKAGES`, `ACCESS_NETWORK_STATE`, `CAMERA`, `USE_FINGERPRINT`, `FOREGROUND_SERVICE*`) fails the build.
 
-## Release signing
-- Release keystore generated once on the owner's Mac and kept outside the repo (plus an offline backup: losing it means users can't update the app in place).
-- Gradle reads signing values from a git-ignored `keystore.properties` (or env vars). `.gitignore` includes `*.jks`, `*.keystore`, `keystore.properties`.
-- GitHub Releases get a signed, R8-minified release APK plus its SHA-256 checksum. Building releases in GitHub Actions would require putting the keystore in repo secrets; not planned for now (open).
+## Updates (#200–#208)
+- **In place, never by reinstalling (#200).** Same `applicationId`, same signing key, higher `versionCode`: Android installs over the old app and keeps every file and the Keystore entry, so the DB key still unwraps. Uninstalling deletes the journal. Debug keeps `.debug`, so it never collides with the release install.
+- **Versions (#203):** `communis.versionName` in `gradle.properties` (one place); `versionCode` is computed from it (`MAJOR*10000 + MINOR*100 + PATCH`) and `checkVersion` fails the build if the name isn't `MAJOR.MINOR.PATCH` with MINOR, PATCH ≤ 99. The app reads its own version from `PackageManager`; `buildConfig` stays off.
+- **Preferences** (DataStore, none sensitive): `update_check_enabled` (off), `update_question_answered`, `launch_count`, `last_update_check_at`, `last_update_success_at`, `latest_known_version`, `dismissed_update_version`, `last_seen_version_code`.
+- **`UpdateChecker`** (`core/network/update`, the only network code, #206): host allowlist check → `HttpsURLConnection` via an injected factory (tests pass a fake connection; no real network in tests) → `GET https://api.github.com/repos/AkileshD/communis/releases/latest` with `Accept: application/vnd.github+json` and `User-Agent: communis` only, 10 s timeouts, no redirects, no cookies (no `CookieHandler` is ever installed), no caches → non-200 is a quiet failure → at most 256 KB read → `ReleaseResponse` (kotlinx.serialization, `tag_name`/`draft`/`prerelease` required, unknown keys ignored here only) → `ReleaseVersion.parseTag` (`^v(\d{1,3})\.(\d{1,3})\.(\d{1,3})$`, no leading zeros) → typed `UpdateCheckResult` (`Latest(version)` / `Failed(reason)`). Debug builds log one line per request (method, URL, header names) for checking; release builds strip `Log`.
+- **Schedule (`UpdateSchedule`, pure):** due when enabled, unlocked and the journal is shown, and the last attempt is ≥ 24 h ago (or never, or the clock went back). Check now always runs. `UpdateCoordinator` (`@Singleton`) runs at most one check at a time on the IO dispatcher, records every attempt, and stores `latest_known_version` when the tag is newer than the installed version (`ReleaseVersion.compare`). It is triggered by the app shell on `ON_START` while unlocked, after the first frame of the journal.
+- **Sheets (`HomeSheets`, pure):** on Home only, at most one per app session, in this order: What's new (installed code > last seen code, not a fresh install), the update question (not answered; and the journal has an entry or this is the second launch), the update prompt (latest known > installed, not dismissed for that version or a newer one).
+- **What's new text:** `generateWhatsNew<Variant>` copies the `## [x.y.z]` section of `CHANGELOG.md` into a generated asset `whatsnew.md` (`### ` → bold line, `[text](url)` → text); a release build fails when the section is missing. Rendered by `MarkdownBody`.
+- **Licences (#209):** `third_party/licences.json` → generated asset; `checkThirdPartyNotices` checks it against the release runtime classpath and `third_party/THIRD_PARTY.md`.
+
+## Release signing (#201, #210, #211)
+- **One keystore:** `~/.communis-release/communis-release.p12` on the owner's Mac (PKCS12, alias `communis`, RSA 4096, ≈ 50 years, DN `CN=communis`), plus two offline copies (encrypted USB drive, password manager); passwords only in the password manager. Never in the repo, never in GitHub secrets. Losing it means no in-place updates ever again; leaking it means anyone can ship "updates".
+- **Gradle** reads `storeFile`, `storePassword`, `keyAlias`, `keyPassword` from the git-ignored `keystore.properties` (repo root), or from `COMMUNIS_STORE_FILE`, `COMMUNIS_STORE_PASSWORD`, `COMMUNIS_KEY_ALIAS`, `COMMUNIS_KEY_PASSWORD`. Signing schemes v2 + v3, v1 off (minSdk 26). Without values, `assembleRelease` builds unsigned for local checks. `.gitignore` covers `*.jks`, `*.keystore`, `*.p12`, `keystore.properties`, `local.properties`, `dist/`, `*.apk`, mapping files.
+- **`scripts/release.sh`** is the only way to produce a publishable APK: preconditions (main, clean, up to date, tag free, higher `versionCode`, changelog section, `keystore.properties`), `./gradlew clean check assembleRelease`, `apksigner verify --print-certs` against the expected certificate SHA-256 (v2 + v3), `apkanalyzer manifest print` (exact permissions, not debuggable, versions, network security config), then `dist/communis-<version>.apk` + `.sha256` and R8's `mapping.txt` to `~/.communis-release/mappings/<version>/`. `--dry-run` (default) stops there; `--publish` tags, pushes the tag and runs `gh release create`. Releases are built locally, never in CI.
+- GitHub Releases carry the signed, R8-minified, arm64 APK and its SHA-256 file; the release notes are the version's `CHANGELOG.md` section.
 
 ## Open questions
 - Entry view accent colour: extracted (Palette API) vs user-chosen vs both.

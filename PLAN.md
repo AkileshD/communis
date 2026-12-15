@@ -6,7 +6,7 @@ _Rarely changes. Edit only with the user's agreement._
 A private journal for what you watch, read, hear and experience: movies, episodes, songs, anime, manga, books, or any analysis you want to keep. It's a place to write, not to rate. Everything stays on the phone.
 
 ## Principles
-1. **Private by default.** All data on device, encrypted. No accounts, no cloud, no tracking.
+1. **Private by default.** All data on device, encrypted. No accounts, no cloud, no tracking. The only network request the app can make is the optional update check (image search is parked).
 2. **Writing first.** Free text is the core. No scores, stars, reviews or public profiles.
 3. **No forced structure.** No mandatory media categories. Organisation comes from pins, folders and search.
 4. **Crafted, not generic.** The app should feel handmade and calm (see `DESIGN.md`).
@@ -28,7 +28,8 @@ A private journal for what you watch, read, hear and experience: movies, episode
 - **Comfort pile** (Round 4, #171): a built-in folder that always exists, always first, can't be renamed or deleted.
 - **Search:** full-text search with four filters: date range ("experienced on"), folder, pinned only, has photo. No search history.
 - **Backup:** export a password-encrypted backup file to the phone; import it on any device with the password. A lost password means the backup can't be opened (user accepted this). Import adds what isn't on the phone; nothing is overwritten (DECISIONS.md #187, #194). Drafts are included (#188).
-- **Image search (opt-in) — parked, undecided (owner leaning no; DECISIONS.md #109):** search online for a cover image. Off by default, enabled in Settings; only the query leaves the device. The rest of the app never uses the network.
+- **Image search (opt-in) — parked, undecided (owner leaning no; DECISIONS.md #109):** search online for a cover image. Off by default, enabled in Settings; only the query leaves the device. The rest of the app never uses the network, except the optional update check below.
+- **Updates** (DECISIONS.md #200–#208): optional daily check for a new version on GitHub; off until you say yes; only the version number is asked for; installing is done by Android. A "What's new" sheet after an update.
 - **App lock (optional):** biometric or the phone's PIN/pattern/password, off by default; Lock after Immediately / 1 min / 5 min (DECISIONS.md #183, #184).
 
 ### Moments (DECISIONS.md #121–132; built in four rounds before Phase 5)
@@ -75,12 +76,12 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | R2 | Images (done 2026-12-12; owner's hands-on checks open) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
 | R3 | Looking back (done 2026-12-12) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
 | R4 | Details row | One collapsed editor row: stamps, linked entries (threads), favourite moment, first time / again, unfinished; Comfort pile folder; entry view meta block and thread section; schema v7 |
-| 5 | Protect (this phase, 2026-12-15) | App lock (the phone's own screen lock, Lock after), FLAG_SECURE + hidden in recents while it is on, encrypted backup v1 (chunked AES-GCM, PBKDF2) export, import with validation that merges, restore from the key-loss screen; backup includes audio, markers, inline images, drawings, drafts, the v7 details columns and the Comfort pile (#183–#198) |
-| 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |
+| 5 | Protect (done 2026-12-15) | App lock (the phone's own screen lock, Lock after), FLAG_SECURE + hidden in recents while it is on, encrypted backup v1 (chunked AES-GCM, PBKDF2) export, import with validation that merges, restore from the key-loss screen; backup includes audio, markers, inline images, drawings, drafts, the v7 details columns and the Comfort pile (#183–#198) |
+| 6 | Polish and release (this phase, 2026-12-15) | **A** design pass, motion tokens and animations off, empty states, accessibility (TalkBack, contrast table, touch targets, 200% font), performance on a large journal, APK size, API 26 check; **B** release keystore and signing, version numbers, opt-in update check, update prompt, What's new, About and licences; **C** README, LICENSE (GPL-3.0-or-later), PRIVACY, SECURITY, CHANGELOG, screenshots, `scripts/release.sh`, history audit, v1.0.0 cut in dry run (the owner publishes) |
 | 7 | Image search (parked, owner leaning no) | ~~Isolated network package, provider integration, settings toggle, browser/share import as extra~~ Parked (#109); browser/share import moved to Phase 4 |
 | 8+ | Extras | In-app images, categories, ~~inline images~~ (→ R2) (each needs a decision first) |
 
-Distribution: the owner's phone via USB, plus signed APKs on GitHub Releases. No Play Store for now.
+Distribution: the owner's phone via USB, plus signed APKs on GitHub Releases. No Play Store for now. Updates in place: every release is signed with the same key and has a higher version, so installing it over the old one keeps everything (#200).
 
 ## Open questions
 - What goes on the profile screen besides Settings (name/avatar, stats)?
