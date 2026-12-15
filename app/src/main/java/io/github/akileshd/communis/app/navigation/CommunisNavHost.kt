@@ -26,6 +26,8 @@ import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDesti
 import io.github.akileshd.communis.feature.home.ui.AllEntriesRoute as AllEntriesDestination
 import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
 import io.github.akileshd.communis.feature.profile.ui.ProfileRoute as ProfileScreenRoute
+import io.github.akileshd.communis.feature.backup.ui.BackupRoute as BackupScreenRoute
+import io.github.akileshd.communis.feature.backup.ui.RestoreRoute as RestoreScreenRoute
 import io.github.akileshd.communis.feature.quotecard.ui.QuoteCardRoute as QuoteCardDestination
 import io.github.akileshd.communis.feature.search.ui.SearchRoute as SearchDestination
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
@@ -130,7 +132,14 @@ fun CommunisNavHost(
                     ThenAndNowDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
                 }
             }
-            composable<ProfileRoute> { ProfileScreenRoute() }
+            composable<ProfileRoute> {
+                ProfileScreenRoute(
+                    onBackUp = { navController.navigate(BackupRoute) { launchSingleTop = true } },
+                    onRestore = { navController.navigate(RestoreRoute) { launchSingleTop = true } },
+                )
+            }
+            composable<BackupRoute> { BackupScreenRoute(onClose = { navController.popBackStack<BackupRoute>(inclusive = true) }) }
+            composable<RestoreRoute> { RestoreScreenRoute(onClose = { navController.popBackStack<RestoreRoute>(inclusive = true) }) }
             composable<AllEntriesRoute>(
                 exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
                 popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },

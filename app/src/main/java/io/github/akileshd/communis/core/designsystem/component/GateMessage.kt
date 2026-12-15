@@ -73,23 +73,30 @@ fun GateMessage(
             }
             if (action != null) {
                 Spacer(Modifier.height(spacing.lg))
-                Surface(
-                    onClick = onAction,
-                    enabled = actionEnabled,
-                    shape = CommunisTheme.shapes.small,
-                    color = if (actionEnabled) colors.primary else colors.surfaceVariant,
-                    contentColor = if (actionEnabled) colors.onPrimary else colors.outline,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = sizes.touchTarget),
-                ) {
-                    Box(Modifier.padding(spacing.sm), contentAlignment = Alignment.Center) {
-                        Text(action, style = CommunisTheme.typography.labelLarge)
-                    }
-                }
+                PrimaryButton(action, onAction, enabled = actionEnabled)
             }
             note?.let {
                 Spacer(Modifier.height(spacing.sm))
                 Text(it, style = CommunisTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/** The one Marigold action of a page (gate screens, Back up, Restore): full width of the column. */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val colors = CommunisTheme.colors
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CommunisTheme.shapes.small,
+        color = if (enabled) colors.primary else colors.surfaceVariant,
+        contentColor = if (enabled) colors.onPrimary else colors.outline,
+        modifier = modifier.fillMaxWidth().heightIn(min = CommunisTheme.sizes.touchTarget),
+    ) {
+        Box(Modifier.padding(CommunisTheme.spacing.sm), contentAlignment = Alignment.Center) {
+            Text(text, style = CommunisTheme.typography.labelLarge)
         }
     }
 }

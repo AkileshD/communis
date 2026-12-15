@@ -49,3 +49,11 @@ data object AllEntriesRoute
 /** One folder from Archive; property name matches FolderViewModel.ARG_FOLDER_ID. */
 @Serializable
 data class FolderRoute(val folderId: String)
+
+/** Settings → Back up now (#192). */
+@Serializable
+data object BackupRoute
+
+/** Settings → Restore from a backup (#194). */
+@Serializable
+data object RestoreRoute

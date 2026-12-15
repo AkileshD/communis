@@ -11,17 +11,28 @@ import io.github.akileshd.communis.core.designsystem.component.GateMessage
 /**
  * Shown instead of the app when the journal can't be decrypted (DECISIONS.md #55): explains what
  * happened and offers restore from a backup file as the only action. Nothing is ever deleted.
- * Restore needs the backup feature (Phase 5); until then the action is shown but disabled.
+ * Restore (#195) first shows [KeyLossNotice].
  */
 @Composable
-fun KeyLossScreen(modifier: Modifier = Modifier, restoreAvailable: Boolean = false, onRestore: () -> Unit = {}) {
+fun KeyLossScreen(modifier: Modifier = Modifier, restoreAvailable: Boolean = true, onRestore: () -> Unit = {}) {
     GateMessage(
         title = stringResource(R.string.keyloss_title),
         paragraphs = listOf(stringResource(R.string.keyloss_body), stringResource(R.string.keyloss_kept)),
         action = stringResource(R.string.keyloss_restore),
         actionEnabled = restoreAvailable,
         onAction = onRestore,
-        note = if (restoreAvailable) null else stringResource(R.string.keyloss_restore_later),
+        modifier = modifier,
+    )
+}
+
+/** Before the restore flow: what restoring from here does (#195). */
+@Composable
+fun KeyLossNotice(onContinue: () -> Unit, modifier: Modifier = Modifier) {
+    GateMessage(
+        title = stringResource(R.string.keyloss_restore),
+        paragraphs = listOf(stringResource(R.string.keyloss_restore_notice)),
+        action = stringResource(R.string.keyloss_continue),
+        onAction = onContinue,
         modifier = modifier,
     )
 }

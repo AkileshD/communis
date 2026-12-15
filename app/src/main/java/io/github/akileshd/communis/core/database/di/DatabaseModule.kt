@@ -31,7 +31,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
     private const val KEYSTORE_ALIAS = "communis_db_kek"
-    private const val KEY_FILE = "communis_db.key"
+    const val KEY_FILE = "communis_db.key"
 
     @Provides
     @Singleton

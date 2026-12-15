@@ -8,6 +8,9 @@ import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.akileshd.communis.core.common.IoDispatcher
 import io.github.akileshd.communis.core.crypto.BackupCipher
+import io.github.akileshd.communis.core.database.ComfortPile
+import io.github.akileshd.communis.domain.model.BuiltInFolder
+import io.github.akileshd.communis.core.database.UnreadableJournal
 import io.github.akileshd.communis.core.datastore.AppPreferencesRepository
 import io.github.akileshd.communis.core.storage.BackupImageCheck
 import io.github.akileshd.communis.core.storage.ImageStore
@@ -17,6 +20,8 @@ import io.github.akileshd.communis.core.storage.drawing.DrawingStore
 import io.github.akileshd.communis.feature.backup.domain.BackupMerge
 import io.github.akileshd.communis.feature.backup.domain.BackupValidation
 import io.github.akileshd.communis.feature.backup.domain.MergeSummary
+import io.github.akileshd.communis.feature.backup.domain.PhoneFolder
+import io.github.akileshd.communis.feature.backup.domain.PhoneState
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
@@ -33,7 +38,7 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class ImportProblem { WrongPassword, Damaged, TooLarge, NotABackup, Newer, NoSpace, Unreadable }
 
 sealed interface ExportResult {
-    data class Done(val files: Int) : ExportResult
+    data class Done(val files: Int, val name: String?) : ExportResult
 
     /** [removed]: the half-written document was deleted (#198 g). */
     data class Cancelled(val removed: Boolean) : ExportResult
@@ -56,6 +61,9 @@ sealed interface OpenResult {
 sealed interface CommitResult {
     data class Added(val summary: MergeSummary) : CommitResult
     data object Failed : CommitResult
+
+    /** Key-loss restore couldn't set the unreadable journal aside; nothing was created. */
+    data object NotMoved : CommitResult
 }
 
 /**
@@ -72,6 +80,7 @@ class BackupService @Inject constructor(
     private val audio: AudioStore,
     private val drawings: DrawingStore,
     private val media: BackupMediaCheck,
+    private val unreadable: UnreadableJournal,
     private val gate: SweepGate,
     private val prefs: AppPreferencesRepository,
     private val clock: Clock,
@@ -87,7 +96,12 @@ class BackupService @Inject constructor(
     suspend fun clearLeftovers() = withContext(io) { tempDir.deleteRecursively() }
 
     /** Exports to [uri] (made by ACTION_CREATE_DOCUMENT). The caller clears [password] afterwards. */
-    suspend fun export(uri: String, password: CharArray, onProgress: (done: Int, total: Int) -> Unit): ExportResult = withContext(io) {
+    suspend fun export(
+        uri: String,
+        password: CharArray,
+        cancelled: () -> Boolean,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): ExportResult = withContext(io) {
         gate.mutex.withLock {
             try {
                 val journal = repository.snapshot()
@@ -115,13 +129,18 @@ class BackupService @Inject constructor(
                 val key = BackupCipher.deriveKey(password, header)
                 val out = context.contentResolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("cannot open document")
                 BackupCipher.encrypt(out.buffered(OUT_BUFFER), key, header).use { encrypted ->
-                    BackupArchive.write(encrypted, manifestBytes, journalBytes, withFacts) { done -> onProgress(done, total) }
+                    BackupArchive.write(encrypted, manifestBytes, journalBytes, withFacts) { done ->
+                        if (cancelled()) throw ExportCancelled()
+                        onProgress(done, total)
+                    }
                 }
                 prefs.setLastBackupAt(clock.millis())
-                ExportResult.Done(total)
+                ExportResult.Done(total, displayName(uri))
             } catch (e: CancellationException) {
                 deleteDocument(uri)
                 throw e
+            } catch (e: ExportCancelled) {
+                ExportResult.Cancelled(deleteDocument(uri))
             } catch (e: IOException) {
                 ExportResult.Failed(deleteDocument(uri))
             } catch (e: SecurityException) {
@@ -133,6 +152,8 @@ class BackupService @Inject constructor(
             }
         }
     }
+
+    suspend fun deleteDocumentAsync(uri: String): Boolean = withContext(io) { deleteDocument(uri) }
 
     /** Deletes a half-written backup; false if that failed (the screen then says it may be incomplete). */
     fun deleteDocument(uri: String): Boolean = try {
@@ -151,7 +172,12 @@ class BackupService @Inject constructor(
      * Opens [uri] (ACTION_OPEN_DOCUMENT) with [password]: decrypts, reads, validates every file and
      * plans the merge. Changes nothing in the journal. The caller clears [password] afterwards.
      */
-    suspend fun open(uri: String, password: CharArray, onProgress: (done: Int, total: Int) -> Unit): OpenResult = withContext(io) {
+    suspend fun open(
+        uri: String,
+        password: CharArray,
+        keyLoss: Boolean,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): OpenResult = withContext(io) {
         gate.mutex.withLock {
             tempDir.deleteRecursively()
             try {
@@ -175,7 +201,9 @@ class BackupService @Inject constructor(
                 val mediaPaths = read.files.keys
                 BackupValidation.check(m, journal, mediaPaths)
                 val facts = checkMedia(journal, read.files) ?: return@withLock OpenResult.Refused(ImportProblem.Damaged)
-                val summary = BackupMerge.plan(repository.phoneState(), journal).summary
+                // Under key loss the journal can't be read: plan against the new, empty one (#195).
+                val phone = if (keyLoss) EMPTY_PHONE else repository.phoneState()
+                val summary = BackupMerge.plan(phone, journal).summary
                 OpenResult.Ready(PreparedImport(journal, facts, read.files, summary))
             } catch (e: CancellationException) {
                 tempDir.deleteRecursively()
@@ -210,8 +238,23 @@ class BackupService @Inject constructor(
     }
 
     /** Adds the prepared backup in one transaction; files rename into place inside it. */
-    suspend fun commit(prepared: PreparedImport): CommitResult = withContext(io) {
+    suspend fun commit(prepared: PreparedImport): CommitResult = withContext(io) { gate.mutex.withLock { commitLocked(prepared) } }
+
+    /**
+     * Key-loss restore (#195): sets the unreadable journal aside, then adds the backup to a new one.
+     * If the move fails nothing is created and [CommitResult.NotMoved] says so.
+     */
+    suspend fun restoreAfterKeyLoss(prepared: PreparedImport): CommitResult = withContext(io) {
         gate.mutex.withLock {
+            if (!unreadable.moveAside()) {
+                tempDir.deleteRecursively()
+                return@withLock CommitResult.NotMoved
+            }
+            commitLocked(prepared)
+        }
+    }
+
+    private suspend fun commitLocked(prepared: PreparedImport): CommitResult {
             val placed = ArrayList<File>()
             try {
                 val plan = repository.commit(prepared.journal, prepared.facts) { plan ->
@@ -226,18 +269,17 @@ class BackupService @Inject constructor(
                     plan.audio.forEach { place(BackupPaths.of(MediaKind.Audio, it.id), audio.fileFor(it.id)) }
                     plan.drawings.forEach { place(BackupPaths.of(MediaKind.Strokes, it.strokesFile), drawings.fileFor(it.strokesFile)) }
                 }
-                CommitResult.Added(plan.summary)
+                return CommitResult.Added(plan.summary)
             } catch (e: CancellationException) {
                 placed.forEach { it.delete() }
                 throw e
             } catch (e: Exception) {
                 // The transaction rolled back; nothing names these files.
                 placed.forEach { it.delete() }
-                CommitResult.Failed
+                return CommitResult.Failed
             } finally {
                 tempDir.deleteRecursively()
             }
-        }
     }
 
     /** Throws away a prepared import (Cancel, or the screen went away). */
@@ -250,6 +292,18 @@ class BackupService @Inject constructor(
     } catch (e: IOException) {
         Long.MAX_VALUE
     }
+
+    fun displayName(uri: String): String? = try {
+        context.contentResolver.query(uri.toUri(), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+        }
+    } catch (e: SecurityException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    private class ExportCancelled : IOException("cancelled")
 
     private fun documentSize(uri: String): Long? = try {
         context.contentResolver.query(uri.toUri(), arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -273,6 +327,15 @@ class BackupService @Inject constructor(
         private const val FREE_SPACE_MARGIN = 10L
         private const val MIME_JPEG = "image/jpeg"
         private const val UNKNOWN = "unknown"
+
+        /** A new journal: nothing but its Comfort pile (ComfortPile.callback makes it on create). */
+        private val EMPTY_PHONE = PhoneState(
+            entryIds = emptySet(), draftIds = emptySet(), editDraftEntryIds = emptySet(),
+            folders = listOf(PhoneFolder(COMFORT_PLACEHOLDER, ComfortPile.NAME_KEY, BuiltInFolder.COMFORT.key)), maxSortOrder = 0,
+            imageIds = emptySet(), audioIds = emptySet(), markerIds = emptySet(), drawingIds = emptySet(),
+            strokesFiles = emptySet(), threadSizes = emptyMap(),
+        )
+        private const val COMFORT_PLACEHOLDER = "comfort"
 
         fun problemOf(e: Throwable): ImportProblem = when (e) {
             is BackupCipher.BackupCipherException.WrongPassword -> ImportProblem.WrongPassword

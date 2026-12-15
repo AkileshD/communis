@@ -107,6 +107,8 @@ data class Sizes(
     val inlinePrintFraction: Float = 0.62f,
     /** The editor's selected-image outline (2 dp Marigold, DESIGN.md → Editor). */
     val selectedOutline: Dp = 2.dp,
+    /** Backup and restore progress bar (2 dp Marigold on Hairline, DESIGN.md → Phase 5). */
+    val progressBar: Dp = 2.dp,
     /** Drawing screen colour swatch (#143). */
     val swatch: Dp = 28.dp,
     /** Year in covers (#157): smallest cover width in the grid. */

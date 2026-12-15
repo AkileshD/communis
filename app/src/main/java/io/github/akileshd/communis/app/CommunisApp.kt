@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -37,7 +41,9 @@ import io.github.akileshd.communis.feature.folders.ui.CommunisSnackbarHost
 import io.github.akileshd.communis.feature.folders.ui.OrganiseHost
 import io.github.akileshd.communis.feature.folders.ui.OrganiseViewModel
 import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
+import io.github.akileshd.communis.feature.keyloss.ui.KeyLossNotice
 import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
+import io.github.akileshd.communis.feature.backup.ui.RestoreRoute
 import io.github.akileshd.communis.feature.lock.domain.LockView
 import io.github.akileshd.communis.feature.lock.ui.LockRoute
 import io.github.akileshd.communis.feature.lock.ui.LockViewModel
@@ -61,9 +67,31 @@ fun CommunisApp(
         DatabaseOpenResult.Ready -> LockGate(modifier) { AppShell(share, modifier) }
         DatabaseOpenResult.KeyLost -> {
             LaunchedEffect(Unit) { share.arrivals.collect { share.discardAll() } }
-            KeyLossScreen(modifier)
+            KeyLossRestore(onRestored = gate::retry, modifier = modifier)
         }
         is DatabaseOpenResult.Failed -> DatabaseFailedScreen(onRetry = gate::retry, modifier = modifier)
+    }
+}
+
+private enum class KeyLossStep { Explain, Notice, Restore }
+
+/**
+ * Key-loss screen → the notice (#195) → the Restore flow. After a restore, [onRestored] sends the
+ * app back through the gate: database open → lock → shell.
+ */
+@Composable
+private fun KeyLossRestore(onRestored: () -> Unit, modifier: Modifier = Modifier) {
+    var step by rememberSaveable { mutableStateOf(KeyLossStep.Explain) }
+    when (step) {
+        KeyLossStep.Explain -> KeyLossScreen(modifier, restoreAvailable = true, onRestore = { step = KeyLossStep.Notice })
+        KeyLossStep.Notice -> {
+            BackHandler { step = KeyLossStep.Explain }
+            KeyLossNotice(onContinue = { step = KeyLossStep.Restore }, modifier = modifier)
+        }
+        KeyLossStep.Restore -> {
+            BackHandler { step = KeyLossStep.Explain }
+            RestoreRoute(onClose = { step = KeyLossStep.Explain }, keyLoss = true, onDone = onRestored, modifier = modifier)
+        }
     }
 }
 

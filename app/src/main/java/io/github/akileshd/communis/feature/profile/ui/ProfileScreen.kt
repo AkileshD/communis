@@ -30,6 +30,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
+import java.time.Instant
+import java.time.ZoneId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -49,7 +52,12 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.SectionLabel
 
 @Composable
-fun ProfileRoute(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
+fun ProfileRoute(
+    modifier: Modifier = Modifier,
+    onBackUp: () -> Unit = {},
+    onRestore: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingLock by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -69,6 +77,8 @@ fun ProfileRoute(modifier: Modifier = Modifier, viewModel: SettingsViewModel = h
             prompt.show()
         },
         onLockAfterChange = viewModel::setLockAfter,
+        onBackUp = onBackUp,
+        onRestore = onRestore,
         debugRows = viewModel.debugRows.map { row -> row.label to { context.startActivity(row.intent(context)) } },
         modifier = modifier,
     )
@@ -82,6 +92,8 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onAppLockChange: (Boolean) -> Unit = {},
     onLockAfterChange: (LockAfter) -> Unit = {},
+    onBackUp: () -> Unit = {},
+    onRestore: () -> Unit = {},
     debugRows: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val spacing = CommunisTheme.spacing
@@ -130,6 +142,20 @@ fun ProfileScreen(
                 )
                 HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             }
+            Section(stringResource(R.string.settings_section_backup))
+            LinkRow(stringResource(R.string.settings_back_up_now), onBackUp)
+            HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            LinkRow(stringResource(R.string.settings_restore), onRestore)
+            HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            Spacer(Modifier.height(spacing.sm))
+            val dates = rememberDateFormatter()
+            Text(
+                state.lastBackupAtMillis?.let {
+                    stringResource(R.string.settings_last_backup, dates.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())))
+                } ?: stringResource(R.string.settings_no_backup),
+                style = CommunisTheme.type.meta,
+                color = palette.faint,
+            )
         }
         debugRows.forEach { (label, open) ->
             Row(
@@ -188,6 +214,24 @@ private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
         Spacer(Modifier.width(spacing.md))
         Text(value, style = CommunisTheme.type.metaLarge, color = palette.muted)
         Spacer(Modifier.width(spacing.sm))
+        Icon(CommunisIcons.Arrow, contentDescription = null, tint = palette.faint, modifier = Modifier.size(CommunisTheme.sizes.icon))
+    }
+}
+
+/** A folder-style row: the name and an Arrow at the end (DESIGN.md → Phase 5 → Settings). */
+@Composable
+private fun LinkRow(title: String, onClick: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val spacing = CommunisTheme.spacing
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = CommunisTheme.sizes.touchTarget + spacing.md)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = CommunisTheme.typography.titleMedium, color = palette.ink, modifier = Modifier.weight(1f))
         Icon(CommunisIcons.Arrow, contentDescription = null, tint = palette.faint, modifier = Modifier.size(CommunisTheme.sizes.icon))
     }
 }
@@ -259,7 +303,7 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
 @Composable
 private fun ProfileScreenPreview() {
     CommunisTheme(darkTheme = false) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE), {}) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE, lastBackupAtMillis = 1_797_000_000_000L), {}) }
     }
 }
 
