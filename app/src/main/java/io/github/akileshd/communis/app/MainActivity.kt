@@ -2,7 +2,9 @@ package io.github.akileshd.communis.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -13,6 +15,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.akileshd.communis.core.common.LocalOwnScreens
@@ -21,7 +24,11 @@ import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.LocalThemeSwitch
 import io.github.akileshd.communis.core.designsystem.component.ThemeSwitchState
 import io.github.akileshd.communis.feature.lock.data.AppLock
+import io.github.akileshd.communis.feature.lock.domain.LockSetting
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * The launcher. It reads **no** intent data or extras (ARCHITECTURE.md → Share target): a shared
@@ -36,6 +43,10 @@ class MainActivity : ComponentActivity() {
         intent = cleanLaunchIntent()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // FLAG_SECURE and a blank recents card while the lock is on (#189); also while unknown.
+        lifecycleScope.launch {
+            appLock.setting.map { it !is LockSetting.Known || it.enabled }.distinctUntilChanged().collect(::setSecure)
+        }
         setContent {
             val themeModel: ThemeViewModel = hiltViewModel()
             val mode by themeModel.mode.collectAsStateWithLifecycle()
@@ -71,6 +82,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Rotation and dark mode recreate the activity: that isn't leaving the app (#191).
         appLock.onStop(changingConfigurations = isChangingConfigurations)
+    }
+
+    private fun setSecure(secure: Boolean) {
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!secure)
     }
 
     override fun onNewIntent(intent: Intent) {
