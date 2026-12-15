@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-15 · **Phase:** **Phase 6 Polish + release prep done** (#200–#221): v1.0.0 built, verified and dry-run released with a stand-in key; waiting for the owner's keystore and release steps (Next). Emulator only this session. The owner's hands-on checks below are still open.
+**Last updated:** 2026-12-15 · **Phase:** **Phase 6 Polish + release prep done** (#200–#221): v1.0.0 built, verified and dry-run released; the release key now exists; waiting for the owner's key backups and release steps (Next). Emulator only this session. The owner's hands-on checks below are still open.
 
 ## Done
 - **Phase 6 Polish + release prep** (2026-12-15, `DECISIONS.md` #200–#221, open #56–#57), emulator only (owner: "no s25 use emu"). **v1.0.0 is ready to release except the owner's steps below; nothing is tagged or published.**
@@ -133,7 +133,7 @@ _Update at the end of every session. Newest information at the top of each secti
 
 ## Next
 **Owner release checklist for v1.0.0** (in this order; commands in `RELEASING.md`):
-1. **Keystore:** run the two commands in RELEASING.md → The signing key in your own terminal; fill in the two `REPLACE_WITH_…` lines in `keystore.properties`; back the `.p12` up to the encrypted USB drive and the password manager (and check both copies open); tell the agent the certificate SHA-256 (or run `keytool -list -v … | grep SHA256`) so it goes into `scripts/release.sh` (`RELEASE_CERT_SHA256`), the README and DECISIONS #211.
+1. **Keystore:** ~~make the key~~ done 2026-12-15 (by the agent at the owner's request, #211): `~/.communis-release/communis-release.p12`, alias `communis`, certificate SHA-256 `1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66` (in `release.sh`, README, DECISIONS); `keystore.properties` filled; password and restore notes in the git-ignored, owner-only `info/SIGNING.md`. **Still to do:** copy the `.p12` and `info/SIGNING.md` to the encrypted USB drive and the password manager, and check each copy's SHA-256 with `keytool -list -v`; then `info/SIGNING.md` may be deleted from the Mac.
 2. **Move your own journal:** on the S25, back up the old install (Profile → Back up now), uninstall the debug-signed release build left from #97 if it's still there, build the signed 1.0.0 with `scripts/release.sh` (dry run) and install `dist/communis-1.0.0.apk`, restore the backup, check entries, pictures, voice notes, lock; then remove the old install.
 3. **Go public:** decide open #57 (commit email) first; make the repo public; Settings → Code security → Private vulnerability reporting on; set the description and topics from RELEASING.md.
 4. Put the release date in `CHANGELOG.md` (`## [1.0.0] - YYYY-MM-DD`), commit, push; `brew install gh` + `gh auth login` if needed; run `scripts/release.sh --with-device-tests`, then `scripts/release.sh --publish`; download the APK on the phone and compare its SHA-256 with the release's `.sha256`.
@@ -150,7 +150,7 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
 - SDK cmdline-tools are installed now (`$SDK/cmdline-tools/latest`, owner's OK, Phase 6); `apkanalyzer` needs `JAVA_HOME` (e.g. `/opt/homebrew/opt/openjdk@17`) and prints each attribute on its own line.
-- Release APKs build unsigned until the owner makes the key: `keystore.properties` exists with `REPLACE_WITH_…` placeholders, which count as missing (#211).
+- Release APKs are signed with the release key on this Mac (`keystore.properties`, #211). `info/` (owner-only signing notes) is git-ignored; never commit it.
 - The headless emulator's System UI sometimes shows "isn't responding" on boot; tap Wait. adb `input text` can drop the last characters if the next tap comes too fast.
 - Dependency changes now need the verification metadata regenerated (command in `DECISIONS.md` #54) or the build fails.
 - A debug-signed release build (`io.github.akileshd.communis`) is on the S25 from the #97 check; uninstall it before a real-signed release.
@@ -170,6 +170,7 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 ## Session log
 
 ### Session 2026-12-15 (Phase 6 Polish + release prep)
+Later the same day, at the owner's request: the release key made (password generated and used in one shell command, never shown), `keystore.properties` filled, `info/SIGNING.md` written (git-ignored, 700/600), a release build verified to carry the new certificate, the fingerprint committed; `release.sh` fixed so `--publish` works after a dry run of the same version.
 Emulator only (owner: "no s25 use emu"); the owner approved downloading the SDK cmdline-tools and an API 26 image. Parts A, B and C built and committed one step at a time and pushed (no tags). The keystore commands were shown to the owner; the key isn't made yet, so B7 and the dry run used the debug key as a stand-in. History audit: nothing to rewrite except the owner's choice on the commit email (open #57). The emulator's debug app holds the demo journal used for the screenshots; demo mode is off; display, font and animation settings restored; both emulators stopped at the end.
 
 ### Session 2026-12-15 (Home fixes + Phase 5 Protect)
