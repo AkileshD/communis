@@ -39,6 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -112,17 +115,28 @@ fun HomeScreen(
                 ready == null -> Unit
                 ready.isEmpty -> Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body))
                 else -> {
-                    // Lazy rows anchor on the first visible key; when a newer entry is added in
-                    // front, scroll back so the newest is what you see.
+                    // When a newer entry is added in front, scroll back so the newest is what you
+                    // see; but only when it changes: coming back from an entry keeps the card it was
+                    // opened from, so the cover returns to it (#179).
                     val recentState = rememberPagerState { ready.recent.size + 1 }
                     val pinnedState = rememberLazyListState()
                     val newestId = ready.recent.firstOrNull()?.id
+                    var shownNewestId by rememberSaveable { mutableStateOf(newestId) }
                     LaunchedEffect(newestId) {
-                        recentState.scrollToPage(0)
+                        if (newestId != shownNewestId) {
+                            recentState.scrollToPage(0)
+                            shownNewestId = newestId
+                        }
                     }
                     // A new pin goes first; show it instead of keeping the old scroll anchor.
                     val newestPinId = ready.pinned.firstOrNull()?.id
-                    LaunchedEffect(newestPinId) { pinnedState.scrollToItem(0) }
+                    var shownNewestPinId by rememberSaveable { mutableStateOf(newestPinId) }
+                    LaunchedEffect(newestPinId) {
+                        if (newestPinId != shownNewestPinId) {
+                            pinnedState.scrollToItem(0)
+                            shownNewestPinId = newestPinId
+                        }
+                    }
                     SectionRow(stringResource(R.string.home_recent)) {
                         SeeAllLink(onSeeAll)
                     }

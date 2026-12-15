@@ -219,10 +219,17 @@ fun ArchiveScreen(
                 if (state.pinned.isEmpty()) {
                     Note(stringResource(R.string.archive_pinned_empty))
                 } else {
-                    // A new pin goes first; show it instead of keeping the old scroll anchor.
+                    // A new pin goes first; show it instead of keeping the old scroll anchor. Only when
+                    // it changes: coming back from an entry keeps the row where it was (#179).
                     val pinnedState = rememberLazyListState()
                     val newestPinId = state.pinned.firstOrNull()?.id
-                    LaunchedEffect(newestPinId) { pinnedState.scrollToItem(0) }
+                    var shownNewestPinId by rememberSaveable { mutableStateOf(newestPinId) }
+                    LaunchedEffect(newestPinId) {
+                        if (newestPinId != shownNewestPinId) {
+                            pinnedState.scrollToItem(0)
+                            shownNewestPinId = newestPinId
+                        }
+                    }
                     LazyRow(
                         state = pinnedState,
                         contentPadding = PaddingValues(horizontal = spacing.gutter),
