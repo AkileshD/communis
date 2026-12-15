@@ -2,6 +2,7 @@ package io.github.akileshd.communis.core.designsystem.cover
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import coil3.compose.AsyncImage
@@ -27,6 +31,7 @@ import coil3.compose.AsyncImagePainter
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import java.io.File
+import kotlin.math.floor
 import kotlin.math.max
 
 /** What a cover shows. Built by core/storage from an entry; drawn by [EntryCover]. */
@@ -116,18 +121,44 @@ fun DefaultCover(
             CoverTitle.Initial -> CommunisTheme.type.coverInitial
             CoverTitle.None -> null
         }
-        if (style != null) {
-            val shown = if (titleSize == CoverTitle.Initial) text.trim().take(1) else text
+        if (style != null && titleSize == CoverTitle.Initial) {
             Text(
-                text = shown,
+                text = text.trim().take(1),
                 style = style,
                 color = palette.ink,
-                maxLines = if (titleSize == CoverTitle.Large) 4 else 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(if (titleSize == CoverTitle.Initial) Alignment.Center else Alignment.BottomStart)
-                    .padding(if (titleSize == CoverTitle.Initial) CommunisTheme.spacing.xxs else CommunisTheme.spacing.md),
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.Center).padding(CommunisTheme.spacing.xxs),
             )
+        } else if (style != null) {
+            BoxWithConstraints(Modifier.align(Alignment.BottomStart).padding(CommunisTheme.spacing.md)) {
+                val measurer = rememberTextMeasurer()
+                val width = constraints.maxWidth
+                // Large font sizes would break a long word across lines in a small cover: shrink the title until its
+                // longest word fits on a line (Phase 6, A4), as the quote card steps down to fit (#152).
+                val density = LocalDensity.current
+                val fitted = remember(text, style, width, measurer, density) {
+                    val words = text.split(' ', '\n').filter { it.isNotEmpty() }
+                    fun widest(st: TextStyle) = words.maxOfOrNull { measurer.measure(it, st, maxLines = 1, softWrap = false).size.width } ?: 0
+                    // Scale in pixels: with Android's non-linear font scaling, scaling the sp value shrinks big text less.
+                    fun scaled(f: Float) = with(density) {
+                        style.copy(fontSize = (style.fontSize.toPx() * f).toSp(), lineHeight = (style.lineHeight.toPx() * f).toSp())
+                    }
+                    var scale = CoverTitleFit.scale(widest(style), width)
+                    var result = if (scale == 1f) style else scaled(scale)
+                    while (scale > CoverTitleFit.MIN && widest(result) > width) {
+                        scale = (scale - CoverTitleFit.STEP).coerceAtLeast(CoverTitleFit.MIN)
+                        result = scaled(scale)
+                    }
+                    result
+                }
+                Text(
+                    text = text,
+                    style = fitted,
+                    color = palette.ink,
+                    maxLines = if (titleSize == CoverTitle.Large) 4 else 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -143,4 +174,22 @@ private fun DefaultCoverPreview() {
             modifier = Modifier.size(CommunisTheme.sizes.recentCoverWidth, CommunisTheme.sizes.recentCoverHeight),
         )
     }
+}
+
+/** How far a default-cover title shrinks so its widest word fits on one line. */
+internal object CoverTitleFit {
+    /** Never below a third: past that the cover is too small for a title anyway, and the word breaks as before. The full title is also under every small cover. */
+    const val MIN = 0.33f
+
+    /** Scale for a title whose widest word is [widest] px in a column [available] px wide, in 2% steps, rounded down. */
+    fun scale(widest: Int, available: Int): Float {
+        if (widest <= available || widest <= 0) return 1f
+        val exact = available.toFloat() / widest
+        return maxOf(MIN, floor(exact * STEPS_PER_UNIT) / STEPS_PER_UNIT)
+    }
+
+    /** Further step if rounding still leaves the widest word a pixel too wide. */
+    const val STEP = 0.02f
+
+    private const val STEPS_PER_UNIT = 50f
 }
