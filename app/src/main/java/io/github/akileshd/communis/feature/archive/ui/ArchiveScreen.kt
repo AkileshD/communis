@@ -59,6 +59,7 @@ import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
 import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.core.common.IoDispatcher
 import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.domain.model.OnThisDay
@@ -75,10 +76,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
 
 @Immutable
 data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
@@ -120,6 +123,7 @@ class ArchiveViewModel @Inject constructor(
     clock: Clock,
     zone: ZoneId,
 ) : ViewModel() {
+    @IoDispatcher io: CoroutineDispatcher,
     private val letters = combine(entries.observeArrivedLetters(), entries.observeWaitingLetters(), deletion.hidden) { arrived, waiting, hidden ->
         arrived.filterNot { it.id in hidden }.map { LetterUi(images.cardFor(it), it.createdAt.atZone(zone).toLocalDate()) } to waiting
     }
@@ -147,6 +151,8 @@ class ArchiveViewModel @Inject constructor(
     }
         .combine(letters) { ready, (arrived, waiting) -> ready.copy(arrived = arrived, waiting = waiting) as ArchiveUiState }
         .catch { emit(ArchiveUiState.Error) }
+        // On this day, Memories and Then and now walk the whole journal: not on the main thread (Phase 6, A5).
+        .flowOn(io)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ArchiveUiState.Loading)
 
     suspend fun createFolder(name: String): FolderNameError? = folders.create(name).toError()

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.akileshd.communis.core.common.IoDispatcher
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
@@ -21,10 +22,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
 /** Draft shown in the "Keep writing" pop-up. */
@@ -39,13 +42,13 @@ sealed interface HomeUiState {
         /** Last [RECENT_LIMIT] entries by "experienced on" (DECISIONS.md #58, #62, #118). */
         val recent: List<EntryCardUi>,
         val pinned: List<EntryCardUi>,
-        /** Every entry, same order. */
-        val all: List<EntryCardUi>,
+        /** How many entries there are (See all card). Only [recent] is mapped to cards: Home never shows the rest. */
+        val count: Int,
         val draft: DraftUi?,
         /** Open a memory (#182) is shown: some entry is at least 30 days old. */
         val canOpenMemory: Boolean = false,
     ) : HomeUiState {
-        val isEmpty: Boolean get() = all.isEmpty()
+        val isEmpty: Boolean get() = count == 0
     }
 
     data object Error : HomeUiState
@@ -64,6 +67,7 @@ class HomeViewModel @Inject constructor(
     private val memories: MemoryShuffle,
     clock: Clock,
     zone: ZoneId,
+    @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
     private val today: LocalDate = clock.instant().atZone(zone).toLocalDate()
 
@@ -77,16 +81,17 @@ class HomeViewModel @Inject constructor(
         deletion.hidden,
     ) { all, pinned, draft, hidden ->
         val visible = all.filterNot { it.id in hidden }
-        val cards = visible.map(images::cardFor)
         memoryPool = Memories.pool(visible, today).map { it.id }
         HomeUiState.Ready(
-            recent = cards.take(HomeUiState.RECENT_LIMIT),
+            recent = visible.take(HomeUiState.RECENT_LIMIT).map(images::cardFor),
             pinned = pinned.filterNot { it.id in hidden }.map(images::cardFor),
-            all = cards,
+            count = visible.size,
             draft = draft?.toUi(),
             canOpenMemory = memoryPool.isNotEmpty(),
         ) as HomeUiState
     }
+        // Filtering and the memory pool walk the whole journal: keep that off the main thread (Phase 6, A5).
+        .flowOn(io)
         .catch { emit(HomeUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState.Loading)
 

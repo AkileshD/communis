@@ -50,7 +50,7 @@ class HomeViewModelTest {
     private fun vm(scope: CoroutineScope, random: Random = Random(1)) = HomeViewModel(
         entries, drafts, FakeImageStore(),
         EntryDeletion(entries, FakeImageStore(), FakeAudioStore(), FakeDrawingStore(), { it }, scope),
-        MemoryShuffle(random), clock, ZoneOffset.UTC,
+        MemoryShuffle(random), clock, ZoneOffset.UTC, dispatcher,
     )
 
     private suspend fun ready(vm: HomeViewModel, scope: CoroutineScope, idle: () -> Unit): HomeUiState.Ready {
@@ -102,8 +102,7 @@ class HomeViewModelTest {
         val s = vm.uiState.value as HomeUiState.Ready
         assertEquals(5, s.recent.size)
         assertEquals((11 downTo 7).map { "E$it" }, s.recent.map { it.title })
-        assertEquals(13, s.all.size)
-        assertTrue(s.all.last().cover is CoverUi.Image)
+        assertEquals(13, s.count)
         assertTrue(s.recent.first().cover is CoverUi.Default)
         assertTrue(s.pinned.isEmpty())
         assertEquals("Unfinished thought", s.draft?.title)

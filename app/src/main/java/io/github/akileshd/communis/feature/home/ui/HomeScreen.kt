@@ -223,7 +223,7 @@ private fun RecentCarousel(
             if (entry != null) {
                 RecentCard(entry, CoverSection.RECENT, coverWidth, coverHeight, onClick = { onOpenEntry(entry.id) }, modifier = scaled)
             } else {
-                SeeAllCard(ready.all.size, coverWidth, coverHeight, onSeeAll, modifier = scaled)
+                SeeAllCard(ready.count, coverWidth, coverHeight, onSeeAll, modifier = scaled)
             }
         }
     }
@@ -400,7 +400,7 @@ private fun KeepWriting(draft: DraftUi, onClick: () -> Unit, modifier: Modifier 
 private fun previewState(cards: List<EntryCardUi> = previewCards()) = HomeUiState.Ready(
     recent = cards,
     pinned = cards.drop(2).take(2),
-    all = cards + cards.map { it.copy(id = it.id + "b") },
+    count = cards.size * 2,
     draft = DraftUi("d", null, "Severance, S2 finale", Instant.now().minusSeconds(2 * 3600)),
     canOpenMemory = true,
 )
@@ -428,7 +428,17 @@ private fun HomeScreenLargeTextPreview() {
 private fun HomeScreenEmptyPreview() {
     CommunisTheme(darkTheme = false) {
         Surface(color = CommunisTheme.palette.background) {
-            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), emptyList(), null), {}, {}, {})
+            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), 0, null), {}, {}, {})
+        }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 600, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeScreenEmptyDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        Surface(color = CommunisTheme.palette.background) {
+            HomeScreen(HomeUiState.Ready(emptyList(), emptyList(), 0, null), {}, {}, {})
         }
     }
 }

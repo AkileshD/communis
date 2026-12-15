@@ -42,13 +42,16 @@ import io.github.akileshd.communis.core.designsystem.component.previewCards
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
 import io.github.akileshd.communis.domain.model.EntrySort
+import io.github.akileshd.communis.core.common.IoDispatcher
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
 
 @Immutable
 data class AllEntriesUiState(val loading: Boolean, val entries: List<EntryCardUi>)
@@ -60,10 +63,13 @@ class AllEntriesViewModel @Inject constructor(
     images: ImageStore,
     deletion: EntryDeletion,
 ) : ViewModel() {
+    @IoDispatcher io: CoroutineDispatcher,
     val uiState: StateFlow<AllEntriesUiState> = combine(entries.observeEntries(EntrySort.EXPERIENCED_ON), deletion.hidden) { list, hidden ->
         AllEntriesUiState(loading = false, entries = list.filterNot { it.id in hidden }.map(images::cardFor))
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllEntriesUiState(true, emptyList()))
+        // Every entry becomes a card (word counts included): not on the main thread (Phase 6, A5).
+        .flowOn(io)
 }
 
 @Composable
