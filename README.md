@@ -85,7 +85,7 @@ shasum -a 256 communis-1.0.0.apk
 The release signing certificate's SHA-256 is:
 
 ```
-REPLACE_WITH_CERTIFICATE_SHA256
+1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66
 ```
 
 To check that an APK is signed with it (Android SDK build-tools):

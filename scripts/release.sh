@@ -12,7 +12,7 @@ trap 'echo "release: stopped at line $LINENO (exit $?)" >&2' ERR
 # --- Expected values -------------------------------------------------------------------------------
 # The release certificate's SHA-256 (public, not secret; DECISIONS.md #211, README → Verifying). Every
 # release must carry exactly this certificate, or users can't update in place (#200).
-RELEASE_CERT_SHA256="REPLACE_WITH_CERTIFICATE_SHA256"
+RELEASE_CERT_SHA256="1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66"
 REPO="AkileshD/communis"
 PACKAGE="io.github.akileshd.communis"
 ALLOWED_PERMISSIONS=(
