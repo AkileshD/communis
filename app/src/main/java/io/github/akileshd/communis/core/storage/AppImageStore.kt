@@ -108,6 +108,47 @@ class AppImageStore @Inject constructor(
         }
     }
 
+    override suspend fun checkBackupImage(file: File): BackupImageCheck = withContext(io) {
+        try {
+            val header = file.inputStream().use { inp -> ByteArray(ImageFormat.HEADER_BYTES).let { buf -> buf.copyOf(maxOf(0, inp.read(buf))) } }
+            if (ImageFormat.detect(header) != ImageFormat.JPEG) return@withContext BackupImageCheck.Refused
+            val metadata = file.inputStream().buffered().use { JpegSegments.hasMetadata(it) } ?: return@withContext BackupImageCheck.Refused
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext BackupImageCheck.Refused
+            // Always a full bounded decode: an image is accepted only once it has decoded (CLAUDE.md §5).
+            val bitmap = decodeBounded(file, ImageFormat.JPEG) ?: return@withContext BackupImageCheck.TooLarge
+            try {
+                if (metadata || maxOf(bounds.outWidth, bounds.outHeight) > ImageScaling.MAX_EDGE) {
+                    val out = File(file.parentFile, file.name + REENCODE_SUFFIX)
+                    try {
+                        FileOutputStream(out).use { o ->
+                            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, o)) throw IOException("encode failed")
+                            o.fd.sync()
+                        }
+                        if (!out.renameTo(file)) throw IOException("could not replace image")
+                    } finally {
+                        out.delete()
+                    }
+                }
+            } finally {
+                bitmap.recycle()
+            }
+            val dims = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, dims)
+            if (dims.outWidth <= 0 || dims.outHeight <= 0) return@withContext BackupImageCheck.Refused
+            BackupImageCheck.Ok(dims.outWidth, dims.outHeight, file.length())
+        } catch (e: ImageTooLargeException) {
+            BackupImageCheck.TooLarge
+        } catch (e: OutOfMemoryError) {
+            BackupImageCheck.TooLarge
+        } catch (e: IOException) {
+            BackupImageCheck.Refused
+        } catch (e: IllegalArgumentException) {
+            BackupImageCheck.Refused
+        }
+    }
+
     /** Magic bytes, pixel limit, bounded decode, downscale, re-encode (metadata dropped), register. */
     private suspend fun process(input: File, header: ByteArray, source: ImageSource): ImportImageResult {
         imagesDir.mkdirs()
@@ -253,6 +294,7 @@ class AppImageStore @Inject constructor(
         private const val IMPORT_DIR = "import"
         private const val MIME_JPEG = "image/jpeg"
         private const val JPEG_QUALITY = 90
+        private const val REENCODE_SUFFIX = ".reencode"
 
         /** Largest file accepted from the picker. */
         const val MAX_INPUT_BYTES = 50L * 1024 * 1024

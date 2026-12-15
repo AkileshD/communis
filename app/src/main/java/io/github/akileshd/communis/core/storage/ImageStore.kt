@@ -39,6 +39,12 @@ interface ImageStore {
 
     /** Location of a stored image, for the image loader. */
     fun fileFor(id: String): File
+
+    /**
+     * Checks an image from a backup in place (DECISIONS.md #198 c): JPEG only, a bounded decode, and
+     * a re-encode keeping the file (and so its id) when it carries metadata or is over 2560 px.
+     */
+    suspend fun checkBackupImage(file: File): BackupImageCheck = BackupImageCheck.Refused
 }
 
 sealed interface ImportImageResult {
@@ -52,4 +58,11 @@ sealed interface ImportImageResult {
 
     /** Could not read, decode or store it. [cause] is kept for debugging, never shown or logged with content. */
     data class Failed(val cause: Throwable) : ImportImageResult
+}
+
+/** What [ImageStore.checkBackupImage] found; the sizes are read from the file, never from the backup (#193). */
+sealed interface BackupImageCheck {
+    data class Ok(val width: Int, val height: Int, val byteSize: Long) : BackupImageCheck
+    data object Refused : BackupImageCheck
+    data object TooLarge : BackupImageCheck
 }

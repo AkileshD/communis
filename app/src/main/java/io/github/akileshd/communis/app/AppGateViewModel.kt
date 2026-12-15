@@ -7,6 +7,7 @@ import io.github.akileshd.communis.core.common.ApplicationScope
 import io.github.akileshd.communis.core.database.DatabaseOpenResult
 import io.github.akileshd.communis.core.database.DatabaseOpener
 import io.github.akileshd.communis.core.storage.OrphanImageSweeper
+import io.github.akileshd.communis.feature.backup.data.BackupService
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,12 +20,15 @@ import kotlinx.coroutines.launch
 class AppGateViewModel @Inject constructor(
     private val opener: DatabaseOpener,
     private val sweeper: OrphanImageSweeper,
+    private val backup: BackupService,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val _state = MutableStateFlow<DatabaseOpenResult?>(null)
     val state: StateFlow<DatabaseOpenResult?> = _state.asStateFlow()
 
     init {
+        // A backup import never outlives its process (#198 b), whatever the database's state.
+        appScope.launch { backup.clearLeftovers() }
         retry()
     }
 

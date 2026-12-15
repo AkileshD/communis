@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import io.github.akileshd.communis.core.database.dao.AudioDao
+import io.github.akileshd.communis.core.database.dao.BackupDao
 import io.github.akileshd.communis.core.database.dao.DraftDao
 import io.github.akileshd.communis.core.database.dao.EntryDao
 import io.github.akileshd.communis.core.database.dao.FolderDao
@@ -57,6 +58,8 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun draftDao(): DraftDao
     abstract fun audioDao(): AudioDao
     abstract fun drawingDao(): DrawingDao
+
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val VERSION = 7

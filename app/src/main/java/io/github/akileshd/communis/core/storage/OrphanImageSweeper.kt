@@ -28,6 +28,8 @@ class OrphanImageSweeper @Inject constructor(
     private val drawingRefs: DrawingRepository,
     private val drawings: DrawingStore,
     private val clock: Clock,
+    /** Held by a backup export or import (#198 a); then this start's sweep is skipped. */
+    private val gate: SweepGate = SweepGate(),
     private val processStart: ProcessStart,
 ) {
     sealed interface Result {
@@ -35,9 +37,21 @@ class OrphanImageSweeper @Inject constructor(
 
         /** Nothing user-visible depends on the sweep; the next start tries again. [cause] is never logged with content. */
         data class Failed(val cause: Exception) : Result
+
+        /** A backup is running; the next start sweeps. */
+        data object Skipped : Result
     }
 
-    suspend fun sweep(): Result = try {
+    suspend fun sweep(): Result {
+        if (!gate.mutex.tryLock()) return Result.Skipped
+        return try {
+            sweepNow()
+        } finally {
+            gate.mutex.unlock()
+        }
+    }
+
+    private suspend fun sweepNow(): Result = try {
         val before = clock.instant() - GRACE
         // Drawings first (#142): an unused one still holds its render and base, which the next step frees.
         drawings.delete(drawingRefs.deleteUnreferencedCreatedBefore(before))
