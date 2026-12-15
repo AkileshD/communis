@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-15 · **Phase:** **Phase 6 Polish + release prep done** (#200–#221): v1.0.0 built, verified and dry-run released; the release key now exists; waiting for the owner's key backups and release steps (Next). Emulator only this session. The owner's hands-on checks below are still open.
+**Last updated:** 2026-12-15 · **Phase:** **v1.0.0 released** (#222) after Phase 6 (#200–#221). Owner's remaining steps: key backups, move own journal to 1.0.0, check "Up to date", developer verification, mapping backups (Next). The owner's hands-on checks below are still open.
 
 ## Done
 - **Phase 6 Polish + release prep** (2026-12-15, `DECISIONS.md` #200–#221, open #56–#57), emulator only (owner: "no s25 use emu"). **v1.0.0 is ready to release except the owner's steps below; nothing is tagged or published.**
@@ -135,8 +135,8 @@ _Update at the end of every session. Newest information at the top of each secti
 **Owner release checklist for v1.0.0** (in this order; commands in `RELEASING.md`):
 1. **Keystore:** ~~make the key~~ done 2026-12-15 (by the agent at the owner's request, #211): `~/.communis-release/communis-release.p12`, alias `communis`, certificate SHA-256 `1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66` (in `release.sh`, README, DECISIONS); `keystore.properties` filled; password and restore notes in the git-ignored, owner-only `info/SIGNING.md`. **Still to do:** copy the `.p12` and `info/SIGNING.md` to the encrypted USB drive and the password manager, and check each copy's SHA-256 with `keytool -list -v`; then `info/SIGNING.md` may be deleted from the Mac.
 2. **Move your own journal:** on the S25, back up the old install (Profile → Back up now), uninstall the debug-signed release build left from #97 if it's still there, build the signed 1.0.0 with `scripts/release.sh` (dry run) and install `dist/communis-1.0.0.apk`, restore the backup, check entries, pictures, voice notes, lock; then remove the old install.
-3. **Go public:** decide open #57 (commit email) first; make the repo public; Settings → Code security → Private vulnerability reporting on; set the description and topics from RELEASING.md.
-4. Put the release date in `CHANGELOG.md` (`## [1.0.0] - YYYY-MM-DD`), commit, push; `brew install gh` + `gh auth login` if needed; run `scripts/release.sh --with-device-tests`, then `scripts/release.sh --publish`; download the APK on the phone and compare its SHA-256 with the release's `.sha256`.
+3. ~~**Go public:**~~ done 2026-12-15: history rewritten to the noreply address (#222), repo public, private vulnerability reporting on. **Still open:** the repo description and topics (RELEASING.md → Repository settings) aren't set.
+4. ~~Release~~ done 2026-12-15: **v1.0.0 published** — https://github.com/AkileshD/communis/releases/tag/v1.0.0 (#222). Downloaded asset's SHA-256 and certificate checked on the Mac; the update endpoint returns `v1.0.0`. **Still to do:** download on the phone and compare the checksum.
 5. Profile → Updates → Check now should say "Version 1.0.0 · Up to date".
 6. **Android developer verification** (Brazil, Indonesia, Singapore, Thailand from 30 Sep 2026; worldwide 2027): register `io.github.akileshd.communis` and the release key's certificate; then update the README's install note.
 7. Keep `~/.communis-release/mappings/` backed up with the keystore.
@@ -170,6 +170,7 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 ## Session log
 
 ### Session 2026-12-15 (Phase 6 Polish + release prep)
+Then, at the owner's request: commit emails rewritten to the GitHub noreply address (backup `~/communis-backup-2026-12-15`, force-pushed), CHANGELOG dated, dry run with the real key, **v1.0.0 published**; the published APK re-downloaded and checked (checksum, certificate) and the update endpoint returns v1.0.0.
 Later the same day, at the owner's request: the release key made (password generated and used in one shell command, never shown), `keystore.properties` filled, `info/SIGNING.md` written (git-ignored, 700/600), a release build verified to carry the new certificate, the fingerprint committed; `release.sh` fixed so `--publish` works after a dry run of the same version.
 Emulator only (owner: "no s25 use emu"); the owner approved downloading the SDK cmdline-tools and an API 26 image. Parts A, B and C built and committed one step at a time and pushed (no tags). The keystore commands were shown to the owner; the key isn't made yet, so B7 and the dry run used the debug key as a stand-in. History audit: nothing to rewrite except the owner's choice on the commit email (open #57). The emulator's debug app holds the demo journal used for the screenshots; demo mode is off; display, font and animation settings restored; both emulators stopped at the end.
 
@@ -203,6 +204,7 @@ Emulator only (owner: no S25). Part A (#178–#182) pushed; Phase 5 docs, app lo
 - **Keep writing bar:** the instrumented share tests (image and audio) run in the debug app and leave "Untitled" drafts behind, which is why Keep writing keeps appearing in the debug build. Not a release bug. Discard those drafts in the debug app, or (next session) make the e2e tests discard the draft they create.
 | Date | Summary |
 |---|---|
+| 2026-12-15 | History rewritten to the noreply email (#222); **v1.0.0 published** with the release key. |
 | 2026-12-15 | Phase 6: polish (empty states, Home perf, counts, cover fit, APK size, contrast), opt-in update check + question/prompt/What's new/About, versions + signing, README/PRIVACY/SECURITY/RELEASING/LICENSE/CHANGELOG, screenshots, release.sh (dry run passes with a stand-in key), history audit. 564 unit + 153 instrumented on the emulator; release APK 6,183,910 → 5,792,754 bytes unsigned. |
 | 2026-12-13 | Round 4 Details row: schema v7, stamps / first time–again / unfinished / favourite moment, threads (link, merge, unlink), Comfort pile built-in folder, details in search. 418 unit + 146 instrumented green on the emulator (no phone); release APK 5,959,978 → 6,026,690 bytes (+1.1%). S25 checklist left for the owner. |
 | 2026-12-11 | Home revamp: All entries off Home, Recent last 5 at 50%, larger pinned chips, softer grain and hairline (#118, #119); date headline at 200% and Pinned scroll fixed (#120). 186 unit + 75 instrumented green on the S25. |
