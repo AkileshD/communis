@@ -101,6 +101,33 @@ Dark is the reference theme; light follows the same roles (provisional). Dynamic
 **Palette (light, provisional):** Paper `#F6F5F2` · Raised `#FFFFFF` · Hairline `#E4E2DC` · Chip stroke `#D9D6CF` · Ink `#0B0D10` · Reading `#1F242B` · Muted `#4A515C` · Faint `#5E6672` · accent as text `#7A5800`; the (+) button and the tab tick stay Marigold `#F4C34F` with `#0B0D10`. Keep writing uses Ink as its surface in both themes.
 Marigold is used for: the (+), the active tab tick, "See all", dates on the entry view, a pinned Pin. Everything else is greyscale so covers carry the colour. Hairlines replace shadows. Every text/background pair is checked ≥ 4.5:1 by a unit test.
 
+**Contrast (Phase 6, A4).** WCAG 2.x ratios for every text and icon colour on every surface it can sit on, both themes; text needs 4.5:1 (all text here is body size or treated as such), icons and other non-text 3:1. Icons use the text roles (Ink, Muted, Faint, accent-as-text), so the text rows cover them. The entry field (≥ 7:1 for Ink, #83), the quote card scrim (#152), drawing colours (#151) and default-cover titles are checked by their own unit tests.
+
+| Pair | Need | Dark | Light |
+|---|---|---|---|
+| ink on background | 4.5:1 | 17.7 ✓ | 17.8 ✓ |
+| ink on raised | 4.5:1 | 16.1 ✓ | 19.5 ✓ |
+| reading on background | 4.5:1 | 14.3 ✓ | 14.3 ✓ |
+| reading on raised | 4.5:1 | 13.1 ✓ | 15.6 ✓ |
+| muted on background | 4.5:1 | 8.4 ✓ | 7.3 ✓ |
+| muted on raised | 4.5:1 | 7.7 ✓ | 8.0 ✓ |
+| faint on background | 4.5:1 | 5.4 ✓ | 5.3 ✓ |
+| faint on raised | 4.5:1 | 4.9 ✓ | 5.8 ✓ |
+| accentText on background | 4.5:1 | 11.8 ✓ | 6.0 ✓ |
+| accentText on raised | 4.5:1 | 10.8 ✓ | 6.5 ✓ |
+| error on background | 4.5:1 | 9.7 ✓ | 6.8 ✓ |
+| error on raised | 4.5:1 | 8.9 ✓ | 7.4 ✓ |
+| onAccent on accent (the (+), primary buttons) | 4.5:1 | 11.8 ✓ | 11.8 ✓ |
+| onInverse on inverse (Keep writing, snackbar) | 4.5:1 | 17.7 ✓ | 17.8 ✓ |
+| inverseMeta on inverse | 4.5:1 | 7.3 ✓ | 8.4 ✓ |
+| inverseAccent on inverse (Undo) | 4.5:1 | 5.9 ✓ | 11.8 ✓ |
+| accent on background (tab tick, (+) fill, switch track) | 3:1 | 11.8 ✓ | 1.5 ✗ |
+| faint on raised (switch thumb off) | 3:1 | 4.9 ✓ | 5.8 ✓ |
+| chipStroke on background (chip outline) | 3:1 | 1.3 ✗ | 1.3 ✗ |
+| hairline on background (rules) | 3:1 | 1.2 ✗ | 1.2 ✗ |
+
+Notes on the ✗ rows (decorative or redundant, so they meet WCAG 1.4.11 as used; **not changed**, the owner decides): **Marigold on Paper** (1.5:1, light theme) is the (+) button's fill, the active tab tick and the switch's on track. The (+) is identified by its plus (On-accent on Marigold, 11.8:1), the active tab by its icon (Ink 17.8:1 against Faint 5.3:1 for the others), a switch by its thumb (Night on Marigold, 11.8:1) and position. **Proposal** if a stronger edge is wanted in light theme: a 1 dp accent-as-text (#7A5800, 6.0:1 on Paper) outline on the (+) and the switch track, and the tick in accent-as-text; Marigold itself stays. **Chip stroke and Hairline** (1.2–1.3:1) are decorative edges; every chip, stamp and field also carries text or an icon that passes.
+
 **Type:** Inter Tight (400/500/600/700) for all UI; Literata (400/500) for the entry title, body and highlight. Both SIL OFL 1.1, bundled in `res/font`; no downloadable fonts. **Roman only**: no italic styles anywhere in the UI (italic only where the user wrote `_italic_`).
 | Role | Face | Size/line | Colour |
 |---|---|---|---|

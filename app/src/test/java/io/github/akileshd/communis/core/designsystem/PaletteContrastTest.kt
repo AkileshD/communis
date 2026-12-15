@@ -21,6 +21,31 @@ class PaletteContrastTest {
         assertTrue("Pairs under 4.5:1: $failures", failures.isEmpty())
     }
 
+    /** DESIGN.md → Contrast: every text role on every surface, not only the pairs in use today (A4). */
+    @Test
+    fun everyTextRoleOnEverySurfaceMeetsAa() {
+        val failures = listOf("dark" to DarkPalette, "light" to LightPalette).flatMap { (theme, p) ->
+            val roles = listOf("ink" to p.ink, "reading" to p.reading, "muted" to p.muted, "faint" to p.faint, "accentText" to p.accentText, "error" to p.error)
+            val surfaces = listOf("background" to p.background, "raised" to p.raised)
+            roles.flatMap { (r, fg) ->
+                surfaces.mapNotNull { (n, bg) ->
+                    val ratio = ColorMath.contrast(fg.toArgb(), bg.toArgb())
+                    if (ratio < AA) "$theme $r/$n = %.2f".format(ratio) else null
+                }
+            }
+        }
+        assertTrue("Pairs under 4.5:1: $failures", failures.isEmpty())
+    }
+
+    /** The switch's off thumb (Faint on Raised) is the one non-text mark that carries state on its own: ≥ 3:1. */
+    @Test
+    fun switchThumbOffMeetsNonTextContrast() {
+        listOf(DarkPalette, LightPalette).forEach { p ->
+            assertTrue(ColorMath.contrast(p.faint.toArgb(), p.raised.toArgb()) >= NON_TEXT)
+            assertTrue(ColorMath.contrast(p.onAccent.toArgb(), p.accent.toArgb()) >= NON_TEXT)
+        }
+    }
+
     @Test
     fun ownerNumbersHold() {
         val night = DarkPalette.background.toArgb()
@@ -51,5 +76,6 @@ class PaletteContrastTest {
 
     private companion object {
         const val AA = 4.5
+        const val NON_TEXT = 3.0
     }
 }
