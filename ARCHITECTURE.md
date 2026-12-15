@@ -30,7 +30,7 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ folders/       folder list/detail, add-to-folder sheet
 │  ├─ profile/       profile + settings (Settings lives inside Profile)
 │  ├─ backup/        export/import UI and use cases
-│  ├─ lock/          app lock (biometric/PIN)
+│  ├─ lock/          app lock (the phone's own screen lock, #183)
 │  ├─ keyloss/       shown when the DB key can't be recovered (#55)
 │  ├─ drawing/       full-screen drawing screen, shown inside the editor's destination: pointer input + Canvas, tools, undo/redo, save (#142, #143, #150); the maths is in domain/drawing, the renderer in core/storage/drawing
 │  ├─ quotecard/     full-screen quote card, three variants (#144)
@@ -135,7 +135,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 - **Threads (#167, #175, #176):** a thread is the set of entries sharing `threadId`. One pure function, `ThreadRules`, takes the current thread ids of the entries involved and returns the new ones; the repository applies them in one transaction. **Link** A→B: refused for A = B; already together → nothing; else every entry of A's and B's threads (and A, B) gets B's thread id, or A's, or a new UUID, in that order (two threads merge). **Unlink** A: A's id is cleared; if one entry is left, its id is cleared too. **Delete** A (the commit after the #100 undo window): same as unlink, in the delete's transaction. **Draft link:** a new entry's draft keeps `linkToEntryId`; `create` makes the link in the same transaction and drops it quietly if the target is gone (the FK has already set it NULL if it was deleted). A saved entry links and unlinks at once. `observeThread(entryId)` follows the entry's `threadId` and emits light projections ordered `experiencedOn`, `createdAt`, `id` ascending; waiting letters other than the entry itself are left out.
 - **Comfort pile (#171, #176):** `ComfortPile.ensure(db)` (plain SQL) runs in `MIGRATION_6_7` and on every database open: if no folder has `builtIn = 'COMFORT'`, it marks the folder whose `nameKey` is `comfort pile`, or inserts one (name "Comfort pile", first in `sortOrder`). Folder queries order `builtIn IS NULL`, then `sortOrder`, so it is first everywhere. `FolderRepository.rename`/`delete` refuse it with a typed `BuiltIn` result.
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
-- **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. Drafts in backups: open (Phase 5).
+- **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. ~~Drafts in backups: open (Phase 5).~~ → Drafts are in backups (#188).
 - **Waiting letters (#160):** every list query takes today's local date and leaves out `opensOn > today`; the repository reads the date each time a list starts being observed. Only `search`, `getEntry`/`observeEntry` and the letters queries see them.
 - **On this day** (Archive): entries whose `experiencedOn` has today's day-of-month in an earlier month or year (day 29–31 in shorter months: open #32, proposed "skip").
 - Delete: hard delete vs soft delete with undo/trash is open. Deleting an entry must also delete its unreferenced image files.
@@ -149,7 +149,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 
 ## Storage
 - **DB:** Room over SQLCipher (`net.zetetic:sqlcipher-android` + its `SupportOpenHelperFactory`). Phase 1 includes a test proving FTS4 queries work on the encrypted DB.
-- **Preferences:** DataStore (Preferences). Nothing sensitive in plain DataStore; PIN material stored only as a salted slow hash (or Keystore-backed), never plaintext.
+- **Preferences:** DataStore (Preferences). Nothing sensitive in plain DataStore. ~~PIN material stored only as a salted slow hash~~ → there is no app PIN (#183); DataStore holds only the lock switch, Lock after and the last-backup time.
 - **Images:** on pick, decoded with bounds (`ImageDecoder` on 28+, `BitmapFactory` with `inSampleSize` on 26–27), **downscaled to at most 2560 px on the long edge**, EXIF orientation applied, then **re-encoded** (JPEG, quality 90; alpha flattened) into `filesDir/images/<uuid>`. Re-encoding drops all metadata (EXIF, GPS, XMP). Inputs over a byte/pixel limit are rejected. Written to a temp file, then renamed.
 - **Image loading:** Coil 3 (`coil-compose`) only, **no Coil network module**. Thumbnails are decoded on the fly at the requested size (Coil memory cache only; nothing written to `cacheDir`).
 - Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
@@ -165,43 +165,45 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 2. Generate an AES-256-GCM key in **Android Keystore** (StrongBox if available, fall back to TEE). Non-exportable.
 3. Encrypt the DB passphrase with the Keystore key; store ciphertext + IV in app-private storage.
 4. On first open (lazily, off the main thread): decrypt the key in memory and hand it to SQLCipher as a raw key; zero every copy of our own straight away. SQLCipher keeps its copy while the DB is open (its connection pool opens connections later); that copy is zeroed when the DB is closed. (`DECISIONS.md` #42)
-- Should the Keystore key require user authentication when app lock is on (`setUserAuthenticationRequired`)? Stronger, but adds failure modes (biometric enrolment changes invalidate the key). Open question.
-- If the Keystore key is lost/invalidated, the DB is unrecoverable; the only recovery is a backup. The UI must say this clearly and offer **restore from a backup file** as the only action; the app never deletes or replaces the unreadable DB (`DECISIONS.md` #55).
+- ~~Should the Keystore key require user authentication when app lock is on?~~ → **No** (#185): the lock is a privacy screen; binding the key would turn a new fingerprint into key loss.
+- If the Keystore key is lost/invalidated, the DB is unrecoverable; the only recovery is a backup. The UI must say this clearly and offer **restore from a backup file** as the only action; the app never deletes ~~or replaces~~ the unreadable DB (`DECISIONS.md` #55). Restore (#195) moves it aside first: see Backup → Key-loss restore.
 
-### App lock
-- BiometricPrompt (`BIOMETRIC_STRONG` or device credential) and/or an app PIN. Exact combination open.
-- Lock on cold start and after N seconds in background (N open).
-- `FLAG_SECURE` while lock is enabled.
+### App lock (#183, #184, #189, #191)
+- **What unlocks:** the phone's own screen lock, never an app PIN. API 30+: platform `android.hardware.biometrics.BiometricPrompt`, authenticators `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`, title "Unlock communis"; availability from `BiometricManager.canAuthenticate(int)`. API 26–29: `KeyguardManager.createConfirmDeviceCredentialIntent` (PIN/pattern/password), availability from `isDeviceSecure`. No `androidx.biometric`. Permission: `USE_BIOMETRIC` (install-time).
+- **Preferences:** `app_lock_enabled` (off by default), `lock_after` (Immediately · 1 min · 5 min, default Immediately). A read error is never "off" (#49): locked, with Try again.
+- **State machine:** `LockRules` (pure, tested) decides Locked/Unlocked from: enabled, Lock after, cold start, the `SystemClock.elapsedRealtime()` the app left the foreground, and whether a screen we opened ourselves is in front (and since when). `AppLock` (`@Singleton`) holds the state as a `StateFlow` and is fed by `MainActivity`'s `ON_START`/`ON_STOP`. Cold start → locked when on. Immediately → locked at `ON_STOP`, so no frame of the journal shows on return. 1/5 min → locked at `ON_START` when away ≥ the setting. Not leaving: configuration changes, and up to **5 minutes** in a system screen we opened for a result (Photo Picker, camera, SAF documents, app settings page, mic permission dialog, the confirm-credential screen). "Find on the web" counts as leaving.
+- **Gate order:** DB open (key-loss / couldn't open) → lock → app shell. While locked the shell is not composed; a `SaveableStateHolder` keeps its saved state and the ViewModels live on, so unlock returns to the same screen. A pending shared file is routed only by the shell (after unlock).
+- **Turning it on/off** needs one successful prompt; Lock after doesn't. It can only be turned on when the phone has a secure screen lock. If the screen lock is removed while on: a message with a button to security settings; the app never turns the lock off by itself.
+- **`FLAG_SECURE`** on the window while the lock is on (#189), observed from the preference by one helper in `MainActivity`; dialogs and bottom sheets inherit it (`securePolicy` Inherit). API 33+: `setRecentsScreenshotEnabled(false)` too, so recents shows a blank card. Lock off: screenshots work.
 
-## Backup file format (draft)
-- Extension: `.communis` (name open). Created via SAF `ACTION_CREATE_DOCUMENT`; imported via `ACTION_OPEN_DOCUMENT`. No storage permission.
-- Outer layer: header + encrypted payload.
+## Backup file format v1 (#192–#198)
+- **File:** `communis-YYYY-MM-DD.communis`, MIME `application/octet-stream`. Created via SAF `ACTION_CREATE_DOCUMENT`; imported via `ACTION_OPEN_DOCUMENT`. No storage permission, no provider. Preferences are not backed up.
+- **Header** (42 bytes, big-endian, plain but the AAD of every chunk):
   ```
-  magic "COMMUNIS" | formatVersion u16 | kdf id | kdf params | salt | nonce | ciphertext+tag
+  magic "COMMUNIS" | formatVersion u16 = 1 | kdfId u8 = 1 | iterations u32 | salt 16 | chunkSize u32 | noncePrefix 7
   ```
-- Encryption: AES-256-GCM, key derived from a **user backup password** (decided; Keystore keys are device-bound and can't restore on another phone). A lost password means the backup is unrecoverable; the export screen says so plainly and asks for the password twice.
-- KDF: PBKDF2-HMAC-SHA256 (built into the platform, ≥ 600k iterations, 16-byte random salt) is the default; Argon2id only if a vetted library is approved. Params are stored in the header so they can be raised later.
-- Round 4 (#121 amended, #173): `entries.json` carries every v7 column (stamps as their codec string, threadId, favourite moment, experience, unfinished, detailsPlain; the drafts' link and Comfort pile choice) and the built-in folder with its `builtIn` marker; import keeps one Comfort pile (merge rules with #21).
-- Inner payload: a zip with
+- **Key:** `PBKDF2WithHmacSHA256`, 256-bit, from a **user backup password** (≥ 10 characters, typed twice, #186; Keystore keys are device-bound and can't restore on another phone). Export: 600,000 iterations, random 16-byte salt. Import refuses iterations outside 100,000–10,000,000 and chunk sizes outside 64 KiB–4 MiB **before** the KDF runs. A lost password means the backup is unrecoverable; the export screen says so plainly.
+- **Body:** the payload in `chunkSize` chunks (export 1 MiB), each AES-256-GCM, 128-bit tag, nonce = `noncePrefix` ‖ chunk index u32 ‖ last-chunk flag u8. The last chunk is always flagged (possibly short or empty), so truncation, reordering, a missing last chunk or trailing bytes all fail. `BackupCipher` (`core/crypto`) streams both ways; nothing is ever written in plain. Why chunked: Android's GCM decrypt buffers the whole ciphertext until the tag checks.
+- **Payload:** a zip (`java.util.zip`):
   ```
-  manifest.json   // formatVersion, appVersion, createdAt, counts, sha256 per file
-  entries.json    // entries, folders, cross refs, image refs, audio refs, voice markers, entry/draft audio cross refs
-  images/<uuid>   // image files
+  manifest.json   // formatVersion, appVersion, schemaVersion 7, createdAt, counts, size + sha256 of every other file (first entry)
+  journal.json    // entries, drafts, folders (incl. builtIn), entry–folder cross-refs, image refs, audio refs, voice markers, drawings
+  images/<uuid>   // image files (JPEG)
   audio/<uuid>    // audio files (#123)
   drawings/<uuid> // strokes files (#142); renders and bases are ordinary images/<uuid>
   ```
-  `entries.json` also carries `drawings` and the entry/draft image cross-refs (#139).
-- Import validation (all mandatory):
-  - Check magic, version, and decrypt/authenticate before parsing anything.
-  - Max total size, max file count, max single file size, max decompressed size (zip bomb).
-  - Reject entry names with `..`, absolute paths, or anything outside `images/<uuid>`, `audio/<uuid>` and `drawings/<uuid>`.
-  - Verify sha256 per file against manifest.
-  - Strict JSON schema; unknown versions rejected with a clear message.
-  - Decode each image with bounds checks before accepting it.
-  - Validate each audio file like the share path (magic bytes, `MediaExtractor`: one AAC track, mono, duration within limits) before accepting it.
-  - Validate each strokes file with the same strict `CMDR` parser the app uses (#142); a drawing whose render or strokes are missing or invalid is refused.
-  - Import into a temp location, then commit in one DB transaction; on failure, roll back and delete temp files.
-- Import mode: replace all vs merge (duplicates?) is open.
+  JSON `DEFLATED`, media `STORED`. JSON via kotlinx.serialization with explicit `@Serializable` DTOs in `feature/backup/data` (not the Room entities), `ignoreUnknownKeys = false`. `entries.json` of the draft is now `journal.json`; it carries every v7 column (stamps as their codec string, threadId, favourite moment, experience, unfinished; the drafts' link and Comfort pile choice).
+- **Derived data is never read from a file (#193):** `bodyPlain`, `detailsPlain`, the entry/draft audio and image cross-refs and FTS are recomputed by `BodyIndexing` in the commit; export leaves `bodyPlain`/`detailsPlain` out. Image width/height/MIME/size, audio size/duration and drawing stroke counts are recomputed from the files.
+- **Export:** one read transaction takes a consistent snapshot of the rows; the `SweepGate` (#198 a) is held for the whole run so no file it names is swept; progress and cancel (cancel deletes the half-written document); success sets `last_backup_at`.
+- **Import validation (all mandatory, in this order):**
+  - Header: magic, version, KDF id and bounds; then decrypt/authenticate each chunk before its bytes are used. Wrong password and a damaged first chunk both say "That password doesn't open this backup."
+  - Limits (#196), counted while reading, never trusted from zip headers: file ≤ 16 GiB, ≤ 200,000 zip entries, ≤ 16 GiB decompressed, `manifest.json` ≤ 32 MiB, `journal.json` ≤ 64 MiB, image ≤ 8 MiB, audio ≤ 20 MiB, strokes ≤ 2 MiB; row counts, title ≤ 1,000 and body ≤ 1,000,000 characters. Free space ≥ the backup's size + 10% up front.
+  - Entry names: exactly `manifest.json`, `journal.json`, `images/<uuid>`, `audio/<uuid>`, `drawings/<uuid>`; no `..`, absolute paths, directories or duplicates; every listed file present with matching size and sha256, nothing unlisted.
+  - Strict JSON; unknown format or schema versions refused with a clear message; every id a UUID, every reference resolvable.
+  - Images: JPEG magic, bounded decode; metadata segments or > 2560 px → re-encoded through the image pipeline, keeping the id (#198 c). Audio: the share path's checks (magic bytes, `MediaExtractor`: one AAC track, mono, duration within limits). Strokes: the strict `CMDR` parser; a drawing whose render or strokes are invalid is refused.
+  - Files go to `filesDir/backup-import/` (emptied before every import, deleted at every start), then rename into place inside the commit; one DB transaction; on failure everything rolls back and the temp folder is deleted.
+- **Merge (#187, #194):** import always merges; nothing on the phone is overwritten or deleted. `BackupMerge` (pure) turns phone + backup into the rows to insert and the summary the screen shows. Entry ids already on the phone are skipped; folders match by name key (the Comfort pile maps to the phone's); imported entries keep their thread ids and join a thread with the same id, then threads of one are cleared; drafts are added when their id is new and, for edit drafts, their entry exists and has no draft; media and markers come only when something added uses them.
+- **Key-loss restore (#195):** from the key-loss screen, the same pick → password → checks → summary. On Add the unreadable DB (+ `-wal`, `-shm`) and old key file move to `noBackupFilesDir/unreadable-<timestamp>/` (failure stops before anything is created), the open helper is closed (dropping the cached passphrase) and reopened, which makes a new key, then the commit runs into the empty journal. Then the normal gate.
 
 ## Network (image search only)
 **Parked (DECISIONS.md #109).** In-app image search is undecided (owner leaning no). The app currently declares **no `INTERNET` permission** and `core/network/imagesearch` does not exist; `check<Variant>ManifestHardening` fails the build if `INTERNET` appears. Images from the web come in through the user's own browser and the share sheet (see Share target). The rules below apply only if the owner decides to build it.
@@ -220,7 +222,7 @@ If built, `INTERNET` would be declared because image search needs it. Isolation 
 communis can **receive** ~~one image~~ one image or one audio file (#124) from other apps. Nothing is ever shared out.
 - **Manifest:** `feature/share/ShareReceiverActivity`, `exported="true"`, exactly one intent filter: `ACTION_SEND`, category `DEFAULT`, `mimeType="image/*"` and `mimeType="audio/*"` (#124). No `SEND_MULTIPLE`, `VIEW`, `BROWSABLE` or data schemes. Translucent, no UI, `excludeFromRecents`, `noHistory`. No permissions. `check<Variant>ManifestHardening` fails the build unless the exported set is exactly {launcher `MainActivity`, `ShareReceiverActivity`} and the share filter is exactly that one.
 - **The exported activity does as little as possible:** (1) accept only `ACTION_SEND` with an image type; read `EXTRA_STREAM` with `IntentCompat`, else `ClipData`; accept only `content://` URIs whose authority is not our own package (one pure function, unit-tested); (2) copy the bytes with the bounded copy (50 MB) into `cacheDir/import/<new uuid>` off the main thread; never decode, never touch the database; (3) put the file in the process-scoped `@Singleton` `PendingShareHolder` (holding a new share deletes the previous pending file); (4) start `MainActivity` and finish; (5) on a read error or `SecurityException`: toast "Couldn't read that image", finish.
-- **Gate rule (Phase 5 must keep it):** `MainActivity` ignores every incoming intent extra and data. The pending image is consumed **only inside the app shell**, which is composed only after the startup gate passes (DB open, not key-loss; the Phase 5 lock must sit in front of the shell too, so a locked app never opens an editor with a shared image until unlocked). Under the key-loss screen the pending file is deleted.
+- **Gate rule (Phase 5 must keep it):** `MainActivity` ignores every incoming intent extra and data. The pending image is consumed **only inside the app shell**, which is composed only after the startup gate passes (DB open, not key-loss, then the app lock (#191): a locked app never opens an editor with a shared file until unlocked). Under the key-loss screen the pending file is deleted.
 - **Routing:** if an editor launched "Find on the web" and is still open, the image becomes that editor's cover. Otherwise a new entry opens with the image as its cover.
 - **Audio (#124):** a shared `audio/*` file goes through the same copy and hand-off; the app opens a **new entry** whose body starts with the voice note, after `AppAudioStore` has transcoded it (above). The MIME claim only picks the route; the bytes decide whether it is accepted.
 - **Import:** the editor runs the normal pipeline on the pending file (magic bytes, pixel limit, downscale, EXIF orientation, re-encode, metadata dropped) with `ImageRef.source = DEVICE`, and deletes the pending file on success, failure and discard. The cover is stored on the draft (schema v3) so "Keep writing" keeps it. Cold start deletes leftover files in `cacheDir/import` older than the process start.
@@ -235,7 +237,8 @@ One entry → `PdfDocument` (A4, bundled fonts) → the file the user picked wit
 - Recording **stops and keeps** what it has on `ON_STOP` (app in the background). There is **no foreground service** and no `FOREGROUND_SERVICE*` permission.
 - **Never declare `CAMERA`**: the camera button uses `ACTION_IMAGE_CAPTURE`, which needs no permission unless `CAMERA` is declared (#141).
 - **Camera FileProvider (#141):** `androidx.core.content.FileProvider` (already on the classpath via core-ktx), `exported=false`, `grantUriPermissions=true`, authority `<applicationId>.camera`, paths file `camera_paths.xml` with exactly one `<cache-path path="camera/">`. One `<queries>` entry: `<intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>`, so the Camera option is hidden when nothing handles it. `uses-feature android.hardware.camera required=false`. `check<Variant>ManifestHardening` allows exactly this provider (not exported, grants on, that paths resource), AndroidX Startup's `InitializationProvider` (no data) and this queries entry, and reads the paths file itself; another provider, an exported one, any other path, `CAMERA` or `INTERNET` fails the build.
-- `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `INTERNET`, `CAMERA`, `FOREGROUND_SERVICE*`) fails the build.
+- **`USE_BIOMETRIC`** (#183): install-time (normal), for the app lock's `BiometricPrompt`. Not a runtime permission; nothing is asked.
+- `check<Variant>ManifestHardening` allows exactly `RECORD_AUDIO` + `USE_BIOMETRIC` + AndroidX's signature-level `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; anything else (incl. `INTERNET`, `CAMERA`, `USE_FINGERPRINT`, `FOREGROUND_SERVICE*`) fails the build.
 
 ## Release signing
 - Release keystore generated once on the owner's Mac and kept outside the repo (plus an offline backup: losing it means users can't update the app in place).
@@ -245,6 +248,6 @@ One entry → `PdfDocument` (A4, bundled fonts) → the file the user picked wit
 ## Open questions
 - Entry view accent colour: extracted (Palette API) vs user-chosen vs both.
 - Encrypt image and audio (#123) files at rest (e.g. Jetpack Security is deprecated; would need own AES-GCM streams)?
-- Keystore key bound to user authentication when lock is on?
-- Backup import replace vs merge; minimum backup password rules.
+- ~~Keystore key bound to user authentication when lock is on?~~ → no (#185).
+- ~~Backup import replace vs merge; minimum backup password rules.~~ → merge (#187); ≥ 10 characters (#186).
 - Soft delete / trash.

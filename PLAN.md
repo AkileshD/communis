@@ -27,9 +27,9 @@ A private journal for what you watch, read, hear and experience: movies, episode
 - **Folders:** user-created; an entry can be in several folders.
 - **Comfort pile** (Round 4, #171): a built-in folder that always exists, always first, can't be renamed or deleted.
 - **Search:** full-text search with four filters: date range ("experienced on"), folder, pinned only, has photo. No search history.
-- **Backup:** export a password-encrypted backup file to the phone; import it on any device with the password. A lost password means the backup can't be opened (user accepted this).
+- **Backup:** export a password-encrypted backup file to the phone; import it on any device with the password. A lost password means the backup can't be opened (user accepted this). Import adds what isn't on the phone; nothing is overwritten (DECISIONS.md #187, #194). Drafts are included (#188).
 - **Image search (opt-in) — parked, undecided (owner leaning no; DECISIONS.md #109):** search online for a cover image. Off by default, enabled in Settings; only the query leaves the device. The rest of the app never uses the network.
-- **App lock (optional):** biometric or PIN, off by default.
+- **App lock (optional):** biometric or the phone's PIN/pattern/password, off by default; Lock after Immediately / 1 min / 5 min (DECISIONS.md #183, #184).
 
 ### Moments (DECISIONS.md #121–132; built in four rounds before Phase 5)
 Rules: Home stays exactly as it is; looking-back features live in Archive; per-entry marks fold into one collapsed **Details** row in the editor; no new libraries expected; review with the owner after each round.
@@ -75,7 +75,7 @@ Rules: Home stays exactly as it is; looking-back features live in Archive; per-e
 | R2 | Images (done 2026-12-12; owner's hands-on checks open) | Inline images with a per-image layout (Auto default, 12 per entry, captions), drawing (editable strokes, erase, undo), camera button (no permission), quote card (in-app only); schema v5 |
 | R3 | Looking back (done 2026-12-12) | In Archive: Year in covers, Memories shuffle, Then and now, A letter to later, printable PDF export (on tap only) |
 | R4 | Details row | One collapsed editor row: stamps, linked entries (threads), favourite moment, first time / again, unfinished; Comfort pile folder; entry view meta block and thread section; schema v7 |
-| 5 | Protect | App lock, FLAG_SECURE, encrypted backup export/import with validation; backup includes audio, markers, inline images, drawings, the v7 details columns and the Comfort pile |
+| 5 | Protect (this phase, 2026-12-15) | App lock (the phone's own screen lock, Lock after), FLAG_SECURE + hidden in recents while it is on, encrypted backup v1 (chunked AES-GCM, PBKDF2) export, import with validation that merges, restore from the key-loss screen; backup includes audio, markers, inline images, drawings, drafts, the v7 details columns and the Comfort pile (#183–#198) |
 | 6 | Polish | Design pass, motion, empty states, accessibility, performance, APK size |
 | 7 | Image search (parked, owner leaning no) | ~~Isolated network package, provider integration, settings toggle, browser/share import as extra~~ Parked (#109); browser/share import moved to Phase 4 |
 | 8+ | Extras | In-app images, categories, ~~inline images~~ (→ R2) (each needs a decision first) |
