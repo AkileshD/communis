@@ -7,6 +7,7 @@
 #
 # It refuses unless every release rule holds (CLAUDE.md §5a). Nothing is published without --publish.
 set -euo pipefail
+trap 'echo "release: stopped at line $LINENO (exit $?)" >&2' ERR
 
 # --- Expected values -------------------------------------------------------------------------------
 # The release certificate's SHA-256 (public, not secret; DECISIONS.md #211, README → Verifying). Every
@@ -125,7 +126,10 @@ CERT="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<<"$CERTS")"
 echo "ok: v2 + v3, certificate $CERT"
 
 MANIFEST="$("$APKANALYZER" manifest print "$APK")"
-PERMS="$(grep -o '<uses-permission[^>]*android:name="[^"]*"' <<<"$MANIFEST" | sed 's/.*android:name="\([^"]*\)"/\1/' | sort)"
+# apkanalyzer puts each attribute on its own line: read the manifest as one line for multi-line elements.
+FLAT="$(tr '\n' ' ' <<<"$MANIFEST")"
+PERMS="$( (grep -o '<uses-permission[^>]*android:name="[^"]*"' <<<"$FLAT" || true) | sed 's/.*android:name="\([^"]*\)"/\1/' | sort)"
+[[ -n "$PERMS" ]] || fail "couldn't read any permission from the manifest"
 WANT="$(printf '%s\n' "${ALLOWED_PERMISSIONS[@]}" | sort)"
 [[ "$PERMS" == "$WANT" ]] || fail "permissions differ from the allowlist:"$'\n'"$PERMS"
 grep -q 'android:debuggable="true"' <<<"$MANIFEST" && fail "the APK is debuggable"
