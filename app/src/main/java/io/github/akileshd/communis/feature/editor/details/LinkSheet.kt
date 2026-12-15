@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,17 +23,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.rememberShortDateFormatter
 import io.github.akileshd.communis.core.designsystem.cover.CoverPalettes
@@ -85,16 +85,7 @@ internal fun LinkSheetContent(state: LinkSheetUi, onQueryChange: (String) -> Uni
             state.rows.isEmpty() -> stringResource(R.string.link_no_match)
             else -> null
         }
-        note?.let {
-            Text(
-                it,
-                style = CommunisTheme.type.metaLarge,
-                color = palette.faint,
-                modifier = Modifier
-                    .padding(horizontal = spacing.lg, vertical = spacing.md)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        note?.let { EmptyNote(it, padding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md)) }
         LazyColumn(Modifier.padding(bottom = spacing.lg)) {
             if (state.showsRecent && state.rows.isNotEmpty()) {
                 item("recent") {

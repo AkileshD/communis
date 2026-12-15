@@ -41,20 +41,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,8 +68,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
+import io.github.akileshd.communis.core.designsystem.component.EmptyStateRules
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
-import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
 import io.github.akileshd.communis.core.designsystem.component.PinnedChip
 import io.github.akileshd.communis.core.designsystem.component.RecentCard
 import io.github.akileshd.communis.core.designsystem.component.SectionRow
@@ -88,11 +88,12 @@ fun HomeRoute(
     onOpenEntry: (String) -> Unit,
     onSeeAll: () -> Unit,
     onResumeDraft: (DraftUi) -> Unit,
+    onWrite: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) })
+    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) }, onWrite = onWrite)
 }
 
 /**
@@ -107,6 +108,7 @@ fun HomeScreen(
     onResumeDraft: (DraftUi) -> Unit,
     modifier: Modifier = Modifier,
     onOpenMemory: () -> Unit = {},
+    onWrite: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     val ready = state as? HomeUiState.Ready
@@ -126,7 +128,12 @@ fun HomeScreen(
             when {
                 state is HomeUiState.Error -> Message(stringResource(R.string.dbfail_title), stringResource(R.string.dbfail_body))
                 ready == null -> Unit
-                ready.isEmpty -> Message(stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body))
+                ready.isEmpty -> EmptyNote(
+                    text = stringResource(R.string.home_empty),
+                    action = stringResource(R.string.home_write_first).takeIf { EmptyStateRules.homeOffersWrite(hasEntries = false, hasDraft = ready.draft != null) },
+                    onAction = onWrite,
+                    modifier = Modifier.padding(top = spacing.lg),
+                )
                 else -> {
                     // When a newer entry is added in front, scroll back so the newest is what you
                     // see; but only when it changes: coming back from an entry keeps the card it was

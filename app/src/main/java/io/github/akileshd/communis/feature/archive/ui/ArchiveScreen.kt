@@ -23,13 +23,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.EntryThumbnail
 import io.github.akileshd.communis.core.designsystem.component.PinnedChip
@@ -58,8 +59,8 @@ import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
-import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.core.common.IoDispatcher
+import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.FolderSummary
 import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.domain.model.OnThisDay
@@ -75,13 +76,13 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 
 @Immutable
 data class OnThisDayUi(val entry: EntryCardUi, val ago: OnThisDay.Ago)
@@ -122,8 +123,8 @@ class ArchiveViewModel @Inject constructor(
     deletion: EntryDeletion,
     clock: Clock,
     zone: ZoneId,
-) : ViewModel() {
     @IoDispatcher io: CoroutineDispatcher,
+) : ViewModel() {
     private val letters = combine(entries.observeArrivedLetters(), entries.observeWaitingLetters(), deletion.hidden) { arrived, waiting, hidden ->
         arrived.filterNot { it.id in hidden }.map { LetterUi(images.cardFor(it), it.createdAt.atZone(zone).toLocalDate()) } to waiting
     }
@@ -150,9 +151,9 @@ class ArchiveViewModel @Inject constructor(
         )
     }
         .combine(letters) { ready, (arrived, waiting) -> ready.copy(arrived = arrived, waiting = waiting) as ArchiveUiState }
-        .catch { emit(ArchiveUiState.Error) }
         // On this day, Memories and Then and now walk the whole journal: not on the main thread (Phase 6, A5).
         .flowOn(io)
+        .catch { emit(ArchiveUiState.Error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ArchiveUiState.Loading)
 
     suspend fun createFolder(name: String): FolderNameError? = folders.create(name).toError()
@@ -223,7 +224,7 @@ fun ArchiveScreen(
                 }
                 SectionRow(stringResource(R.string.home_pinned))
                 if (state.pinned.isEmpty()) {
-                    Note(stringResource(R.string.archive_pinned_empty))
+                    EmptyNote(stringResource(R.string.archive_pinned_empty))
                 } else {
                     // A new pin goes first; show it instead of keeping the old scroll anchor. Only when
                     // it changes: coming back from an entry keeps the row where it was (#179).
@@ -249,7 +250,7 @@ fun ArchiveScreen(
 
                 SectionRow(stringResource(R.string.archive_folders)) { SectionLink(stringResource(R.string.folders_new), onNewFolder) }
                 if (state.folders.isEmpty()) {
-                    Note(stringResource(R.string.archive_folders_empty))
+                    EmptyNote(stringResource(R.string.archive_folders_empty))
                 } else {
                     state.folders.forEach { folder -> FolderRow(folder, onClick = { onOpenFolder(folder.id) }) }
                 }
@@ -283,13 +284,11 @@ fun ArchiveScreen(
 private fun Letters(waiting: WaitingLetters, onWrite: () -> Unit) {
     SectionRow(stringResource(R.string.letters)) { SectionLink(stringResource(R.string.letter_write), onWrite) }
     val next = waiting.next
-    Note(
-        if (waiting.count == 0 || next == null) {
-            stringResource(R.string.letters_empty)
-        } else {
-            pluralStringResource(R.plurals.letters_waiting, waiting.count, waiting.count, rememberDateFormatter().format(next))
-        },
-    )
+    if (waiting.count == 0 || next == null) {
+        EmptyNote(stringResource(R.string.letters_empty))
+    } else {
+        Note(pluralStringResource(R.plurals.letters_waiting, waiting.count, waiting.count, rememberDateFormatter().format(next)))
+    }
 }
 
 @Composable
@@ -416,6 +415,16 @@ private fun ArchiveScreenDarkPreview() {
 @Composable
 private fun ArchiveScreenEmptyPreview() {
     CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) {
+            ArchiveScreen(ArchiveUiState.Ready(emptyList(), emptyList(), emptyList()), {}, {}, {})
+        }
+    }
+}
+
+@Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ArchiveScreenEmptyDarkPreview() {
+    CommunisTheme(darkTheme = true) {
         Surface(color = CommunisTheme.palette.background) {
             ArchiveScreen(ArchiveUiState.Ready(emptyList(), emptyList(), emptyList()), {}, {}, {})
         }

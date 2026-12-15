@@ -18,9 +18,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +34,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
@@ -41,17 +42,17 @@ import io.github.akileshd.communis.core.designsystem.component.GridCard
 import io.github.akileshd.communis.core.designsystem.component.previewCards
 import io.github.akileshd.communis.core.storage.ImageStore
 import io.github.akileshd.communis.core.storage.cardFor
-import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.core.common.IoDispatcher
+import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 
 @Immutable
 data class AllEntriesUiState(val loading: Boolean, val entries: List<EntryCardUi>)
@@ -62,14 +63,14 @@ class AllEntriesViewModel @Inject constructor(
     entries: EntryRepository,
     images: ImageStore,
     deletion: EntryDeletion,
-) : ViewModel() {
     @IoDispatcher io: CoroutineDispatcher,
+) : ViewModel() {
     val uiState: StateFlow<AllEntriesUiState> = combine(entries.observeEntries(EntrySort.EXPERIENCED_ON), deletion.hidden) { list, hidden ->
         AllEntriesUiState(loading = false, entries = list.filterNot { it.id in hidden }.map(images::cardFor))
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllEntriesUiState(true, emptyList()))
         // Every entry becomes a card (word counts included): not on the main thread (Phase 6, A5).
         .flowOn(io)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AllEntriesUiState(true, emptyList()))
 }
 
 @Composable
@@ -111,6 +112,9 @@ fun AllEntriesScreen(
                 .padding(horizontal = spacing.gutter, vertical = spacing.sm)
                 .semantics { heading() },
         )
+        if (!state.loading && state.entries.isEmpty()) {
+            EmptyNote(stringResource(R.string.home_empty), Modifier.padding(top = spacing.md))
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(CommunisTheme.sizes.gridCardMinWidth),
             contentPadding = PaddingValues(start = spacing.gutter, end = spacing.gutter, top = spacing.md, bottom = spacing.xxl),
@@ -138,5 +142,21 @@ private fun AllEntriesPreview() {
 private fun AllEntriesDarkPreview() {
     CommunisTheme(darkTheme = true) {
         Surface(color = CommunisTheme.palette.background) { AllEntriesScreen(AllEntriesUiState(false, previewCards()), {}, {}) }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 400)
+@Composable
+private fun AllEntriesEmptyPreview() {
+    CommunisTheme(darkTheme = false) {
+        Surface(color = CommunisTheme.palette.background) { AllEntriesScreen(AllEntriesUiState(false, emptyList()), {}, {}) }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 400, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AllEntriesEmptyDarkPreview() {
+    CommunisTheme(darkTheme = true) {
+        Surface(color = CommunisTheme.palette.background) { AllEntriesScreen(AllEntriesUiState(false, emptyList()), {}, {}) }
     }
 }

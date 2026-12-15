@@ -13,7 +13,6 @@
     <!-- Placeholder screen titles (shells until their phase) -->
     <string name="screen_archive">Archive</string>
     <string name="screen_profile">Profile</string>
-    <string name="screen_placeholder">Nothing here yet.</string>
 
     <!-- Home -->
     <string name="home_recent">Recent</string>
@@ -38,8 +37,9 @@
     <string name="ago_minutes">%1$dm ago</string>
     <string name="ago_hours">%1$dh ago</string>
     <string name="ago_days">%1$dd ago</string>
-    <string name="home_empty_title">Nothing written yet</string>
-    <string name="home_empty_body">Tap + to write about something you watched, read, heard or lived.</string>
+    <!-- Empty states (DECISIONS.md #213): one calm line, at most one action. -->
+    <string name="home_empty">Nothing written yet.</string>
+    <string name="home_write_first">Write your first entry</string>
 
     <!-- Entries -->
     <string name="entry_untitled">Untitled</string>
@@ -127,7 +127,7 @@
     <string name="folder_delete_title">Delete %1$s?</string>
     <string name="folder_delete_body">The folder goes; its entries stay in your journal.</string>
     <string name="folder_delete_confirm">Delete</string>
-    <string name="folder_empty">Nothing here yet. Long-press an entry and choose Add to folder.</string>
+    <string name="folder_empty">Long-press any entry to add it here.</string>
     <string name="folder_missing">This folder no longer exists.</string>
     <string name="archive_pinned_empty">Pin an entry to keep it here.</string>
     <string name="archive_folders">Folders</string>
@@ -149,7 +149,7 @@
     <string name="search_loading">Searching…</string>
     <string name="search_invalid_range">The start date is after the end date.</string>
     <string name="search_error">Couldn\'t search right now.</string>
-    <string name="search_nothing">Nothing matches</string>
+    <string name="search_nothing">Nothing matches.</string>
     <string name="search_clear_filters">Clear filters</string>
     <string name="search_filter_date">Date</string>
     <string name="search_filter_folder">Folder</string>
@@ -438,14 +438,14 @@
     <string name="year_cover_a11y">%1$s, %2$s</string>
     <string name="memory_shuffle">Shuffle a memory</string>
     <string name="memory_another">Another</string>
-    <string name="memory_empty">Nothing is old enough yet. Come back in a month.</string>
+    <string name="memory_empty">Nothing is old enough to look back on yet.</string>
     <string name="then_and_now">Then and now</string>
     <string name="then_and_now_empty">Nothing to compare yet.</string>
     <string name="then_and_now_folder">In %1$s</string>
     <string name="then_label">Then</string>
     <string name="now_label">Now</string>
     <string name="letters">Letters</string>
-    <string name="letters_empty">Write something for a later you. It stays out of the way until its date.</string>
+    <string name="letters_empty">Write something for a later you.</string>
     <plurals name="letters_waiting">
         <item quantity="one">%1$d letter waiting. It opens on %2$s.</item>
         <item quantity="other">%1$d letters waiting. The next one opens on %2$s.</item>
@@ -513,7 +513,7 @@
     <string name="link_sheet_title">Link to an entry</string>
     <string name="link_search_hint">Search titles</string>
     <string name="link_recent">Recent</string>
-    <string name="link_empty">No other entries yet</string>
-    <string name="link_no_match">No titles match</string>
+    <string name="link_empty">No other entries yet.</string>
+    <string name="link_no_match">No titles match.</string>
     <string name="entry_moment">Favourite moment %1$s</string>
 </resources>

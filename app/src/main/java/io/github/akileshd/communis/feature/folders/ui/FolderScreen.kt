@@ -22,13 +22,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,6 +44,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.CommunisMenu
 import io.github.akileshd.communis.core.designsystem.component.CommunisMenuItem
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
@@ -213,7 +214,7 @@ fun FolderScreen(
                         .semantics { heading() },
                 )
                 if (state.entries.isEmpty()) {
-                    Note(stringResource(R.string.folder_empty))
+                    EmptyNote(stringResource(R.string.folder_empty))
                 } else {
                     // Long press inside a folder also offers "Remove from <folder>".
                     CompositionLocalProvider(LocalFolderContext provides state.id) {

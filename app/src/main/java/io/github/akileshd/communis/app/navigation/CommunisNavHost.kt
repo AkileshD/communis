@@ -62,6 +62,7 @@ fun CommunisNavHost(
                         onOpenEntry = openEntry,
                         onSeeAll = { navController.navigate(AllEntriesRoute) },
                         onResumeDraft = { draft -> navController.navigate(EditorRoute(entryId = draft.entryId, draftId = draft.id)) },
+                        onWrite = { navController.navigate(EditorRoute()) },
                     )
                 }
             }

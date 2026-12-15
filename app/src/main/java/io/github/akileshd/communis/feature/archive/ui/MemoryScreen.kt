@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,9 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.openEntry
@@ -149,7 +151,7 @@ fun MemoryScreen(state: MemoryUiState, onBack: () -> Unit, onOpenEntry: (String)
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (!state.loading && state.memory == null) {
-                Text(stringResource(R.string.memory_empty), style = CommunisTheme.typography.bodyMedium, color = CommunisTheme.palette.muted, modifier = Modifier.padding(top = spacing.lg))
+                EmptyNote(stringResource(R.string.memory_empty), Modifier.fillMaxWidth(), padding = PaddingValues(top = spacing.lg))
             }
             // A quiet crossfade from one memory to the next; a plain switch with animations off.
             val fade = if (rememberReducedMotion()) 0 else CommunisTheme.motion.short

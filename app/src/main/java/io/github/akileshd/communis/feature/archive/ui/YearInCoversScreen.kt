@@ -21,10 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +42,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.SectionLabel
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
@@ -131,12 +132,7 @@ fun YearInCoversScreen(state: YearUiState, onBack: () -> Unit, onOpenEntry: (Str
         BackRow(onBack)
         state.year?.let { YearHeader(it, state.earlier, state.later, onYear) }
         if (!state.loading && state.year == null) {
-            Text(
-                stringResource(R.string.year_empty),
-                style = CommunisTheme.typography.bodyMedium,
-                color = CommunisTheme.palette.muted,
-                modifier = Modifier.padding(horizontal = spacing.gutter, vertical = spacing.sm),
-            )
+            EmptyNote(stringResource(R.string.year_empty))
         }
         val months = rememberMonthFormatter()
         val grid = rememberLazyGridState()

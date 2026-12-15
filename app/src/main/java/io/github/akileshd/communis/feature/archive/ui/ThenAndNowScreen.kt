@@ -15,9 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +33,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
 import io.github.akileshd.communis.core.designsystem.component.EntryCardUi
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.openEntry
@@ -121,7 +122,7 @@ fun ThenAndNowScreen(state: ThenAndNowUiState, onBack: () -> Unit, onOpenEntry: 
                 )
             }
             if (!state.loading && state.pairs.isEmpty()) {
-                item(key = "empty") { Text(stringResource(R.string.then_and_now_empty), style = CommunisTheme.typography.bodyMedium, color = CommunisTheme.palette.muted) }
+                item(key = "empty") { EmptyNote(stringResource(R.string.then_and_now_empty), padding = PaddingValues()) }
             }
             items(state.pairs, key = { it.then.entry.id + it.now.entry.id }) { pair -> PairBlock(pair, stacked, onOpenEntry) }
         }

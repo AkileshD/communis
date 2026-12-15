@@ -37,14 +37,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -73,6 +73,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.EmptyNote
+import io.github.akileshd.communis.core.designsystem.component.EmptyStateRules
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
 import io.github.akileshd.communis.core.designsystem.component.openEntry
 import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
@@ -155,7 +157,7 @@ fun SearchScreen(
             onClearFilters = onClearFilters,
         )
         when (val content = state.content) {
-            SearchContent.Idle -> Note(stringResource(R.string.search_idle))
+            SearchContent.Idle -> EmptyNote(stringResource(R.string.search_idle), padding = PaddingValues(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.md))
             SearchContent.Loading -> Note(stringResource(R.string.search_loading))
             SearchContent.InvalidRange -> Note(stringResource(R.string.search_invalid_range))
             SearchContent.Error -> Note(stringResource(R.string.search_error))
@@ -463,25 +465,15 @@ private fun Note(text: String) {
     )
 }
 
+/** No results (#213): one line, plus Clear filters only when a filter is on ([EmptyStateRules]). */
 @Composable
 private fun NothingMatches(filtersOn: Boolean, onClearFilters: () -> Unit) {
-    val spacing = CommunisTheme.spacing
-    Column(Modifier.padding(horizontal = spacing.gutter, vertical = spacing.lg)) {
-        Text(
-            stringResource(R.string.search_nothing),
-            style = CommunisTheme.type.cardTitle,
-            color = CommunisTheme.palette.ink,
-            modifier = Modifier.semantics {
-                heading()
-                liveRegion = LiveRegionMode.Polite
-            },
-        )
-        if (filtersOn) {
-            TextButton(onClick = onClearFilters) {
-                Text(stringResource(R.string.search_clear_filters), style = CommunisTheme.type.link, color = CommunisTheme.palette.accentText)
-            }
-        }
-    }
+    EmptyNote(
+        text = stringResource(R.string.search_nothing),
+        action = stringResource(R.string.search_clear_filters).takeIf { EmptyStateRules.searchOffersClearFilters(noResults = true, filtersOn = filtersOn) },
+        onAction = onClearFilters,
+        padding = PaddingValues(horizontal = CommunisTheme.spacing.gutter, vertical = CommunisTheme.spacing.md),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
