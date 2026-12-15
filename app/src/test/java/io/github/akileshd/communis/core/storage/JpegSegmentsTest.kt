@@ -15,8 +15,23 @@ class JpegSegmentsTest {
 
     @Test fun jfifAndTablesAreClean() = assertEquals(false, scan(soi, seg(0xE0, 14), seg(0xDB, 65), seg(0xC0, 15), seg(0xC4, 30), sos))
 
-    @Test fun exifXmpIccAndCommentsAreMetadata() {
+    @Test fun exifXmpAndCommentsAreMetadata() {
         for (m in listOf(0xE1, 0xE2, 0xED, 0xEF, 0xFE)) assertEquals("marker $m", true, scan(soi, seg(0xE0, 14), seg(m, 40), sos))
+    }
+
+    private fun icc(payload: Int, id: String = "ICC_PROFILE\u0000"): ByteArray {
+        val idBytes = id.toByteArray(Charsets.US_ASCII)
+        val body = idBytes + ByteArray(payload - idBytes.size)
+        return byteArrayOf(0xFF.toByte(), 0xE2.toByte(), ((payload + 2) shr 8).toByte(), (payload + 2).toByte()) + body
+    }
+
+    /** What Android's own encoder writes: JFIF, an sRGB ICC profile, tables. */
+    @Test fun anIccColourProfileIsNotMetadata() = assertEquals(false, scan(soi, seg(0xE0, 14), icc(470), seg(0xDB, 65), sos))
+
+    @Test fun otherApp2SegmentsAreMetadata() {
+        assertEquals(true, scan(soi, icc(470, "MPF\u0000xxxxxxxx"), sos))
+        assertEquals(true, scan(soi, icc(470), seg(0xE1, 30), sos))
+        assertEquals(true, scan(soi, seg(0xE2, 4), sos))
     }
 
     @Test fun fillBytesAreSkipped() = assertEquals(true, scan(soi, byteArrayOf(0xFF.toByte()), seg(0xE1, 4), sos))
