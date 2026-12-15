@@ -26,3 +26,6 @@ dist/
 *.aab
 *.idsig
 mapping*.txt
+
+# Owner-only signing notes (password, fingerprint): never commit
+info/
