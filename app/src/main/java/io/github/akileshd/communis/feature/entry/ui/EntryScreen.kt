@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,6 +78,7 @@ import io.github.akileshd.communis.core.designsystem.cover.DefaultCover
 import io.github.akileshd.communis.core.designsystem.component.CommunisMenu
 import io.github.akileshd.communis.core.designsystem.component.CommunisMenuItem
 import io.github.akileshd.communis.core.designsystem.component.LightStatusBarIcons
+import io.github.akileshd.communis.core.designsystem.component.StatusBarRule
 import io.github.akileshd.communis.core.designsystem.component.LocalEntryActions
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
@@ -112,7 +119,6 @@ fun EntryRoute(
         voice.setBodyVoiceIds(ready?.blocks.orEmpty().filterIsInstance<Markdown.Block.Voice>().map { it.audioId }.distinct())
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.onBackground() }
-    LightStatusBarIcons()
     val actions = LocalEntryActions.current
     EntryScreen(
         state = state,
@@ -154,6 +160,16 @@ fun EntryScreen(
     onOpenEntry: (String) -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
+    val scroll = rememberScrollState()
+    var heroPx by remember { mutableIntStateOf(0) }
+    // Status bar icons follow what is under them (#180): light on the field, the theme's on the page.
+    val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val dark = CommunisTheme.palette.isDark
+    val ready = state is EntryUiState.Ready
+    val lightIcons by remember(statusBarPx, dark, ready) {
+        derivedStateOf { StatusBarRule.iconsLight(if (ready) heroPx - scroll.value else 0, statusBarPx, dark) }
+    }
+    LightStatusBarIcons(lightIcons)
     Box(modifier.fillMaxSize()) {
         when (state) {
             EntryUiState.Loading -> Unit
@@ -164,13 +180,12 @@ fun EntryScreen(
                 modifier = Modifier.statusBarsPadding().padding(top = spacing.xxl * 2, start = spacing.lg),
             )
             is EntryUiState.Ready -> {
-                val scroll = rememberScrollState()
                 Column(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(scroll),
                 ) {
-                    Hero(state, scroll)
+                    Hero(state, scroll, Modifier.onSizeChanged { heroPx = it.height })
                     Body(state, voice, voiceActions, onOpenEntry)
                 }
             }
@@ -184,7 +199,7 @@ fun EntryScreen(
  * image shrinks, fades and drifts at half speed until the hero has gone, so the text takes over (#178).
  */
 @Composable
-private fun Hero(state: EntryUiState.Ready, scroll: ScrollState) {
+private fun Hero(state: EntryUiState.Ready, scroll: ScrollState, modifier: Modifier = Modifier) {
     val sizes = CommunisTheme.sizes
     val motion = CommunisTheme.motion
     val fieldAlpha = remember { Animatable(0f) }
@@ -193,7 +208,7 @@ private fun Hero(state: EntryUiState.Ready, scroll: ScrollState) {
     LaunchedEffect(Unit) { highlightAlpha.animateTo(1f, tween(motion.fieldFade, delayMillis = motion.highlightDelay)) }
     val field = state.field
     BoxWithConstraints(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = if (state.highlight != null) sizes.heroWithHighlight else sizes.heroPlain)
             .drawBehind { drawRect(field.color.copy(alpha = fieldAlpha.value)) },
