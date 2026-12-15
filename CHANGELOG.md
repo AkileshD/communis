@@ -4,7 +4,7 @@ What changed in each version of communis, written for the people who use it. The
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Each section is also the app's own What's new.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-15
 
 The first public version.
 
