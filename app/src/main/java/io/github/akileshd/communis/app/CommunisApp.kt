@@ -49,6 +49,7 @@ import io.github.akileshd.communis.feature.lock.ui.LockRoute
 import io.github.akileshd.communis.feature.lock.ui.LockViewModel
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 import io.github.akileshd.communis.feature.share.IncomingShareViewModel
+import io.github.akileshd.communis.feature.updates.ui.UpdateTrigger
 
 /**
  * Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be
@@ -134,6 +135,7 @@ private fun AppShell(
         }
     }
 
+    UpdateTrigger()
     Scaffold(
         modifier = modifier,
         // Above the bottom bar on tabs; above the gesture bar elsewhere.

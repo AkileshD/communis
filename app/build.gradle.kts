@@ -508,8 +508,133 @@ val checkDependencyPins = tasks.register<CheckDependencyPinsTask>("checkDependen
     )
 }
 
+/**
+ * The app's bundled What's new (DECISIONS.md #208) and licence list (#209), from CHANGELOG.md and
+ * third_party/licences.json. What's new is this version's `## [x.y.z]` section in the Markdown subset the app
+ * renders: `### Heading` becomes a bold line, `[text](url)` becomes its text. A release build fails without the section;
+ * debug builds get an empty What's new.
+ */
+abstract class GenerateAboutAssetsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licences: RegularFileProperty
+
+    @get:Input
+    abstract val versionName: Property<String>
+
+    @get:Input
+    abstract val requireSection: Property<Boolean>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val version = versionName.get()
+        val lines = changelog.get().asFile.readLines()
+        val start = lines.indexOfFirst { it.startsWith("## [$version]") }
+        val section = if (!requireSection.get()) {
+            // Debug builds bundle no What's new, so the sheet never shows while developing (#208).
+            emptyList()
+        } else if (start < 0) {
+            if (requireSection.get()) {
+                throw GradleException("CHANGELOG.md has no '## [$version]' section: every release has one, written for users (CLAUDE.md §5a)")
+            }
+            emptyList()
+        } else {
+            lines.drop(start + 1).takeWhile { !it.startsWith("## ") }
+        }
+        val link = Regex("""\[([^\]]+)]\([^)]*\)""")
+        val text = section
+            .map { line -> if (line.startsWith("### ")) "**${line.removePrefix("### ").trim()}**" else line }
+            .map { line -> line.replace(link) { it.groupValues[1] } }
+            .joinToString("\n")
+            .trim()
+        if (requireSection.get() && text.isEmpty()) throw GradleException("CHANGELOG.md's '## [$version]' section is empty")
+        val dir = outputDir.get().asFile
+        dir.mkdirs()
+        dir.resolve("whatsnew.md").writeText(if (text.isEmpty()) "" else text + "\n")
+        licences.get().asFile.copyTo(dir.resolve("licences.json"), overwrite = true)
+    }
+}
+
+/**
+ * third_party/licences.json covers every module on the release runtime classpath, every entry (fonts aside) covers
+ * something, every link is https, and third_party/THIRD_PARTY.md names every entry (DECISIONS.md #209).
+ */
+abstract class CheckThirdPartyNoticesTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licences: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val notice: RegularFileProperty
+
+    @get:Input
+    abstract val modules: SetProperty<String>
+
+    @TaskAction
+    fun run() {
+        @Suppress("UNCHECKED_CAST")
+        val entries = groovy.json.JsonSlurper().parse(licences.get().asFile) as List<Map<String, Any?>>
+        val notice = notice.get().asFile.readText()
+        val problems = mutableListOf<String>()
+        fun covers(pattern: String, module: String): Boolean {
+            val (group, name) = module.split(":", limit = 2)
+            return when {
+                ":" in pattern -> {
+                    val (pg, pm) = pattern.split(":", limit = 2)
+                    pg == group && Regex("^" + Regex.escape(pm).replace("*", "\\E.*\\Q") + "$").matches(name)
+                }
+                pattern.endsWith(".*") -> group == pattern.removeSuffix(".*") || group.startsWith(pattern.removeSuffix("*"))
+                else -> group == pattern
+            }
+        }
+        val patterns = entries.associate { e ->
+            val name = e["name"] as? String ?: ""
+            if (name.isBlank()) problems += "an entry has no name"
+            if ((e["licence"] as? String).isNullOrBlank()) problems += "'$name' has no licence"
+            if ((e["url"] as? String)?.startsWith("https://") != true) problems += "'$name' needs an https link"
+            if (name.isNotBlank() && name !in notice) problems += "third_party/THIRD_PARTY.md doesn't name '$name'"
+            @Suppress("UNCHECKED_CAST")
+            name to ((e["covers"] as? List<String>) ?: emptyList())
+        }
+        val all = modules.get()
+        all.filter { m -> patterns.values.none { ps -> ps.any { covers(it, m) } } }
+            .forEach { problems += "$it is in the release app but no licences.json entry covers it" }
+        patterns.filter { (_, ps) -> ps.isNotEmpty() && all.none { m -> ps.any { covers(it, m) } } }
+            .forEach { (name, _) -> problems += "'$name' covers nothing on the release classpath any more" }
+        if (problems.isNotEmpty()) throw GradleException("Open-source notices (third_party/):\n" + problems.joinToString("\n"))
+    }
+}
+
+val checkThirdPartyNotices = tasks.register<CheckThirdPartyNoticesTask>("checkThirdPartyNotices") {
+    group = "verification"
+    description = "third_party/licences.json covers the release runtime classpath (DECISIONS.md #209)."
+    licences.set(rootProject.layout.projectDirectory.file("third_party/licences.json"))
+    notice.set(rootProject.layout.projectDirectory.file("third_party/THIRD_PARTY.md"))
+    modules.set(
+        configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }.map { root ->
+            val seen = mutableSetOf<org.gradle.api.artifacts.result.ResolvedComponentResult>()
+            val out = sortedSetOf<String>()
+            fun walk(c: org.gradle.api.artifacts.result.ResolvedComponentResult) {
+                if (!seen.add(c)) return
+                (c.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.let { out += "${it.group}:${it.module}" }
+                c.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>().forEach { walk(it.selected) }
+            }
+            walk(root)
+            out
+        },
+    )
+}
+
 tasks.named("preBuild") { dependsOn(checkVersion, checkSourceRules, checkDependencyPins) }
-tasks.named("check") { dependsOn(checkVersion, checkSourceRules, checkDependencyPins) }
+tasks.named("check") { dependsOn(checkVersion, checkSourceRules, checkDependencyPins, checkThirdPartyNotices) }
 
 androidComponents {
     onVariants { variant ->
@@ -537,7 +662,17 @@ androidComponents {
             cameraPaths.from(fileTree("src") { include("*/res/**/camera_paths.xml") })
             networkSecurityConfigs.from(fileTree("src") { include("*/res/**/network_security_config.xml") })
         }
-        tasks.matching { it.name == "assemble$cap" }.configureEach { dependsOn(verify) }
+        val aboutAssets = tasks.register<GenerateAboutAssetsTask>("generate${cap}AboutAssets") {
+            changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+            licences.set(rootProject.layout.projectDirectory.file("third_party/licences.json"))
+            versionName.set(communisVersionName)
+            requireSection.set(variant.buildType == "release")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(aboutAssets, GenerateAboutAssetsTask::outputDir)
+        tasks.matching { it.name == "assemble$cap" }.configureEach {
+            dependsOn(verify)
+            if (variant.buildType == "release") dependsOn(checkThirdPartyNotices)
+        }
         tasks.named("check") { dependsOn(verify) }
     }
 }

@@ -50,15 +50,24 @@ import io.github.akileshd.communis.feature.lock.ui.rememberUnlockPrompt
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.SectionLabel
+import io.github.akileshd.communis.feature.updates.domain.UpdateStatus
+import io.github.akileshd.communis.feature.updates.ui.UpdateSettingsUi
+import io.github.akileshd.communis.feature.updates.ui.UpdateSettingsViewModel
+import io.github.akileshd.communis.feature.updates.ui.openInBrowser
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
 @Composable
 fun ProfileRoute(
     modifier: Modifier = Modifier,
     onBackUp: () -> Unit = {},
     onRestore: () -> Unit = {},
+    onAbout: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    updatesViewModel: UpdateSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updates by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingLock by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val prompt = rememberUnlockPrompt { success ->
@@ -79,6 +88,11 @@ fun ProfileRoute(
         onLockAfterChange = viewModel::setLockAfter,
         onBackUp = onBackUp,
         onRestore = onRestore,
+        updates = updates,
+        onDailyCheckChange = updatesViewModel::setDailyCheck,
+        onCheckNow = updatesViewModel::checkNow,
+        onReleasesPage = { openInBrowser(context) },
+        onAbout = onAbout,
         debugRows = viewModel.debugRows.map { row -> row.label to { context.startActivity(row.intent(context)) } },
         modifier = modifier,
     )
@@ -94,6 +108,11 @@ fun ProfileScreen(
     onLockAfterChange: (LockAfter) -> Unit = {},
     onBackUp: () -> Unit = {},
     onRestore: () -> Unit = {},
+    updates: UpdateSettingsUi = UpdateSettingsUi(),
+    onDailyCheckChange: (Boolean) -> Unit = {},
+    onCheckNow: () -> Unit = {},
+    onReleasesPage: () -> Unit = {},
+    onAbout: () -> Unit = {},
     debugRows: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val spacing = CommunisTheme.spacing
@@ -156,6 +175,10 @@ fun ProfileScreen(
                 style = CommunisTheme.type.meta,
                 color = palette.faint,
             )
+            UpdatesSection(updates, onDailyCheckChange, onCheckNow, onReleasesPage)
+            Section(stringResource(R.string.settings_section_about))
+            LinkRow(stringResource(R.string.settings_about), onAbout)
+            HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
         }
         debugRows.forEach { (label, open) ->
             Row(
@@ -181,6 +204,59 @@ fun ProfileScreen(
             onDismiss = { choosingLockAfter = false },
         )
     }
+}
+
+/** Settings → Updates (DECISIONS.md #208, DESIGN.md → Phase 6). */
+@Composable
+private fun UpdatesSection(updates: UpdateSettingsUi, onDailyCheckChange: (Boolean) -> Unit, onCheckNow: () -> Unit, onReleasesPage: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val spacing = CommunisTheme.spacing
+    val divider = @Composable { HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline) }
+    Section(stringResource(R.string.settings_section_updates))
+    SwitchRow(
+        title = stringResource(R.string.settings_update_daily),
+        hint = stringResource(R.string.settings_update_daily_hint),
+        checked = updates.dailyCheck,
+        onChange = onDailyCheckChange,
+    )
+    divider()
+    if (updates.checking) {
+        ValueRow(stringResource(R.string.settings_check_now), stringResource(R.string.settings_checking), onClick = {})
+    } else {
+        LinkRow(stringResource(R.string.settings_check_now), onCheckNow)
+    }
+    divider()
+    Spacer(Modifier.height(spacing.sm))
+    if (updates.checkNowFailed) {
+        Text(
+            stringResource(R.string.settings_check_failed),
+            style = CommunisTheme.type.metaLarge,
+            color = palette.muted,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else {
+        val dates = rememberDateFormatter()
+        val v = updates.version
+        Text(
+            when (val status = updates.status) {
+                UpdateStatus.NeverChecked -> stringResource(R.string.settings_version, v)
+                UpdateStatus.UpToDate -> stringResource(R.string.settings_version_up_to_date, v)
+                is UpdateStatus.Available -> stringResource(R.string.settings_version_available, v, status.version.toString())
+                is UpdateStatus.LastChecked -> stringResource(
+                    R.string.settings_version_last_checked,
+                    v,
+                    dates.format(Instant.ofEpochMilli(status.atMillis).atZone(ZoneId.systemDefault())),
+                )
+            },
+            style = CommunisTheme.type.meta,
+            color = palette.faint,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    Spacer(Modifier.height(spacing.sm))
+    divider()
+    LinkRow(stringResource(R.string.settings_releases_page), onReleasesPage)
+    divider()
 }
 
 private fun LockAfter.label(): Int = when (this) {
@@ -220,7 +296,7 @@ private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
 
 /** A folder-style row: the name and an Arrow at the end (DESIGN.md → Phase 5 → Settings). */
 @Composable
-private fun LinkRow(title: String, onClick: () -> Unit) {
+internal fun LinkRow(title: String, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val spacing = CommunisTheme.spacing
     Row(
@@ -303,7 +379,7 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
 @Composable
 private fun ProfileScreenPreview() {
     CommunisTheme(darkTheme = false) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE, lastBackupAtMillis = 1_797_000_000_000L), {}) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE, lastBackupAtMillis = 1_797_000_000_000L), {}, updates = UpdateSettingsUi(loaded = true, dailyCheck = true, version = "1.0.0", status = UpdateStatus.UpToDate)) }
     }
 }
 
@@ -311,6 +387,6 @@ private fun ProfileScreenPreview() {
 @Composable
 private fun ProfileScreenDarkLargePreview() {
     CommunisTheme(darkTheme = true) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, voiceNotesEnabled = false, hasScreenLock = false), {}) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, voiceNotesEnabled = false, hasScreenLock = false), {}, updates = UpdateSettingsUi(loaded = true, version = "1.0.0", checkNowFailed = true)) }
     }
 }

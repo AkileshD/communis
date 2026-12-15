@@ -82,6 +82,10 @@ import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.motion.CoverSection
 import io.github.akileshd.communis.core.designsystem.motion.pressScale
 import java.time.Instant
+import io.github.akileshd.communis.feature.updates.ui.openInBrowser
+import io.github.akileshd.communis.feature.updates.ui.UpdateSheetsViewModel
+import io.github.akileshd.communis.feature.updates.ui.UpdateSheet
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun HomeRoute(
@@ -91,9 +95,28 @@ fun HomeRoute(
     onWrite: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    updateSheets: UpdateSheetsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) }, onWrite = onWrite)
+    // At most one update sheet a session, on Home only, over an unchanged layout (#207, #208).
+    val ready = state as? HomeUiState.Ready
+    LaunchedEffect(ready?.isEmpty) { ready?.let { updateSheets.onHomeContent(hasAnyEntry = !it.isEmpty) } }
+    val sheet by updateSheets.sheet.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    sheet?.let {
+        UpdateSheet(
+            sheet = it,
+            onWhatsNewDone = updateSheets::onWhatsNewDone,
+            onCheckDaily = updateSheets::onCheckDaily,
+            onNotNow = updateSheets::onNotNow,
+            onGetIt = { version ->
+                openInBrowser(context)
+                updateSheets.onPromptClosed(version, dismissed = false)
+            },
+            onLater = { version -> updateSheets.onPromptClosed(version, dismissed = true) },
+        )
+    }
 }
 
 /**

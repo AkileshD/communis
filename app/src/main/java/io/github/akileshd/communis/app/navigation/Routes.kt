@@ -57,3 +57,11 @@ data object BackupRoute
 /** Settings → Restore from a backup (#194). */
 @Serializable
 data object RestoreRoute
+
+/** Settings → About communis (#209). */
+@Serializable
+data object AboutRoute
+
+/** About → Open-source licences (#209). */
+@Serializable
+data object LicencesRoute

@@ -1,0 +1,21 @@
+[
+  { "name": "AndroidX (Jetpack, Compose, Room, DataStore and others)", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["androidx.*"] },
+  { "name": "Compose Multiplatform and JetBrains AndroidX libraries", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains.compose.*", "org.jetbrains.androidx.*"] },
+  { "name": "Kotlin standard library", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains.kotlin:kotlin-stdlib"] },
+  { "name": "kotlinx.coroutines", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains.kotlinx:kotlinx-coroutines-*"] },
+  { "name": "kotlinx.serialization", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains.kotlinx:kotlinx-serialization-*"] },
+  { "name": "kotlinx atomicfu", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains.kotlinx:atomicfu*"] },
+  { "name": "JetBrains Java Annotations", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jetbrains:annotations"] },
+  { "name": "Dagger and Hilt", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["com.google.dagger"] },
+  { "name": "Guava ListenableFuture", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["com.google.guava:listenablefuture"] },
+  { "name": "Accompanist Drawable Painter", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["com.google.accompanist:accompanist-drawablepainter"] },
+  { "name": "JSR-305 annotations", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["com.google.code.findbugs:jsr305"] },
+  { "name": "javax.inject", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["javax.inject:javax.inject"] },
+  { "name": "Jakarta Dependency Injection", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["jakarta.inject:jakarta.inject-api"] },
+  { "name": "JSpecify", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["org.jspecify:jspecify"] },
+  { "name": "Coil", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["io.coil-kt.coil3"] },
+  { "name": "Okio", "licence": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0", "covers": ["com.squareup.okio"] },
+  { "name": "SQLCipher for Android (with SQLite, public domain)", "licence": "BSD 3-Clause (SQLCipher Community Edition)", "url": "https://www.zetetic.net/sqlcipher/license/", "covers": ["net.zetetic:sqlcipher-android"] },
+  { "name": "Inter Tight (font)", "licence": "SIL Open Font License 1.1", "url": "https://openfontlicense.org", "covers": [] },
+  { "name": "Literata (font)", "licence": "SIL Open Font License 1.1", "url": "https://openfontlicense.org", "covers": [] }
+]

@@ -13,9 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A connection that records what the checker asked for and answers from memory: no real network. */
-private class FakeConnection(
+internal class FakeConnection(
     url: URL,
-    private val code: Int = 200,
+    val code: Int = 200,
     private val body: ByteArray = """{"tag_name":"v1.1.0","draft":false,"prerelease":false}""".toByteArray(),
     private val failOnResponse: Boolean = false,
 ) : HttpsURLConnection(url) {
