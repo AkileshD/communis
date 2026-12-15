@@ -44,6 +44,8 @@ data class CommunisType(
     val metaLarge: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
     /** "See all" link and small actions. */
     val link: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp),
+    /** A full-width action row's label (Home's Open a memory, #182): Inter Tight 500, Ink. */
+    val rowAction: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp),
     /** Keep writing label. */
     val action: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp),
     val actionDetail: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 18.sp),

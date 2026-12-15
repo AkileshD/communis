@@ -39,6 +39,12 @@ class LookingBackTest {
     }
 
     private fun folder(id: String) = Folder(id, "F$id", T0, 0)
+    @Test fun aWaitingLetterIsNeverAMemory() {
+        val letter = e("letter", "To me", 400).copy(opensOn = today.plusDays(1))
+        val opened = e("opened", "To me", 400).copy(opensOn = today)
+        assertEquals(listOf("opened", "old"), Memories.pool(listOf(letter, opened, e("old", null, 60)), today).map { it.id })
+    }
+
     private fun e(id: String, title: String?, daysAgo: Long) = entryOn(id, today.minusDays(daysAgo), title)
     private fun ids(pairs: List<ThenAndNow.Pairing>) = pairs.map { Triple(it.then.id, it.now.id, it.folder?.id) }
 

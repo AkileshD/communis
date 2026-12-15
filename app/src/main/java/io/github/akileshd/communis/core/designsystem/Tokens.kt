@@ -47,7 +47,11 @@ data class Sizes(
     /** Home "Recent" cover at its reference size; scaled so the card is ≈ [recentCardHeightFraction] of the screen. */
     val recentCoverWidth: Dp = 214.dp,
     val recentCoverHeight: Dp = 272.dp,
-    val recentCardHeightFraction: Float = 0.50f,
+    val recentCardHeightFraction: Float = 0.55f,
+    /** The next Recent card always shows at least this much (#181). */
+    val recentMinPeek: Dp = 8.dp,
+    /** Home's Open a memory row (#182). */
+    val memoryButtonHeight: Dp = 56.dp,
     val pinnedChipHeight: Dp = 56.dp,
     val pinnedCoverWidth: Dp = 34.dp,
     val pinnedCoverHeight: Dp = 44.dp,

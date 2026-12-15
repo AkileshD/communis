@@ -20,6 +20,7 @@
     <string name="home_recent">Recent</string>
     <string name="home_pinned">Pinned</string>
     <string name="home_see_all">See all</string>
+    <string name="home_open_memory">Open a memory</string>
     <plurals name="home_entry_count">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>

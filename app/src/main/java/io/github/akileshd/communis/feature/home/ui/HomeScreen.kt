@@ -2,6 +2,12 @@ package io.github.akileshd.communis.feature.home.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.dp
+import io.github.akileshd.communis.core.designsystem.motion.LocalCoverOrigin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -85,7 +92,7 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier)
+    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) })
 }
 
 /**
@@ -99,11 +106,17 @@ fun HomeScreen(
     onSeeAll: () -> Unit,
     onResumeDraft: (DraftUi) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMemory: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     val ready = state as? HomeUiState.Ready
-    val (coverWidth, coverHeight) = recentCoverSize()
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val (coverWidth, coverHeight) = recentCoverSize(
+            viewport = maxHeight,
+            width = maxWidth,
+            memoryRow = ready?.canOpenMemory == true,
+            keepWriting = ready?.draft != null,
+        )
         Column(
             Modifier
                 .fillMaxSize()
@@ -141,6 +154,9 @@ fun HomeScreen(
                         SeeAllLink(onSeeAll)
                     }
                     RecentCarousel(ready, recentState, coverWidth, coverHeight, onOpenEntry, onSeeAll)
+                    if (ready.canOpenMemory) {
+                        OpenMemoryRow(onOpenMemory, Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = spacing.md))
+                    }
                     if (ready.pinned.isNotEmpty()) {
                         SectionRow(stringResource(R.string.home_pinned))
                         LazyRow(
@@ -196,10 +212,12 @@ private fun RecentCarousel(
             verticalAlignment = Alignment.Top,
         ) { page ->
             val scaled = Modifier.graphicsLayer {
-                val distance = abs((state.currentPage - page) + state.currentPageOffsetFraction).coerceAtMost(1f)
-                val scale = 1f - (1f - sides) * distance
+                val offset = page - (state.currentPage + state.currentPageOffsetFraction)
+                val scale = 1f - (1f - sides) * abs(offset).coerceAtMost(1f)
                 scaleX = scale
                 scaleY = scale
+                // Neighbours shrink towards the centre card, so the gap stays 16 dp and they keep peeking in (#181).
+                transformOrigin = TransformOrigin(if (offset > 0f) 0f else 1f, 0.5f)
             }
             val entry = ready.recent.getOrNull(page)
             if (entry != null) {
@@ -212,18 +230,74 @@ private fun RecentCarousel(
 }
 
 /**
- * Recent cover size: 214×272 dp at the reference screen, scaled so cover + title + meta is ≈ 50% (#118) of
- * the window height. Larger text shrinks the cover rather than the text.
+ * Recent cover size: 214×272 dp at the reference screen, scaled so cover + title + meta is ≈ 55% (#181)
+ * of the window height. Larger text shrinks the cover rather than the text. Two caps (#181): the
+ * cover leaves room for the next card to peek in at least `sizes.recentMinPeek` beside the 16 dp gap,
+ * and on short screens the card leaves room for the Open a memory row (#182) (and Keep writing) above
+ * the bottom bar of the [viewport].
  */
 @Composable
-private fun recentCoverSize(): Pair<Dp, Dp> {
+private fun recentCoverSize(viewport: Dp, width: Dp, memoryRow: Boolean, keepWriting: Boolean): Pair<Dp, Dp> {
     val sizes = CommunisTheme.sizes
     val type = CommunisTheme.type
+    val spacing = CommunisTheme.spacing
     val density = LocalDensity.current
+    val ratio = sizes.recentCoverWidth / sizes.recentCoverHeight
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val text = with(density) { type.cardTitle.lineHeight.toDp() + type.meta.lineHeight.toDp() } + CommunisTheme.spacing.xs
-    val height = (windowHeight * sizes.recentCardHeightFraction - text).coerceAtLeast(sizes.recentCoverHeight / 2)
-    return height * (sizes.recentCoverWidth / sizes.recentCoverHeight) to height
+    val text = with(density) { type.cardTitle.lineHeight.toDp() + type.meta.lineHeight.toDp() } + spacing.xs
+    val byFraction = windowHeight * sizes.recentCardHeightFraction - text
+    val byPeek = (width - (spacing.md + sizes.recentMinPeek) * 2) / ratio
+    val byFit = if (memoryRow) {
+        val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+        val sectionRow = spacing.lg + maxOf(sizes.touchTarget, with(density) { type.link.lineHeight.toDp() }) + spacing.xs
+        val above = statusBar + sizes.headerHeight + sectionRow
+        val below = spacing.md + sizes.memoryButtonHeight + spacing.md + if (keepWriting) sizes.keepWritingHeight + spacing.md else 0.dp
+        viewport - above - text - below
+    } else {
+        byFraction
+    }
+    val height = minOf(byFraction, byPeek, byFit).coerceAtLeast(sizes.recentCoverHeight / 2)
+    return height * ratio to height
+}
+
+/**
+ * Open a memory (#182): one full-width row in an existing pattern (the voice block's Raised surface
+ * and Chip stroke, the Looking back row's icon + Arrow). Opens with the normal transition: no cover
+ * morphs, since no cover was tapped.
+ */
+@Composable
+private fun OpenMemoryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = CommunisTheme.palette
+    val sizes = CommunisTheme.sizes
+    val origin = LocalCoverOrigin.current
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = {
+            origin.section = null
+            onClick()
+        },
+        shape = CommunisTheme.shapes.large,
+        color = palette.raised,
+        contentColor = palette.ink,
+        border = BorderStroke(sizes.hairline, palette.chipStroke),
+        interactionSource = interaction,
+        modifier = modifier
+            .pressScale(interaction)
+            .fillMaxWidth()
+            .heightIn(min = sizes.memoryButtonHeight)
+            // Surface(onClick) gives no role; TalkBack reads "Open a memory, button".
+            .semantics { role = Role.Button },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = CommunisTheme.spacing.md, vertical = CommunisTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(CommunisIcons.Shuffle, contentDescription = null, tint = palette.muted, modifier = Modifier.size(sizes.icon))
+            Spacer(Modifier.width(CommunisTheme.spacing.sm))
+            Text(stringResource(R.string.home_open_memory), style = CommunisTheme.type.rowAction, color = palette.ink, modifier = Modifier.weight(1f))
+            Icon(CommunisIcons.Arrow, contentDescription = null, tint = palette.faint, modifier = Modifier.size(sizes.icon))
+        }
+    }
 }
 
 @Composable
@@ -328,6 +402,7 @@ private fun previewState(cards: List<EntryCardUi> = previewCards()) = HomeUiStat
     pinned = cards.drop(2).take(2),
     all = cards + cards.map { it.copy(id = it.id + "b") },
     draft = DraftUi("d", null, "Severance, S2 finale", Instant.now().minusSeconds(2 * 3600)),
+    canOpenMemory = true,
 )
 
 @Preview(showBackground = true, heightDp = 812, widthDp = 375)

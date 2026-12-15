@@ -8,7 +8,9 @@ object Memories {
     /** Old enough to feel like a memory. */
     const val MIN_AGE_DAYS = 30L
 
-    fun pool(entries: List<Entry>, today: LocalDate): List<Entry> = entries.filter { it.experiencedOn <= today.minusDays(MIN_AGE_DAYS) }
+    /** Entries old enough; never a letter still waiting (#160), even if a caller passes one. */
+    fun pool(entries: List<Entry>, today: LocalDate): List<Entry> =
+        entries.filter { it.experiencedOn <= today.minusDays(MIN_AGE_DAYS) && (it.opensOn == null || it.opensOn <= today) }
 
     /**
      * Adds a random id from [pool] to [seen] (whose last one is on screen). Nothing repeats until
