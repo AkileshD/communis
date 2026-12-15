@@ -20,8 +20,8 @@
     <string name="home_see_all">See all</string>
     <string name="home_open_memory">Open a memory</string>
     <plurals name="home_entry_count">
-        <item quantity="one">%1$d entry</item>
-        <item quantity="other">%1$d entries</item>
+        <item quantity="one">%1$,d entry</item>
+        <item quantity="other">%1$,d entries</item>
     </plurals>
     <string name="home_keep_writing">Keep writing</string>
     <!-- " · draft title" after "Keep writing" -->
@@ -169,8 +169,8 @@
     <string name="search_folder_any">Any folder</string>
     <string name="search_pinned_mark">Pinned</string>
     <plurals name="search_result_count">
-        <item quantity="one">%d result</item>
-        <item quantity="other">%d results</item>
+        <item quantity="one">%,d result</item>
+        <item quantity="other">%,d results</item>
     </plurals>
 
     <!-- Share into communis + paste (DECISIONS.md #108, #112) -->
@@ -295,14 +295,14 @@
     <string name="restore_add">Add to journal</string>
     <string name="restore_adding">Adding…</string>
     <plurals name="restore_added">
-        <item quantity="one">Added %d entry.</item>
-        <item quantity="other">Added %d entries.</item>
+        <item quantity="one">Added %,d entry.</item>
+        <item quantity="other">Added %,d entries.</item>
     </plurals>
     <string name="restore_added_other">Added to your journal.</string>
     <string name="restore_nothing">Everything in this backup is already on this phone.</string>
     <plurals name="restore_already_here">
-        <item quantity="one">%d entry is already on this phone</item>
-        <item quantity="other">%d entries are already on this phone</item>
+        <item quantity="one">%,d entry is already on this phone</item>
+        <item quantity="other">%,d entries are already on this phone</item>
     </plurals>
     <string name="restore_try_again">Try again</string>
     <string name="restore_error_password">That password doesn\'t open this backup.</string>
@@ -316,28 +316,28 @@
     <string name="restore_error_not_moved">Couldn\'t set the old journal aside. Nothing was changed.</string>
     <string name="summary_separator">" · "</string>
     <plurals name="summary_entries">
-        <item quantity="one">%d entry</item>
-        <item quantity="other">%d entries</item>
+        <item quantity="one">%,d entry</item>
+        <item quantity="other">%,d entries</item>
     </plurals>
     <plurals name="summary_drafts">
-        <item quantity="one">%d draft</item>
-        <item quantity="other">%d drafts</item>
+        <item quantity="one">%,d draft</item>
+        <item quantity="other">%,d drafts</item>
     </plurals>
     <plurals name="summary_folders">
-        <item quantity="one">%d folder</item>
-        <item quantity="other">%d folders</item>
+        <item quantity="one">%,d folder</item>
+        <item quantity="other">%,d folders</item>
     </plurals>
     <plurals name="summary_pictures">
-        <item quantity="one">%d picture</item>
-        <item quantity="other">%d pictures</item>
+        <item quantity="one">%,d picture</item>
+        <item quantity="other">%,d pictures</item>
     </plurals>
     <plurals name="summary_voice_notes">
-        <item quantity="one">%d voice note</item>
-        <item quantity="other">%d voice notes</item>
+        <item quantity="one">%,d voice note</item>
+        <item quantity="other">%,d voice notes</item>
     </plurals>
     <plurals name="summary_drawings">
-        <item quantity="one">%d drawing</item>
-        <item quantity="other">%d drawings</item>
+        <item quantity="one">%,d drawing</item>
+        <item quantity="other">%,d drawings</item>
     </plurals>
     <string name="settings_voice_notes">Voice notes</string>
     <string name="settings_voice_notes_hint">Shows the mic in the editor. Turning it off removes the microphone permission.</string>
@@ -471,8 +471,8 @@
     <string name="details_expanded">expanded</string>
     <string name="details_separator">" · "</string>
     <plurals name="details_stamp_count">
-        <item quantity="one">%d stamp</item>
-        <item quantity="other">%d stamps</item>
+        <item quantity="one">%,d stamp</item>
+        <item quantity="other">%,d stamps</item>
     </plurals>
     <string name="details_linked">Linked</string>
     <string name="details_stamps">Stamps</string>
@@ -506,8 +506,8 @@
     <string name="link_unlink">Unlink</string>
     <string name="details_comfort">In Comfort pile</string>
     <plurals name="thread_count">
-        <item quantity="one">Thread · %d entry</item>
-        <item quantity="other">Thread · %d entries</item>
+        <item quantity="one">Thread · %,d entry</item>
+        <item quantity="other">Thread · %,d entries</item>
     </plurals>
     <string name="thread_current">%1$s, this entry</string>
     <string name="link_sheet_title">Link to an entry</string>
