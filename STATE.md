@@ -2,9 +2,15 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-13 · **Phase:** Round 4 Details row **done** (DECISIONS.md #166–177), checked on the emulator (no phone this session). Round 2's and Phase 4's hands-on items still open, plus the S25 checklist for Round 4 below.
+**Last updated:** 2026-12-15 · **Phase:** Home/entry fixes (#178–#182) and **Phase 5 Protect done** (app lock, encrypted backup, restore, key-loss restore; #183–#199). Checked on the emulator only (no S25 this session). The owner's hands-on checks below are still open.
 
 ## Done
+- **Phase 5 Protect** (2026-12-15, `DECISIONS.md` #183–#199), emulator only:
+  - **App lock:** the phone's own screen lock (BiometricPrompt `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` on API 30+, confirm-credential on 26–29). Immediately / 1 min / 5 min; own system screens (pickers, save screen, camera, permission, settings) don't count as leaving for up to 5 min. State is kept while locked. `FLAG_SECURE` and a blank recents card while on. `USE_BIOMETRIC` added to the manifest allowlist.
+  - **Backup format v1:** PBKDF2-SHA256 (600k) + chunked AES-256-GCM, a zip with a manifest (sizes + SHA-256) and strict JSON (kotlinx-serialization-json 1.13.0, #197). Import checks everything while streaming (limits #196), checks each picture (JPEG, bounded decode, re-encode if it carries metadata), voice note (one AAC mono track, sane length) and strokes file, then merges in one transaction (#194).
+  - **Screens:** Settings → Backup group (Back up now, Restore, last backup date); Back up and Restore screens per DESIGN.md; key-loss screen → notice → restore into a new journal, old database, key and media kept in `noBackupFilesDir/unreadable-<millis>/`.
+  - **Emulator checks:** lock on/off with the PIN prompt, Home → locked, cold start → locked, rotation and the save screen don't lock, unlock returns to the same screen; backup header and no plaintext in the file; wrong password, random file, truncated file (reads as wrong password under 1 MiB, #198 d); restore into an empty journal (10 entries, drafts, thread, folder, Comfort pile, pictures, voice note with markers, drawings) and a second restore that adds nothing; key-loss restore end to end; dark + 200% font. Screenshots in `~/communis-shots/phase5/`.
+- **Home + entry view fixes** (2026-12-15, #178–#182): Recent cards at about 55%, an Open a memory button, and the entry-view fixes. Pushed earlier this session.
 - **Round 4 Details row** (`DECISIONS.md` #132, #166–#177), docs first, then one commit per part:
   - **Data:** schema **v7** (`MIGRATION_6_7`, `7.json`): stamps, experience, unfinished, favourite moment + note and `threadId` on entries; the same marks plus `linkToEntryId` and `inComfortPile` on drafts; `folders.builtIn`. The FTS index gets a separate `detailsPlain` column (stamp words + moment note, #174) and is rebuilt. A user folder already called "comfort pile" (any case) is adopted, with its entries; otherwise the Comfort pile is created. Rules are pure and tested (`StampCodec`, `MomentTime`, `ThreadRules`).
   - **Repositories:** set/clear every mark, link (two threads merge), unlink, a thread Flow, own-word suggestions, title search; all in one transaction each, and deleting an entry shrinks its thread in the same one. Drafts carry every mark and the link; save applies them in the same transaction; Discard drops them. The Comfort pile refuses rename and delete with a typed result, is first everywhere, and its count follows the usual rules.
@@ -109,20 +115,20 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
+- **Phase 5 on the S25 (owner):** turn the lock on with your fingerprint; leave and return (Immediately, 1 min); share a picture in while locked (the lock comes first); make a backup to Downloads or a USB stick and restore it on the phone; TalkBack on the Back up and Restore screens (fields labelled, errors and progress read out). Not run by the agent: no phone this session, and fingerprint enrolment wasn't tried on the emulator.
 - **Round 4 on the S25** (run by the agent on 2026-12-13, debug build over the Round 3 build): items 1–5 and 7 pass: upgrade with a user "comfort Pile" folder and a draft (adopted, first, no menu; draft kept); 6th stamp refused and wrapping at 200% font in light and dark; moment error on a letter, note after a valid time; three entries linked out of date order shown in date order, cover tap opens on top, merge to 5, unlink, delete + undo, committed delete shrinks the thread; search by own stamp word, moment note, "Unfinished" meta, Comfort pile first in the folder filter. No crashes. Screenshots in `~/communis-shots/round4/s25/`; test entries and draft removed.
   - **Left for the owner:** TalkBack (item 6). One UI won't let adb turn TalkBack on, so listen yourself: the Details header should read "Details, <summary>, collapsed/expanded", a stamp "Stamp: <word>" with selected/not selected; switches and Unlink reachable. The accessibility tree already carries these labels.
 - **Owner's hands-on checks for Round 2** (debug build on the S25): pinch-zoom and pan in the picture viewer; drawing with a finger or stylus (feel, brush widths, colours: open #50); your own photos in the six layouts; a sticker or GIF from Gboard / Samsung Keyboard into the text (it should land inline at the cursor).
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-1. Fix whatever the owner's hands-on checks find (Round 4 checklist, Round 2, Phase 4 share checks).
-2. Owner answers open #54–55 (`DECISIONS.md`), then the next round in `PLAN.md`.
+1. Fix whatever the owner's hands-on checks find (Phase 5 checklist above, Round 4 TalkBack, Round 2, Phase 4 share checks).
+2. Phase 6 in `PLAN.md`.
 
 ## Blockers / notes
 - No Compose UI test library is in the project, so TalkBack labels are checked by hand only (adding `ui-test-junit4` would need the owner's OK).
 - `MigrationTestHelper` doesn't make Room's FTS sync triggers (Room makes them in `onPostMigrate` when the app opens the file); `version1To7OpensThroughRoom` checks search after a real Room open.
 - End of every session: `./gradlew --stop`, `adb kill-server`, and stop the emulator if you started it (#165).
-- Entry view in light theme: once scrolled past the hero, the light status bar icons sit on Paper and can't be read (older than Round 2; seen in the Round 2 screenshots).
 - `connectedDebugAndroidTest` uninstalls the debug app when it finishes, so the phone's test entries are lost, unless run with `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` (it may leave a test draft behind); otherwise seed again afterwards (test covers can come from the test APK's `test.foreign.images` provider via a SEND intent).
 - The test APK (`…communis.debug.test`) holds a test-only content provider (`test.foreign.images`) that serves generated images; it never reads the owner's photos. It is removed with the test APK (`adb uninstall io.github.akileshd.communis.debug.test`).
 - `apkanalyzer` isn't installed (no SDK cmdline-tools); `aapt2 dump xmltree` from build-tools 36.0.0 reads the same manifest.
@@ -131,7 +137,10 @@ _Update at the end of every session. Newest information at the top of each secti
 - Dependency changes now need the verification metadata regenerated (command in `DECISIONS.md` #54) or the build fails.
 - A debug-signed release build (`io.github.akileshd.communis`) is on the S25 from the #97 check; uninstall it before a real-signed release.
 - The phone dropped off USB once mid-session; re-plugging fixed it.
-- Nothing has run on API 26 (minSdk) yet; only API 37.
+- Nothing has run on API 26 (minSdk) yet; only API 37. The Mac has no SDK cmdline-tools, so no API 26–29 image can be made: the confirm-credential unlock path (26–29) is covered by unit tests only.
+- The gate screens' primary button (Unlock, Choose where to save, …) uses the theme's primary, which is the dark accent text colour (#7A5800) in light theme, not Marigold; DESIGN.md says Marigold. Older than Phase 5 (key-loss screen); owner to decide.
+- PLAN.md still says Recent cards are "about 50%"; #181 made them 55%. Not edited (needs the owner's OK).
+- The Gradle build with `--write-verification-metadata` raced lint against release Hilt codegen in a parallel build; `--no-parallel` fixed it.
 - The Pixel launcher draws a coloured ring around apps it suggests in the dock; that isn't part of our icon.
 - Keep the emulator AVD until the project is over (owner's request), then delete it.
 - Emulator can run headless: `emulator -avd Medium_Phone_API_37.0 -no-window -no-snapshot-save -no-audio`.
@@ -141,6 +150,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+
+### Session 2026-12-15 (Home fixes + Phase 5 Protect)
+Emulator only (owner: no S25). Part A (#178–#182) pushed; Phase 5 docs, app lock, FLAG_SECURE, backup format, Back up / Restore / key-loss UI committed. Test counts, APK sizes and the diff are in the session report. Emulator left with the lock off, its PIN cleared, backup files deleted, debug app data gone (the instrumented run uninstalls it).
 
 ### Session 2026-12-13 (Round 4 Details row)
 - Later the same day, on the S25: the Round 4 checklist above, all but TalkBack passed.
