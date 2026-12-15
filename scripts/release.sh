@@ -152,7 +152,7 @@ MAPPING="app/build/outputs/mapping/release/mapping.txt"
 [[ -f "$MAPPING" ]] || fail "R8 mapping.txt is missing"
 mkdir -p "$MAPPINGS_DIR/$VERSION_NAME"
 chmod 700 "$MAPPINGS_DIR"
-[[ -e "$MAPPINGS_DIR/$VERSION_NAME/mapping.txt" && "$MODE" == "publish" ]] && fail "$MAPPINGS_DIR/$VERSION_NAME/mapping.txt already exists"
+# Each run overwrites it: the dry run before --publish writes it too, and --publish must keep the mapping of the APK it ships.
 cp "$MAPPING" "$MAPPINGS_DIR/$VERSION_NAME/mapping.txt"
 NOTES="dist/release-notes-$VERSION_NAME.md"
 awk -v v="$VERSION_NAME" '
