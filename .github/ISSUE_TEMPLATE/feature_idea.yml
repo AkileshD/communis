@@ -1,0 +1,22 @@
+name: Feature idea
+description: An idea for communis.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        communis stays private and offline, with no accounts, cloud, ratings or social features
+        (see the [README](https://github.com/AkileshD/communis#what-it-isnt)); ideas in that direction will be closed.
+        **Please don't paste anything from your journal here.**
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like to do in communis, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you do it today
+      description: Optional. What you do now instead.
