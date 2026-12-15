@@ -13,6 +13,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Install-time, for the app lock's system prompt (DECISIONS.md #183). Nothing is asked. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Voice notes are optional: phones without a mic can still install and play notes. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 

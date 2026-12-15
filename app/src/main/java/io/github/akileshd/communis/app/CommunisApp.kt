@@ -7,10 +7,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -34,13 +38,16 @@ import io.github.akileshd.communis.feature.folders.ui.OrganiseHost
 import io.github.akileshd.communis.feature.folders.ui.OrganiseViewModel
 import io.github.akileshd.communis.feature.keyloss.ui.DatabaseFailedScreen
 import io.github.akileshd.communis.feature.keyloss.ui.KeyLossScreen
+import io.github.akileshd.communis.feature.lock.domain.LockView
+import io.github.akileshd.communis.feature.lock.ui.LockRoute
+import io.github.akileshd.communis.feature.lock.ui.LockViewModel
 import io.github.akileshd.communis.feature.search.ui.SearchViewModel
 import io.github.akileshd.communis.feature.share.IncomingShareViewModel
 
 /**
  * Opens the journal first; shows the key-loss screen (#55) instead of the app if it can't be
- * decrypted. A shared image (#110) is only ever routed inside [AppShell], i.e. after this gate
- * (the Phase 5 lock must also sit in front of the shell); under the key-loss screen it is deleted.
+ * decrypted; then the app lock (#191). A shared file (#110) is only ever routed inside
+ * [AppShell], i.e. after both; under the key-loss screen it is deleted.
  */
 @Composable
 fun CommunisApp(
@@ -51,7 +58,7 @@ fun CommunisApp(
     val state by gate.state.collectAsStateWithLifecycle()
     when (val s = state) {
         null -> Unit // Opening: the window background shows, as on a cold start.
-        DatabaseOpenResult.Ready -> AppShell(share, modifier)
+        DatabaseOpenResult.Ready -> LockGate(modifier) { AppShell(share, modifier) }
         DatabaseOpenResult.KeyLost -> {
             LaunchedEffect(Unit) { share.arrivals.collect { share.discardAll() } }
             KeyLossScreen(modifier)
@@ -59,6 +66,27 @@ fun CommunisApp(
         is DatabaseOpenResult.Failed -> DatabaseFailedScreen(onRetry = gate::retry, modifier = modifier)
     }
 }
+
+/**
+ * While locked the shell isn't composed at all; its saved state (back stack, the editor) waits in
+ * a [SaveableStateHolder] and its ViewModels live on, so unlocking returns to the same screen.
+ */
+@Composable
+private fun LockGate(modifier: Modifier = Modifier, lock: LockViewModel = hiltViewModel(), shell: @Composable () -> Unit) {
+    val state by lock.uiState.collectAsState()
+    val holder = rememberSaveableStateHolder()
+    LifecycleStartEffect(lock) {
+        lock.refreshScreenLock()
+        onStopOrDispose {}
+    }
+    when (state.view) {
+        LockView.Opening -> Unit // The setting is being read (a few ms): the window background shows.
+        LockView.Unlocked -> holder.SaveableStateProvider(SHELL_STATE) { shell() }
+        LockView.Locked, LockView.ReadError -> LockRoute(state, lock, modifier)
+    }
+}
+
+private const val SHELL_STATE = "shell"
 
 /** Bottom bar on the top-level tabs (Home · Search · (+) · Archive · Profile); other screens are full-screen. */
 @Composable

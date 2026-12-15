@@ -15,10 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.akileshd.communis.core.common.LocalOwnScreens
 import io.github.akileshd.communis.core.datastore.ThemeMode
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.LocalThemeSwitch
 import io.github.akileshd.communis.core.designsystem.component.ThemeSwitchState
+import io.github.akileshd.communis.feature.lock.data.AppLock
+import javax.inject.Inject
 
 /**
  * The launcher. It reads **no** intent data or extras (ARCHITECTURE.md → Share target): a shared
@@ -26,6 +29,8 @@ import io.github.akileshd.communis.core.designsystem.component.ThemeSwitchState
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var appLock: AppLock
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Drop whatever the caller sent (incl. Navigation's deep-link extras) before anything reads it.
         intent = cleanLaunchIntent()
@@ -49,12 +54,23 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             val switch = remember(dark) { ThemeSwitchState(isDark = dark, toggle = { themeModel.setDark(!dark) }) }
-            CompositionLocalProvider(LocalThemeSwitch provides switch) {
+            CompositionLocalProvider(LocalThemeSwitch provides switch, LocalOwnScreens provides appLock) {
                 CommunisTheme(darkTheme = dark) {
                     CommunisApp()
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appLock.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Rotation and dark mode recreate the activity: that isn't leaving the app (#191).
+        appLock.onStop(changingConfigurations = isChangingConfigurations)
     }
 
     override fun onNewIntent(intent: Intent) {

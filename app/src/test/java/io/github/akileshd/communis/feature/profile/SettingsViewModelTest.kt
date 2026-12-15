@@ -1,6 +1,10 @@
 package io.github.akileshd.communis.feature.profile
 
 import io.github.akileshd.communis.core.datastore.AppPreferencesRepository
+import io.github.akileshd.communis.core.datastore.LockAfter
+import io.github.akileshd.communis.feature.lock.data.AppLock
+import io.github.akileshd.communis.feature.lock.domain.LockRules
+import io.github.akileshd.communis.feature.lock.domain.LockView
 import io.github.akileshd.communis.feature.profile.ui.DebugRow
 import io.github.akileshd.communis.feature.profile.ui.SettingsViewModel
 import io.github.akileshd.communis.feature.voice.FakeMicPermission
@@ -22,12 +26,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Profile → Voice notes (DECISIONS.md #122). */
+/** Profile → Voice notes (DECISIONS.md #122), App lock and Lock after (#183, #184, #191). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val permission = FakeMicPermission(granted = true)
     private lateinit var prefs: AppPreferencesRepository
+    private lateinit var lock: AppLock
+    private var screenLock = true
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -35,7 +41,8 @@ class SettingsViewModelTest {
 
     private fun TestScope.vm(rows: Set<DebugRow> = emptySet()): SettingsViewModel {
         prefs = inMemoryPreferences()
-        return SettingsViewModel(prefs, permission, rows).also { vm ->
+        lock = AppLock(prefs, { 0L }, backgroundScope)
+        return SettingsViewModel(prefs, permission, rows, lock, { screenLock }).also { vm ->
             backgroundScope.launch { vm.uiState.collect {} }
             advanceUntilIdle()
         }
@@ -72,6 +79,46 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertEquals(0, permission.revoked)
         assertFalse(vm.uiState.value.voiceNotesEnabled)
+    }
+
+    @Test fun appLockIsOffByDefaultAndChangesOnlyAfterAPrompt() = runTest(dispatcher) {
+        val vm = vm()
+        assertFalse(vm.uiState.value.appLockEnabled)
+        vm.onAppLockPromptResult(turnOn = true, success = false)
+        advanceUntilIdle()
+        assertFalse("a cancelled prompt changes nothing", prefs.preferences.first().appLockEnabled)
+        vm.onAppLockPromptResult(turnOn = true, success = true)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.appLockEnabled)
+        assertEquals("turning it on doesn't lock straight away", LockView.Unlocked, LockRules.view(lock.setting.value, lock.memory.value))
+        vm.onAppLockPromptResult(turnOn = false, success = true)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.appLockEnabled)
+    }
+
+    @Test fun appLockNeedsAScreenLockToTurnOnButNotOff() = runTest(dispatcher) {
+        screenLock = false
+        val vm = vm()
+        assertFalse(vm.uiState.value.hasScreenLock)
+        vm.onAppLockPromptResult(turnOn = true, success = true)
+        advanceUntilIdle()
+        assertFalse(prefs.preferences.first().appLockEnabled)
+        prefs.setAppLockEnabled(true)
+        vm.onAppLockPromptResult(turnOn = false, success = true)
+        advanceUntilIdle()
+        assertFalse(prefs.preferences.first().appLockEnabled)
+        screenLock = true
+        vm.refreshScreenLock()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasScreenLock)
+    }
+
+    @Test fun lockAfterIsSaved() = runTest(dispatcher) {
+        val vm = vm()
+        assertEquals(LockAfter.IMMEDIATELY, vm.uiState.value.lockAfter)
+        vm.setLockAfter(LockAfter.FIVE_MINUTES)
+        advanceUntilIdle()
+        assertEquals(LockAfter.FIVE_MINUTES, vm.uiState.value.lockAfter)
     }
 
     @Test fun debugRowsAreSortedAndEmptyByDefault() = runTest(dispatcher) {

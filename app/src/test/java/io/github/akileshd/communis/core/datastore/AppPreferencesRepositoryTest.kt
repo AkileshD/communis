@@ -1,6 +1,8 @@
 package io.github.akileshd.communis.core.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -35,6 +37,23 @@ class AppPreferencesRepositoryTest {
         assertEquals(AppPreferences(appLockEnabled = true, imageSearchEnabled = true), repo.preferences.first())
         repo.setImageSearchEnabled(false)
         assertEquals(AppPreferences(appLockEnabled = true, imageSearchEnabled = false), repo.preferences.first())
+    }
+
+    @Test fun lockAfterIsImmediatelyUntilChosenAndLastBackupIsUnset() = runTest(UnconfinedTestDispatcher()) {
+        val repo = repository(File(tmp.root, "d.preferences_pb"))
+        assertEquals(LockAfter.IMMEDIATELY, repo.preferences.first().lockAfter)
+        assertEquals(null, repo.preferences.first().lastBackupAtMillis)
+        repo.setLockAfter(LockAfter.ONE_MINUTE)
+        repo.setLastBackupAt(1_700_000_000_000L)
+        assertEquals(LockAfter.ONE_MINUTE, repo.preferences.first().lockAfter)
+        assertEquals(1_700_000_000_000L, repo.preferences.first().lastBackupAtMillis)
+    }
+
+    @Test fun anUnknownLockAfterLocksSoonest() = runTest(UnconfinedTestDispatcher()) {
+        val file = File(tmp.root, "e.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
+        store.edit { it[stringPreferencesKey("lock_after")] = "TEN_YEARS" }
+        assertEquals(LockAfter.IMMEDIATELY, AppPreferencesRepository(store).preferences.first().lockAfter)
     }
 
     @Test fun themeFollowsSystemUntilChosen() = runTest(UnconfinedTestDispatcher()) {

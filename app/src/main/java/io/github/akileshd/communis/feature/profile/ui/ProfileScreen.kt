@@ -31,6 +31,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleStartEffect
+import io.github.akileshd.communis.core.datastore.LockAfter
+import io.github.akileshd.communis.core.designsystem.component.CommunisSheet
+import io.github.akileshd.communis.core.designsystem.component.SheetTitle
+import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
+import io.github.akileshd.communis.feature.lock.ui.rememberUnlockPrompt
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.SectionLabel
@@ -39,9 +52,23 @@ import io.github.akileshd.communis.core.designsystem.component.SectionLabel
 fun ProfileRoute(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var pendingLock by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val prompt = rememberUnlockPrompt { success ->
+        pendingLock?.let { viewModel.onAppLockPromptResult(turnOn = it, success = success) }
+        pendingLock = null
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.refreshScreenLock()
+        onStopOrDispose {}
+    }
     ProfileScreen(
         state = state,
         onVoiceNotesChange = { viewModel.setVoiceNotesEnabled(it) },
+        onAppLockChange = { turnOn ->
+            pendingLock = turnOn
+            prompt.show()
+        },
+        onLockAfterChange = viewModel::setLockAfter,
         debugRows = viewModel.debugRows.map { row -> row.label to { context.startActivity(row.intent(context)) } },
         modifier = modifier,
     )
@@ -53,10 +80,13 @@ fun ProfileScreen(
     state: SettingsUiState,
     onVoiceNotesChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAppLockChange: (Boolean) -> Unit = {},
+    onLockAfterChange: (LockAfter) -> Unit = {},
     debugRows: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val spacing = CommunisTheme.spacing
     val palette = CommunisTheme.palette
+    var choosingLockAfter by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxSize()
@@ -71,11 +101,8 @@ fun ProfileScreen(
             color = palette.ink,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(spacing.xl))
-        SectionLabel(stringResource(R.string.profile_settings))
-        Spacer(Modifier.height(spacing.xs))
-        HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
         if (state.loaded) {
+            Section(stringResource(R.string.settings_section_editor))
             SwitchRow(
                 title = stringResource(R.string.settings_voice_notes),
                 hint = stringResource(R.string.settings_voice_notes_hint),
@@ -83,6 +110,26 @@ fun ProfileScreen(
                 onChange = onVoiceNotesChange,
             )
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            Section(stringResource(R.string.settings_section_privacy))
+            SwitchRow(
+                title = stringResource(R.string.settings_app_lock),
+                hint = stringResource(
+                    if (state.hasScreenLock || state.appLockEnabled) R.string.settings_app_lock_hint else R.string.settings_app_lock_needs_screen_lock,
+                ),
+                checked = state.appLockEnabled,
+                onChange = onAppLockChange,
+                // Off stays possible without a screen lock; on needs one (#183).
+                enabled = state.hasScreenLock || state.appLockEnabled,
+            )
+            HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            if (state.appLockEnabled) {
+                ValueRow(
+                    title = stringResource(R.string.settings_lock_after),
+                    value = stringResource(state.lockAfter.label()),
+                    onClick = { choosingLockAfter = true },
+                )
+                HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            }
         }
         debugRows.forEach { (label, open) ->
             Row(
@@ -98,22 +145,93 @@ fun ProfileScreen(
         }
         Spacer(Modifier.height(spacing.xxl))
     }
+    if (choosingLockAfter) {
+        LockAfterSheet(
+            selected = state.lockAfter,
+            onSelect = {
+                onLockAfterChange(it)
+                choosingLockAfter = false
+            },
+            onDismiss = { choosingLockAfter = false },
+        )
+    }
+}
+
+private fun LockAfter.label(): Int = when (this) {
+    LockAfter.IMMEDIATELY -> R.string.lock_after_immediately
+    LockAfter.ONE_MINUTE -> R.string.lock_after_one_minute
+    LockAfter.FIVE_MINUTES -> R.string.lock_after_five_minutes
 }
 
 @Composable
-private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Section(title: String) {
+    Spacer(Modifier.height(CommunisTheme.spacing.xl))
+    SectionLabel(title)
+    Spacer(Modifier.height(CommunisTheme.spacing.xs))
+    HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = CommunisTheme.palette.hairline)
+}
+
+/** A setting whose value is chosen elsewhere: title, the value in Muted, a quiet Arrow. */
+@Composable
+private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val spacing = CommunisTheme.spacing
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = CommunisTheme.sizes.touchTarget + spacing.md)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = CommunisTheme.typography.titleMedium, color = palette.ink, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(spacing.md))
+        Text(value, style = CommunisTheme.type.metaLarge, color = palette.muted)
+        Spacer(Modifier.width(spacing.sm))
+        Icon(CommunisIcons.Arrow, contentDescription = null, tint = palette.faint, modifier = Modifier.size(CommunisTheme.sizes.icon))
+    }
+}
+
+@Composable
+private fun LockAfterSheet(selected: LockAfter, onSelect: (LockAfter) -> Unit, onDismiss: () -> Unit) {
+    val palette = CommunisTheme.palette
+    val spacing = CommunisTheme.spacing
+    CommunisSheet(onDismiss) {
+        SheetTitle(stringResource(R.string.settings_lock_after))
+        Column(Modifier.selectableGroup()) {
+            LockAfter.entries.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = CommunisTheme.sizes.touchTarget + spacing.xs)
+                        .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) })
+                        .padding(horizontal = spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(option.label()), style = CommunisTheme.typography.bodyLarge, color = palette.ink, modifier = Modifier.weight(1f))
+                    if (option == selected) {
+                        Icon(CommunisIcons.Check, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(CommunisTheme.sizes.icon))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val palette = CommunisTheme.palette
+    val spacing = CommunisTheme.spacing
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = CommunisTheme.sizes.touchTarget + spacing.md)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = CommunisTheme.typography.titleMedium, color = palette.ink)
+            Text(title, style = CommunisTheme.typography.titleMedium, color = if (enabled) palette.ink else palette.faint)
             Spacer(Modifier.height(spacing.xxs))
             Text(hint, style = CommunisTheme.type.metaLarge, color = palette.faint)
         }
@@ -121,6 +239,7 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = palette.onAccent,
                 checkedTrackColor = palette.accent,
@@ -128,6 +247,9 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
                 uncheckedThumbColor = palette.faint,
                 uncheckedTrackColor = palette.raised,
                 uncheckedBorderColor = palette.chipStroke,
+                disabledUncheckedThumbColor = palette.faint,
+                disabledUncheckedTrackColor = palette.raised,
+                disabledUncheckedBorderColor = palette.hairline,
             ),
         )
     }
@@ -137,7 +259,7 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
 @Composable
 private fun ProfileScreenPreview() {
     CommunisTheme(darkTheme = false) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true), {}) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE), {}) }
     }
 }
 
@@ -145,6 +267,6 @@ private fun ProfileScreenPreview() {
 @Composable
 private fun ProfileScreenDarkLargePreview() {
     CommunisTheme(darkTheme = true) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, voiceNotesEnabled = false), {}) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, voiceNotesEnabled = false, hasScreenLock = false), {}) }
     }
 }

@@ -3,7 +3,6 @@ package io.github.akileshd.communis.feature.export.ui
 import android.content.ContentResolver
 import android.content.Context
 import android.provider.DocumentsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.akileshd.communis.R
+import io.github.akileshd.communis.core.common.rememberOwnScreenLauncher
 import io.github.akileshd.communis.core.common.ApplicationScope
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.domain.repository.AudioRepository
@@ -123,7 +123,7 @@ class ExportViewModel @Inject constructor(
 @Composable
 fun ExportPdf(entryId: String, title: String?, date: LocalDate, viewModel: ExportViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME_PDF)) { uri ->
+    val picker = rememberOwnScreenLauncher(ActivityResultContracts.CreateDocument(MIME_PDF)) { uri ->
         if (uri == null) viewModel.dismiss() else viewModel.save(entryId, uri.toString())
     }
     ExportDialog(state, onChoose = { picker.launch(PdfContent.fileName(title, date)) }, onDismiss = viewModel::dismiss)

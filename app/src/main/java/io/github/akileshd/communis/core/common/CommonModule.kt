@@ -41,6 +41,10 @@ object CommonModule {
     @Provides
     fun provideIdGenerator(): IdGenerator = UuidIdGenerator()
 
+    /** For time away from the app (the lock, DECISIONS.md #184): immune to clock changes. */
+    @Provides
+    fun provideElapsedRealtime(): ElapsedRealtime = ElapsedRealtime { SystemClock.elapsedRealtime() }
+
     /** Process start on the wall clock: now minus the time since the process started. */
     @Provides
     fun provideProcessStart(clock: Clock): ProcessStart = ProcessStart {

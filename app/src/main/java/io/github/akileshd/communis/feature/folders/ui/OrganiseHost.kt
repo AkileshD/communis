@@ -52,7 +52,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.CommunisSheet
 import io.github.akileshd.communis.core.designsystem.component.EntryActions
+import io.github.akileshd.communis.core.designsystem.component.SheetTitle
 import io.github.akileshd.communis.core.designsystem.component.LocalEntryActions
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
@@ -165,22 +167,6 @@ fun CommunisSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CommunisSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = CommunisTheme.palette.raised,
-        contentColor = CommunisTheme.palette.ink,
-        tonalElevation = CommunisTheme.elevation.none,
-        shape = CommunisTheme.shapes.extraLarge,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = CommunisTheme.palette.chipStroke) },
-    ) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = CommunisTheme.spacing.md)) { content() }
-    }
-}
-
 @Composable
 private fun ActionsSheet(
     state: OrganiseUiState,
@@ -281,20 +267,6 @@ private fun FoldersContent(state: OrganiseUiState, onToggle: (String) -> Unit, o
         }
     }
     SheetRow(CommunisIcons.Plus, stringResource(R.string.folders_new), iconTint = palette.accentText, textColor = palette.accentText, onClick = onNew)
-}
-
-@Composable
-private fun SheetTitle(text: String) {
-    Text(
-        text = text,
-        style = CommunisTheme.type.cardTitle,
-        color = CommunisTheme.palette.ink,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .padding(horizontal = CommunisTheme.spacing.lg, vertical = CommunisTheme.spacing.sm)
-            .semantics { heading() },
-    )
 }
 
 @Composable

@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -92,6 +91,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.akileshd.communis.R
+import io.github.akileshd.communis.core.common.LocalOwnScreens
+import io.github.akileshd.communis.core.common.rememberOwnScreenLauncher
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.icon.CommunisIcons
 import io.github.akileshd.communis.core.designsystem.component.coverFrame
@@ -143,7 +144,7 @@ fun EditorRoute(
         }
     }
     val scope = rememberCoroutineScope()
-    val micPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val micPrompt = rememberOwnScreenLauncher(ActivityResultContracts.RequestPermission()) { granted ->
         voice.onPermissionResult(granted)
     }
     LaunchedEffect(state.savedEntryId, state.closed) {
@@ -158,21 +159,22 @@ fun EditorRoute(
             onClose()
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val picker = rememberOwnScreenLauncher(ActivityResultContracts.PickVisualMedia()) { uri ->
         // Null = the user backed out of the picker; the sheet is simply closed.
         uri?.let { viewModel.onCoverChosen(CoverChoice.Picked(it.toString())) }
     }
     // Inline images (#136, #138): multi-select up to what's left (the multi picker needs at least 2).
-    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val pickOne = rememberOwnScreenLauncher(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { viewModel.addImages(listOf(it.toString())) }
     }
-    val pickMany = rememberLauncherForActivityResult(
+    val pickMany = rememberOwnScreenLauncher(
         ActivityResultContracts.PickMultipleVisualMedia(state.imagesLeft.coerceAtLeast(2)),
     ) { uris -> viewModel.addImages(uris.map { it.toString() }) }
     val context = LocalContext.current
+    val ownScreens = LocalOwnScreens.current
     // Camera (#141): the system camera app writes into our one temp folder; hidden when there is none.
     val canCamera = remember(context) { TakePhoto.isAvailable(context) }
-    val takePhoto = rememberLauncherForActivityResult(remember { TakePhoto() }) { taken -> viewModel.onCaptureResult(taken) }
+    val takePhoto = rememberOwnScreenLauncher(remember { TakePhoto() }) { taken -> viewModel.onCaptureResult(taken) }
     val openCamera: (CaptureTarget) -> Unit = { target ->
         scope.launch {
             val uri = viewModel.prepareCapture(target) ?: return@launch
@@ -286,6 +288,7 @@ fun EditorRoute(
             },
             openAppSettings = {
                 voice.onMicDeniedDismissed()
+                ownScreens.opening()
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                 )
