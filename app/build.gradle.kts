@@ -12,11 +12,36 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// Release signing values come from a git-ignored keystore.properties on the owner's Mac.
-// Without it, release builds are produced unsigned. Never commit the keystore or this file.
+// Release signing (DECISIONS.md #201, #211): values come from environment variables or a git-ignored
+// keystore.properties on the owner's Mac. Placeholder values ("REPLACE_…") count as missing; without all four
+// values, release builds are produced unsigned. Never commit the keystore or this file.
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+
+fun signingValue(property: String, env: String): String? =
+    (providers.environmentVariable(env).orNull ?: keystoreProps.getProperty(property))
+        ?.trim()?.takeIf { it.isNotEmpty() && !it.startsWith("REPLACE_") }
+
+val releaseSigning: Map<String, String>? = mapOf(
+    "storeFile" to signingValue("storeFile", "COMMUNIS_STORE_FILE"),
+    "storePassword" to signingValue("storePassword", "COMMUNIS_STORE_PASSWORD"),
+    "keyAlias" to signingValue("keyAlias", "COMMUNIS_KEY_ALIAS"),
+    "keyPassword" to signingValue("keyPassword", "COMMUNIS_KEY_PASSWORD"),
+).takeIf { values -> values.values.all { it != null } }?.mapValues { (_, v) -> v.orEmpty() }
+
+// Versions (DECISIONS.md #203): the name lives only in gradle.properties; the code is computed from it.
+val communisVersionName: String = providers.gradleProperty("communis.versionName").getOrElse("")
+val versionPattern = Regex("""^(0|[1-9]\d{0,2})\.(0|[1-9]\d?)\.(0|[1-9]\d?)$""")
+
+/** MAJOR*10000 + MINOR*100 + PATCH; a malformed name stops the build here, before AGP sees a bad code. */
+fun versionCodeOf(name: String): Int {
+    val (major, minor, patch) = versionPattern.matchEntire(name)?.destructured ?: throw GradleException(
+        "communis.versionName in gradle.properties is '$name': it must be MAJOR.MINOR.PATCH, " +
+            "MINOR and PATCH 0-99, no leading zeros (DECISIONS.md #203)",
+    )
+    return major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
 }
 
 android {
@@ -31,18 +56,24 @@ android {
         applicationId = "io.github.akileshd.communis"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = versionCodeOf(communisVersionName)
+        versionName = communisVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
-        if (keystorePropsFile.exists()) {
+        if (releaseSigning != null) {
             create("release") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = file(releaseSigning.getValue("storeFile").replaceFirst(Regex("^~"), System.getProperty("user.home")))
+                storePassword = releaseSigning.getValue("storePassword")
+                keyAlias = releaseSigning.getValue("keyAlias")
+                keyPassword = releaseSigning.getValue("keyPassword")
+                // minSdk 26 reads v2; v3 keeps the door open for Android's own checks. No v1 (JAR) signing,
+                // no v4, and no key rotation: the one key never changes (CLAUDE.md §5a).
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }
@@ -412,6 +443,37 @@ abstract class CheckMergedManifestTask : DefaultTask() {
     }
 }
 
+/** The version is MAJOR.MINOR.PATCH and versionCode follows MAJOR*10000 + MINOR*100 + PATCH (DECISIONS.md #203). */
+abstract class CheckVersionTask : DefaultTask() {
+    @get:Input
+    abstract val versionName: Property<String>
+
+    @get:Input
+    abstract val versionCode: Property<Int>
+
+    @TaskAction
+    fun run() {
+        val name = versionName.get()
+        val match = Regex("""^(0|[1-9]\d{0,2})\.(0|[1-9]\d?)\.(0|[1-9]\d?)$""").matchEntire(name)
+            ?: throw GradleException(
+                "communis.versionName in gradle.properties is '$name': it must be MAJOR.MINOR.PATCH, " +
+                    "MINOR and PATCH 0-99, no leading zeros (DECISIONS.md #203)",
+            )
+        val (major, minor, patch) = match.destructured
+        val want = major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt()
+        if (versionCode.get() != want) {
+            throw GradleException("versionCode is ${versionCode.get()} but $name needs $want (MAJOR*10000 + MINOR*100 + PATCH, #203)")
+        }
+    }
+}
+
+val checkVersion = tasks.register<CheckVersionTask>("checkVersion") {
+    group = "verification"
+    description = "versionName is MAJOR.MINOR.PATCH and versionCode follows the formula (DECISIONS.md #203)."
+    versionName.set(communisVersionName)
+    versionCode.set(versionCodeOf(communisVersionName))
+}
+
 val checkSourceRules = tasks.register<CheckSourceRulesTask>("checkSourceRules") {
     group = "verification"
     description = "Forbidden APIs and network isolation (CLAUDE.md §5)."
@@ -431,8 +493,8 @@ val checkDependencyPins = tasks.register<CheckDependencyPinsTask>("checkDependen
     )
 }
 
-tasks.named("preBuild") { dependsOn(checkSourceRules, checkDependencyPins) }
-tasks.named("check") { dependsOn(checkSourceRules, checkDependencyPins) }
+tasks.named("preBuild") { dependsOn(checkVersion, checkSourceRules, checkDependencyPins) }
+tasks.named("check") { dependsOn(checkVersion, checkSourceRules, checkDependencyPins) }
 
 androidComponents {
     onVariants { variant ->

@@ -19,3 +19,10 @@ keystore.properties
 *.p12
 *.pem
 .env
+
+# Release outputs (scripts/release.sh): APKs, checksums and R8 mapping files stay off git
+dist/
+*.apk
+*.aab
+*.idsig
+mapping*.txt
