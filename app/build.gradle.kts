@@ -96,8 +96,15 @@ android {
         unitTests.isReturnDefaultValues = false
     }
 
+    // The app is English only, so library strings in ~80 other languages only grow resources.arsc
+    // and would mix languages on screen (a translated date picker in an English app). Phase 6, A6.
+    androidResources {
+        localeFilters += "en"
+    }
+
     packaging {
-        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin")
+        // kotlin_builtins only serve kotlin-reflect, which the app doesn't use (A6).
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "**/*.kotlin_builtins")
     }
 }
 
