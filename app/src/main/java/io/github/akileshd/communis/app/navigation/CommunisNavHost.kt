@@ -29,6 +29,8 @@ import io.github.akileshd.communis.feature.home.ui.HomeRoute as HomeDestination
 import io.github.akileshd.communis.feature.profile.ui.ProfileRoute as ProfileScreenRoute
 import io.github.akileshd.communis.feature.backup.ui.BackupRoute as BackupScreenRoute
 import io.github.akileshd.communis.feature.backup.ui.RestoreRoute as RestoreScreenRoute
+import io.github.akileshd.communis.feature.backup.auto.ui.AutoBackupFlowRoute as AutoBackupFlowScreenRoute
+import io.github.akileshd.communis.feature.backup.auto.ui.AutoRestoreRoute as AutoRestoreScreenRoute
 import io.github.akileshd.communis.feature.about.ui.AboutRoute as AboutScreenRoute
 import io.github.akileshd.communis.feature.about.ui.LicencesRoute as LicencesScreenRoute
 import io.github.akileshd.communis.feature.quotecard.ui.QuoteCardRoute as QuoteCardDestination
@@ -150,6 +152,8 @@ fun CommunisNavHost(
                 ProfileScreenRoute(
                     onBackUp = { navController.navigate(BackupRoute) { launchSingleTop = true } },
                     onRestore = { navController.navigate(RestoreRoute) { launchSingleTop = true } },
+                    onAutoFlow = { mode -> navController.navigate(AutoBackupFlowRoute(mode.name)) { launchSingleTop = true } },
+                    onAutoRestore = { navController.navigate(AutoRestoreRoute()) { launchSingleTop = true } },
                     onAbout = { navController.navigate(AboutRoute) { launchSingleTop = true } },
                 )
             }
@@ -162,6 +166,8 @@ fun CommunisNavHost(
             composable<LicencesRoute> { LicencesScreenRoute(onBack = { navController.popBackStack<LicencesRoute>(inclusive = true) }) }
             composable<BackupRoute> { BackupScreenRoute(onClose = { navController.popBackStack<BackupRoute>(inclusive = true) }) }
             composable<RestoreRoute> { RestoreScreenRoute(onClose = { navController.popBackStack<RestoreRoute>(inclusive = true) }) }
+            composable<AutoBackupFlowRoute> { AutoBackupFlowScreenRoute(onClose = { navController.popBackStack() }) }
+            composable<AutoRestoreRoute> { AutoRestoreScreenRoute(onClose = { navController.popBackStack() }) }
             composable<AllEntriesRoute>(
                 exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
                 popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },

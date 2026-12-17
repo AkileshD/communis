@@ -610,4 +610,113 @@
     <string name="diary_section">Diary</string>
     <string name="diary_add_to">Add to diary…</string>
     <string name="diary_change">Change diary…</string>
+
+    <!-- Automatic backups (#235–#239) -->
+    <string name="auto_title">Automatic backups</string>
+    <string name="auto_hint">An encrypted copy in a folder on this phone</string>
+    <string name="auto_how_often">How often</string>
+    <string name="auto_daily">Daily</string>
+    <string name="auto_every_3_days">Every 3 days</string>
+    <string name="auto_weekly">Weekly</string>
+    <string name="auto_voice">Include voice notes</string>
+    <string name="auto_voice_hint">Off keeps backups smaller</string>
+    <string name="auto_folder">Folder</string>
+    <string name="auto_folder_unknown">Chosen folder</string>
+    <string name="auto_back_up_now">Back up to the folder now</string>
+    <string name="auto_restore">Restore from automatic backups</string>
+    <string name="auto_check">Check my password</string>
+    <string name="auto_status_none">No automatic backup yet</string>
+    <string name="auto_status_saved">Last automatic backup %1$s · %2$s</string>
+    <string name="auto_status_saved_no_voice">Last automatic backup %1$s · %2$s · without voice notes</string>
+    <string name="auto_status_unchanged">Nothing changed since %1$s</string>
+    <string name="auto_status_folder">Paused: pick the folder again</string>
+    <string name="auto_status_key">Paused: enter your backup password to go on</string>
+    <plurals name="auto_status_left_voice">
+        <item quantity="one">Left out %1$d voice note to stay under 1 GB</item>
+        <item quantity="other">Left out %1$d voice notes to stay under 1 GB</item>
+    </plurals>
+    <plurals name="auto_status_left_photos">
+        <item quantity="one">Left out %1$d photo to stay under 1 GB</item>
+        <item quantity="other">Left out %1$d photos to stay under 1 GB</item>
+    </plurals>
+    <string name="auto_status_near">Backups are near 1 GB (%1$s)</string>
+    <string name="auto_status_too_large">Couldn\'t finish the last backup: your journal is over 1 GB without photos and voice notes</string>
+    <string name="auto_status_failed">Couldn\'t finish the last backup: %1$s</string>
+    <string name="auto_reason_folder">the folder couldn\'t be reached</string>
+    <string name="auto_reason_space">the folder\'s storage is full</string>
+    <string name="auto_reason_missing">a photo or voice note is missing from this phone</string>
+    <string name="auto_reason_damaged">a file in the folder is damaged</string>
+    <string name="auto_reason_other">something went wrong</string>
+    <string name="auto_progress_preparing">Getting ready…</string>
+    <string name="auto_progress_saving">Saving photos… %1$s of %2$s</string>
+    <string name="auto_progress_checking">Checking the backup…</string>
+    <string name="auto_progress_restoring">Restoring…</string>
+    <string name="auto_off_title">Turn off automatic backups?</string>
+    <string name="auto_off_body">The backups already in the folder can stay there for a restore later, or go.</string>
+    <string name="auto_off_keep">Keep the backups in the folder</string>
+    <string name="auto_off_delete">Delete them</string>
+    <string name="auto_explain">communis saves an encrypted copy of your journal into a folder on this phone. It keeps the last three. Nothing leaves the phone.</string>
+    <string name="auto_explain_folder">Pick a folder you\'d keep, such as one in Documents. Uninstalling communis doesn\'t delete it.</string>
+    <string name="auto_pick_folder">Choose a folder</string>
+    <string name="auto_folder_refused">That folder can\'t be used. Pick another one.</string>
+    <string name="auto_password_body">This password opens your automatic backups after a reinstall or on another phone. communis can\'t recover it: write it down somewhere safe.</string>
+    <string name="auto_turn_on">Turn on</string>
+    <string name="auto_working_first">Making the first backup…</string>
+    <string name="auto_on_done">Automatic backups are on</string>
+    <string name="auto_on_done_body">The first backup is in the folder. The next ones happen when you leave the app.</string>
+    <string name="auto_on_failed">Couldn\'t make the first backup. Nothing was turned on.</string>
+    <string name="auto_too_large">Your journal is over 1 GB even without photos and voice notes, so it can\'t be backed up automatically.</string>
+    <string name="auto_start_over">Start over with a new password</string>
+    <string name="auto_start_over_body">A new password starts new backups. The old ones are deleted once the first new one is saved and checked.</string>
+    <string name="auto_start_over_done">New backups started with the new password</string>
+    <string name="auto_start_over_failed">Couldn\'t start over. Your backups and password are as they were.</string>
+    <string name="auto_check_body">Type the password you chose for automatic backups to check you still have it.</string>
+    <string name="auto_check_go">Check</string>
+    <string name="auto_check_right">That\'s the right password</string>
+    <string name="auto_check_wrong">That password doesn\'t open your backups.</string>
+    <string name="auto_folder_unreachable">The backup folder can\'t be reached.</string>
+    <string name="auto_resume_title">Go on with automatic backups</string>
+    <string name="auto_resume_body">This phone lost the key it used for your automatic backups. Enter your backup password to go on.</string>
+    <string name="auto_resume_go">Go on</string>
+    <string name="auto_resume_done">Automatic backups go on</string>
+    <string name="auto_restore_pick_body">Choose the folder that holds communis-backups.</string>
+    <string name="auto_restore_pick">Choose the folder</string>
+    <string name="auto_restore_empty">There are no automatic backups in that folder.</string>
+    <string name="auto_restore_password_body">Enter the password you chose for automatic backups.</string>
+    <string name="auto_restore_open">Open</string>
+    <string name="auto_restore_choose">Choose a backup</string>
+    <string name="auto_restore_before">Before restore</string>
+    <string name="auto_restore_unopenable">Can\'t be opened</string>
+    <string name="auto_restore_row">Backup from %1$s, %2$s</string>
+    <plurals name="auto_entries">
+        <item quantity="one">%1$s entry</item>
+        <item quantity="other">%1$s entries</item>
+    </plurals>
+    <plurals name="auto_photos">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+    <plurals name="auto_voice_notes">
+        <item quantity="one">%1$s voice note</item>
+        <item quantity="other">%1$s voice notes</item>
+    </plurals>
+    <string name="auto_restore_confirm">Your journal will become exactly what it was on %1$s. Entries written or changed after that will be replaced. A copy of your journal as it is now is saved first.</string>
+    <string name="auto_restore_confirm_no_copy">Your journal will become exactly what it was on %1$s. Entries written or changed after that will be replaced.</string>
+    <string name="auto_restore_go">Restore</string>
+    <string name="auto_restore_damaged">This backup is damaged.</string>
+    <string name="auto_restore_safety_failed">Couldn\'t save a copy of your journal as it is now, so nothing was restored.</string>
+    <string name="auto_restore_without">Restore without a safety copy</string>
+    <string name="auto_restore_without_title">Restore without a safety copy?</string>
+    <string name="auto_restore_without_body">Entries written or changed since %1$s will be gone for good.</string>
+    <string name="auto_restore_anyway">Restore anyway</string>
+    <plurals name="auto_restore_done">
+        <item quantity="one">Restored %1$s entry from %2$s</item>
+        <item quantity="other">Restored %1$s entries from %2$s</item>
+    </plurals>
+    <plurals name="auto_restore_left_out">
+        <item quantity="one">%1$d photo or voice note wasn\'t in this backup.</item>
+        <item quantity="other">%1$d photos or voice notes weren\'t in this backup.</item>
+    </plurals>
+    <string name="auto_restore_failed">Couldn\'t restore. Your journal is as it was.</string>
+    <string name="auto_restore_not_moved">Couldn\'t set the unreadable journal aside, so nothing was restored.</string>
 </resources>

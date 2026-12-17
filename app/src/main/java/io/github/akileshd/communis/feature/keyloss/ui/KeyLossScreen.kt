@@ -14,7 +14,7 @@ import io.github.akileshd.communis.core.designsystem.component.GateMessage
  * Restore (#195) first shows [KeyLossNotice].
  */
 @Composable
-fun KeyLossScreen(modifier: Modifier = Modifier, restoreAvailable: Boolean = true, onRestore: () -> Unit = {}) {
+fun KeyLossScreen(modifier: Modifier = Modifier, restoreAvailable: Boolean = true, onRestore: () -> Unit = {}, onAutoRestore: (() -> Unit)? = null) {
     GateMessage(
         title = stringResource(R.string.keyloss_title),
         paragraphs = listOf(stringResource(R.string.keyloss_body), stringResource(R.string.keyloss_kept)),
@@ -22,6 +22,8 @@ fun KeyLossScreen(modifier: Modifier = Modifier, restoreAvailable: Boolean = tru
         actionEnabled = restoreAvailable,
         onAction = onRestore,
         modifier = modifier,
+        secondary = onAutoRestore?.let { stringResource(R.string.auto_restore) },
+        onSecondary = { onAutoRestore?.invoke() },
     )
 }
 

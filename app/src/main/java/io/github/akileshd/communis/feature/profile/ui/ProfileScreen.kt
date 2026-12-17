@@ -63,10 +63,14 @@ fun ProfileRoute(
     onBackUp: () -> Unit = {},
     onRestore: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onAutoFlow: (io.github.akileshd.communis.feature.backup.auto.ui.AutoFlowMode) -> Unit = {},
+    onAutoRestore: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     updatesViewModel: UpdateSettingsViewModel = hiltViewModel(),
+    autoViewModel: io.github.akileshd.communis.feature.backup.auto.ui.AutoBackupSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val auto by autoViewModel.uiState.collectAsStateWithLifecycle()
     val updates by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingLock by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -76,6 +80,7 @@ fun ProfileRoute(
     }
     LifecycleStartEffect(viewModel) {
         viewModel.refreshScreenLock()
+        autoViewModel.refresh()
         onStopOrDispose {}
     }
     ProfileScreen(
@@ -93,6 +98,16 @@ fun ProfileRoute(
         onCheckNow = updatesViewModel::checkNow,
         onReleasesPage = { openInBrowser(context) },
         onAbout = onAbout,
+        auto = auto,
+        autoActions = AutoBackupActions(
+            open = onAutoFlow,
+            restore = onAutoRestore,
+            setInterval = { autoViewModel.setInterval(it) },
+            setIncludeVoice = { autoViewModel.setIncludeVoice(it) },
+            backUpNow = { autoViewModel.backUpNow() },
+            pickFolderAgain = { autoViewModel.pickFolderAgain(it) },
+            turnOff = { autoViewModel.turnOff(it) },
+        ),
         debugRows = viewModel.debugRows.map { row -> row.label to { context.startActivity(row.intent(context)) } },
         modifier = modifier,
     )
@@ -113,6 +128,8 @@ fun ProfileScreen(
     onCheckNow: () -> Unit = {},
     onReleasesPage: () -> Unit = {},
     onAbout: () -> Unit = {},
+    auto: io.github.akileshd.communis.feature.backup.auto.ui.AutoSettingsUi = io.github.akileshd.communis.feature.backup.auto.ui.AutoSettingsUi(),
+    autoActions: AutoBackupActions = AutoBackupActions(),
     debugRows: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val spacing = CommunisTheme.spacing
@@ -166,6 +183,7 @@ fun ProfileScreen(
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
             LinkRow(stringResource(R.string.settings_restore), onRestore)
             HorizontalDivider(thickness = CommunisTheme.sizes.hairline, color = palette.hairline)
+            if (auto.loaded) AutoBackupSection(auto, autoActions)
             Spacer(Modifier.height(spacing.sm))
             val dates = rememberDateFormatter()
             Text(
@@ -275,7 +293,7 @@ private fun Section(title: String) {
 
 /** A setting whose value is chosen elsewhere: title, the value in Muted, a quiet Arrow. */
 @Composable
-private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
+internal fun ValueRow(title: String, value: String, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val spacing = CommunisTheme.spacing
     Row(
@@ -339,7 +357,7 @@ private fun LockAfterSheet(selected: LockAfter, onSelect: (LockAfter) -> Unit, o
 }
 
 @Composable
-private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+internal fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val palette = CommunisTheme.palette
     val spacing = CommunisTheme.spacing
     Row(
@@ -379,7 +397,7 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
 @Composable
 private fun ProfileScreenPreview() {
     CommunisTheme(darkTheme = false) {
-        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE, lastBackupAtMillis = 1_797_000_000_000L), {}, updates = UpdateSettingsUi(loaded = true, dailyCheck = true, version = "1.0.0", status = UpdateStatus.UpToDate)) }
+        Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, appLockEnabled = true, lockAfter = LockAfter.ONE_MINUTE, lastBackupAtMillis = 1_797_000_000_000L), {}, updates = UpdateSettingsUi(loaded = true, dailyCheck = true, version = "1.0.0", status = UpdateStatus.UpToDate), auto = previewAuto) }
     }
 }
 
@@ -390,3 +408,12 @@ private fun ProfileScreenDarkLargePreview() {
         Surface(color = CommunisTheme.palette.background) { ProfileScreen(SettingsUiState(loaded = true, voiceNotesEnabled = false, hasScreenLock = false), {}, updates = UpdateSettingsUi(loaded = true, version = "1.0.0", checkNowFailed = true)) }
     }
 }
+
+private val previewAuto = io.github.akileshd.communis.feature.backup.auto.ui.AutoSettingsUi(
+    loaded = true,
+    enabled = true,
+    folderName = "Documents",
+    status = io.github.akileshd.communis.feature.backup.auto.data.AutoStatus(
+        io.github.akileshd.communis.feature.backup.auto.data.AutoStatusKind.Saved, 1_797_000_000_000L, 0, 182_000_000L,
+    ),
+)

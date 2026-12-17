@@ -74,7 +74,7 @@ fun CommunisApp(
     }
 }
 
-private enum class KeyLossStep { Explain, Notice, Restore }
+private enum class KeyLossStep { Explain, Notice, Restore, AutoNotice, AutoRestore }
 
 /**
  * Key-loss screen → the notice (#195) → the Restore flow. After a restore, [onRestored] sends the
@@ -84,7 +84,19 @@ private enum class KeyLossStep { Explain, Notice, Restore }
 private fun KeyLossRestore(onRestored: () -> Unit, modifier: Modifier = Modifier) {
     var step by rememberSaveable { mutableStateOf(KeyLossStep.Explain) }
     when (step) {
-        KeyLossStep.Explain -> KeyLossScreen(modifier, restoreAvailable = true, onRestore = { step = KeyLossStep.Notice })
+        KeyLossStep.Explain -> KeyLossScreen(
+            modifier, restoreAvailable = true, onRestore = { step = KeyLossStep.Notice }, onAutoRestore = { step = KeyLossStep.AutoNotice },
+        )
+        KeyLossStep.AutoNotice -> {
+            BackHandler { step = KeyLossStep.Explain }
+            KeyLossNotice(onContinue = { step = KeyLossStep.AutoRestore }, modifier = modifier)
+        }
+        KeyLossStep.AutoRestore -> {
+            BackHandler { step = KeyLossStep.Explain }
+            io.github.akileshd.communis.feature.backup.auto.ui.AutoRestoreRoute(
+                onClose = { step = KeyLossStep.Explain }, keyLoss = true, onDone = onRestored, modifier = modifier,
+            )
+        }
         KeyLossStep.Notice -> {
             BackHandler { step = KeyLossStep.Explain }
             KeyLossNotice(onContinue = { step = KeyLossStep.Restore }, modifier = modifier)

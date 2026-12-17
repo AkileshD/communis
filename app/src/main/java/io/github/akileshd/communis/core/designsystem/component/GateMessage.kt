@@ -41,6 +41,8 @@ fun GateMessage(
     actionEnabled: Boolean = true,
     note: String? = null,
     showLogo: Boolean = false,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     val colors = CommunisTheme.colors
@@ -74,6 +76,12 @@ fun GateMessage(
             if (action != null) {
                 Spacer(Modifier.height(spacing.lg))
                 PrimaryButton(action, onAction, enabled = actionEnabled)
+            }
+            if (secondary != null) {
+                Spacer(Modifier.height(spacing.xs))
+                androidx.compose.material3.TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth().heightIn(min = sizes.touchTarget)) {
+                    Text(secondary, style = CommunisTheme.typography.labelLarge, color = CommunisTheme.palette.muted)
+                }
             }
             note?.let {
                 Spacer(Modifier.height(spacing.sm))

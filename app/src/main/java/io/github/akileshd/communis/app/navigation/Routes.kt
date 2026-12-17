@@ -62,6 +62,14 @@ data object BackupRoute
 @Serializable
 data object RestoreRoute
 
+/** Automatic backups: turning on, Start over, Check my password, going on after key loss (#236). */
+@Serializable
+data class AutoBackupFlowRoute(val mode: String)
+
+/** Restore from automatic backups (#239). */
+@Serializable
+data class AutoRestoreRoute(val keyLoss: Boolean = false)
+
 /** Settings → About communis (#209). */
 @Serializable
 data object AboutRoute
