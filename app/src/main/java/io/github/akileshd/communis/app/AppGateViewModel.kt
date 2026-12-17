@@ -21,6 +21,7 @@ class AppGateViewModel @Inject constructor(
     private val opener: DatabaseOpener,
     private val sweeper: OrphanImageSweeper,
     private val backup: BackupService,
+    private val autoBackups: io.github.akileshd.communis.feature.backup.auto.data.AutoBackupRunner,
     @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val _state = MutableStateFlow<DatabaseOpenResult?>(null)
@@ -37,6 +38,7 @@ class AppGateViewModel @Inject constructor(
         viewModelScope.launch {
             val result = opener.open()
             _state.value = result
+            autoBackups.journalReady = result == DatabaseOpenResult.Ready
             // Best effort, off the UI path; a failure is retried on the next start (#99).
             if (result == DatabaseOpenResult.Ready) appScope.launch { sweeper.sweep() }
         }

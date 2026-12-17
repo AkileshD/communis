@@ -67,6 +67,36 @@ interface BackupDao {
     @Query("SELECT threadId, COUNT(*) AS size FROM entries WHERE threadId IS NOT NULL GROUP BY threadId")
     suspend fun threadSizes(): List<ThreadSize>
 
+    // Replace-restore (#239): every journal row goes, in an order the RESTRICT keys allow. FTS follows
+    // the entries table through Room's sync triggers.
+    @Query("DELETE FROM drafts")
+    suspend fun deleteDrafts()
+
+    @Query("DELETE FROM entries")
+    suspend fun deleteEntries()
+
+    @Query("DELETE FROM drawings")
+    suspend fun deleteDrawings()
+
+    @Query("DELETE FROM voice_markers")
+    suspend fun deleteMarkers()
+
+    @Query("DELETE FROM audio_refs")
+    suspend fun deleteAudio()
+
+    @Query("DELETE FROM image_refs")
+    suspend fun deleteImages()
+
+    @Query("DELETE FROM folders")
+    suspend fun deleteFolders()
+
+    @Query("DELETE FROM diaries")
+    suspend fun deleteDiaries()
+
+    /** A thread of one is no thread (#176): cleared after a restore. */
+    @Query("UPDATE entries SET threadId = NULL WHERE threadId IN (SELECT threadId FROM entries WHERE threadId IS NOT NULL GROUP BY threadId HAVING COUNT(*) < 2)")
+    suspend fun clearLoneThreads()
+
     @Query("SELECT COALESCE(MAX(sortOrder), 0) FROM folders")
     suspend fun maxSortOrder(): Int
 

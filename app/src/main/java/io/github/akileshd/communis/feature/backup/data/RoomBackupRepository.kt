@@ -2,6 +2,8 @@ package io.github.akileshd.communis.feature.backup.data
 
 import androidx.room.withTransaction
 import io.github.akileshd.communis.core.database.CommunisDatabase
+import io.github.akileshd.communis.core.database.ComfortPile
+import io.github.akileshd.communis.core.database.Diaries
 import io.github.akileshd.communis.core.database.detailsOf
 import io.github.akileshd.communis.core.database.entity.AudioRefEntity
 import io.github.akileshd.communis.core.database.entity.DiaryEntity
@@ -21,6 +23,7 @@ import io.github.akileshd.communis.feature.backup.domain.PhoneDiary
 import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.feature.backup.domain.BackupMerge
 import io.github.akileshd.communis.feature.backup.domain.MergePlan
+import io.github.akileshd.communis.feature.backup.domain.MergeSummary
 import io.github.akileshd.communis.feature.backup.domain.PhoneFolder
 import io.github.akileshd.communis.feature.backup.domain.PhoneState
 import java.time.Instant
@@ -49,6 +52,13 @@ interface BackupRepository {
      * the caller removes what [place] put down.
      */
     suspend fun commit(backup: JournalDto, facts: MediaFacts, place: suspend (MergePlan) -> Unit): MergePlan
+
+    /**
+     * Replace-restore (#239), in one transaction: deletes every journal row, calls [place], inserts
+     * [backup] exactly (ids, built-ins and hidden diaries kept), then the invariants: one Comfort
+     * pile, the four built-in diaries, no thread of one. Any failure rolls back.
+     */
+    suspend fun replaceAll(backup: JournalDto, facts: MediaFacts, place: suspend () -> Unit)
 }
 
 /** The only caller of [io.github.akileshd.communis.core.database.dao.BackupDao]. */
@@ -92,6 +102,34 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
     override suspend fun commit(backup: JournalDto, facts: MediaFacts, place: suspend (MergePlan) -> Unit): MergePlan = db.withTransaction {
         val plan = BackupMerge.plan(readPhone(), backup)
         place(plan)
+        insertRows(plan, facts, exact = false)
+        plan
+    }
+
+    override suspend fun replaceAll(backup: JournalDto, facts: MediaFacts, place: suspend () -> Unit) = db.withTransaction {
+        dao.deleteDrafts()
+        dao.deleteEntries()
+        dao.deleteDrawings()
+        dao.deleteMarkers()
+        dao.deleteAudio()
+        dao.deleteImages()
+        dao.deleteFolders()
+        dao.deleteDiaries()
+        place()
+        val plan = MergePlan(
+            backup.entries, backup.drafts, backup.folders, backup.memberships, backup.images, backup.audio, backup.markers, backup.drawings,
+            MergeSummary(backup.entries.size, backup.drafts.size, backup.folders.size, backup.images.size, backup.audio.size, backup.drawings.size, 0),
+            backup.diaries,
+        )
+        insertRows(plan, facts, exact = true)
+        val sql = db.openHelper.writableDatabase
+        ComfortPile.ensure(sql)
+        Diaries.ensure(sql)
+        dao.clearLoneThreads()
+    }
+
+    /** [exact]: built-in folders and diaries, and hidden diaries, are inserted as they are (replace); a merge adds only the user's own. */
+    private suspend fun insertRows(plan: MergePlan, facts: MediaFacts, exact: Boolean) {
         val indexing = BodyIndexing(db)
         dao.insertImages(
             plan.images.map { i ->
@@ -119,12 +157,17 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
         )
         plan.diaries.forEach { d ->
             val v = DiaryName.validate(d.name) as DiaryName.Validation.Valid
-            db.diaryDao().insert(DiaryEntity(d.id, v.name, v.key, builtIn = null, hidden = false, sortOrder = d.sortOrder, createdAt = Instant.ofEpochMilli(d.createdAt)))
+            db.diaryDao().insert(
+                DiaryEntity(
+                    d.id, v.name, v.key, builtIn = d.builtIn.takeIf { exact }, hidden = exact && d.hidden, sortOrder = d.sortOrder,
+                    createdAt = Instant.ofEpochMilli(d.createdAt),
+                ),
+            )
         }
         dao.insertFolders(
             plan.folders.map { f ->
                 val v = FolderName.validate(f.name) as FolderName.Validation.Valid
-                FolderEntity(f.id, v.name, v.key, Instant.ofEpochMilli(f.createdAt), f.sortOrder, builtIn = null)
+                FolderEntity(f.id, v.name, v.key, Instant.ofEpochMilli(f.createdAt), f.sortOrder, builtIn = f.builtIn.takeIf { exact })
             },
         )
         // Derived data is recomputed, never read (#193).
@@ -159,7 +202,6 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
             )
             indexing.replaceDraftRefs(d.id, indexing.owned(d.body))
         }
-        plan
     }
 
     private fun EntryEntity.toDto() = EntryDto(

@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appLock: AppLock
+    @Inject lateinit var autoBackups: io.github.akileshd.communis.feature.backup.auto.data.AutoBackupRunner
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Drop whatever the caller sent (incl. Navigation's deep-link extras) before anything reads it.
@@ -82,6 +83,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Rotation and dark mode recreate the activity: that isn't leaving the app (#191).
         appLock.onStop(changingConfigurations = isChangingConfigurations)
+        // Leaving the app is when an automatic backup may run (#237); it runs whether or not the lock is up.
+        if (!isChangingConfigurations) autoBackups.onAppStop()
     }
 
     private fun setSecure(secure: Boolean) {

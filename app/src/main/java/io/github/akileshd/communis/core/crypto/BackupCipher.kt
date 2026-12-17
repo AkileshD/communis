@@ -105,7 +105,28 @@ object BackupCipher {
     fun encrypt(out: OutputStream, key: SecretKeySpec, header: Header): OutputStream {
         val aad = header.encode()
         out.write(aad)
-        return EncryptingStream(out, key, header, aad)
+        return EncryptingStream(out, key, header.chunkSize, header.noncePrefix, aad)
+    }
+
+    /**
+     * The same chunked AES-256-GCM with a key the caller already has (automatic backups, #235). The
+     * caller writes its own plain header first and passes it as [aad]; nothing here writes it.
+     */
+    fun encryptKeyed(out: OutputStream, key: SecretKeySpec, aad: ByteArray, chunkSize: Int, noncePrefix: ByteArray): OutputStream {
+        require(chunkSize in MIN_CHUNK_SIZE..MAX_CHUNK_SIZE && noncePrefix.size == NONCE_PREFIX_SIZE) { "bad parameters" }
+        return EncryptingStream(out, key, chunkSize, noncePrefix, aad)
+    }
+
+    /** Reads what [encryptKeyed] wrote, after the caller has read and checked the plain header ([aad]). */
+    fun decryptKeyed(input: InputStream, key: SecretKeySpec, aad: ByteArray, chunkSize: Int, noncePrefix: ByteArray): InputStream {
+        if (chunkSize !in MIN_CHUNK_SIZE..MAX_CHUNK_SIZE || noncePrefix.size != NONCE_PREFIX_SIZE) throw BackupCipherException.Unsupported()
+        return DecryptingStream(input, key, chunkSize, noncePrefix, aad)
+    }
+
+    /** Bytes [encryptKeyed] writes for [plainBytes] of payload (header not included). */
+    fun encryptedSize(plainBytes: Long, chunkSize: Int): Long {
+        val chunks = if (plainBytes == 0L) 1L else (plainBytes + chunkSize - 1) / chunkSize
+        return plainBytes + chunks * TAG_BYTES
     }
 
     /**
@@ -116,7 +137,7 @@ object BackupCipher {
         val headerBytes = input.readExactly(HEADER_SIZE) ?: throw BackupCipherException.NotABackup()
         val header = parseHeader(headerBytes)
         val key = deriveKey(password, header)
-        return DecryptingStream(input, key, header, headerBytes)
+        return DecryptingStream(input, key, header.chunkSize, header.noncePrefix, headerBytes)
     }
 
     internal fun nonce(prefix: ByteArray, index: Int, last: Boolean): ByteArray =
@@ -125,10 +146,11 @@ object BackupCipher {
     private class EncryptingStream(
         out: OutputStream,
         private val key: SecretKeySpec,
-        private val header: Header,
+        chunkSize: Int,
+        private val noncePrefix: ByteArray,
         private val aad: ByteArray,
     ) : FilterOutputStream(out) {
-        private val buffer = ByteArray(header.chunkSize)
+        private val buffer = ByteArray(chunkSize)
         private var filled = 0
         private var index = 0
         private var closed = false
@@ -153,7 +175,7 @@ object BackupCipher {
 
         private fun seal(last: Boolean) {
             if (index == Int.MAX_VALUE) throw IOException("too many chunks")
-            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, nonce(header.noncePrefix, index, last)))
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, nonce(noncePrefix, index, last)))
             cipher.updateAAD(aad)
             out.write(cipher.doFinal(buffer, 0, filled))
             filled = 0
@@ -178,10 +200,11 @@ object BackupCipher {
     private class DecryptingStream(
         private val input: InputStream,
         private val key: SecretKeySpec,
-        private val header: Header,
+        chunkSize: Int,
+        private val noncePrefix: ByteArray,
         private val aad: ByteArray,
     ) : InputStream() {
-        private val record = header.chunkSize + TAG_BYTES
+        private val record = chunkSize + TAG_BYTES
         private var pending: ByteArray? = input.readUpTo(record)
         private var plain = ByteArray(0)
         private var pos = 0
@@ -197,7 +220,7 @@ object BackupCipher {
             val last = next == null || next.isEmpty()
             if (current.size < TAG_BYTES) throw failure()
             try {
-                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, nonce(header.noncePrefix, index, last)))
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, nonce(noncePrefix, index, last)))
                 cipher.updateAAD(aad)
                 plain.fill(0)
                 plain = cipher.doFinal(current)
