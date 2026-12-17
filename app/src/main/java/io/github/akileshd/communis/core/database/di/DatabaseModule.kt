@@ -70,5 +70,8 @@ abstract class RepositoryModule {
     abstract fun bindDrawingRepository(impl: RoomDrawingRepository): DrawingRepository
 
     @Binds
+    abstract fun bindDiaryRepository(impl: io.github.akileshd.communis.core.database.repository.RoomDiaryRepository): io.github.akileshd.communis.domain.repository.DiaryRepository
+
+    @Binds
     abstract fun bindAudioRepository(impl: RoomAudioRepository): AudioRepository
 }

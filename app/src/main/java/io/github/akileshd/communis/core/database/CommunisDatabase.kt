@@ -16,6 +16,8 @@ import io.github.akileshd.communis.core.database.entity.AudioRefEntity
 import io.github.akileshd.communis.core.database.entity.DraftAudioCrossRef
 import io.github.akileshd.communis.core.database.entity.DraftImageCrossRef
 import io.github.akileshd.communis.core.database.entity.DrawingEntity
+import io.github.akileshd.communis.core.database.entity.DiaryEntity
+import io.github.akileshd.communis.core.database.dao.DiaryDao
 import io.github.akileshd.communis.core.database.entity.EntryImageCrossRef
 import io.github.akileshd.communis.core.database.dao.DrawingDao
 import io.github.akileshd.communis.core.database.entity.DraftEntity
@@ -46,6 +48,7 @@ import io.github.akileshd.communis.core.database.entity.ImageRefEntity
         EntryImageCrossRef::class,
         DraftImageCrossRef::class,
         DrawingEntity::class,
+        DiaryEntity::class,
     ],
     version = CommunisDatabase.VERSION,
     exportSchema = true,
@@ -58,11 +61,12 @@ abstract class CommunisDatabase : RoomDatabase() {
     abstract fun draftDao(): DraftDao
     abstract fun audioDao(): AudioDao
     abstract fun drawingDao(): DrawingDao
+    abstract fun diaryDao(): DiaryDao
 
     abstract fun backupDao(): BackupDao
 
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
         const val NAME = "communis.db"
 
         /** [openHelperFactory] must be the encrypted factory in production. */
@@ -75,6 +79,7 @@ abstract class CommunisDatabase : RoomDatabase() {
                 .openHelperFactory(openHelperFactory)
                 .addMigrations(*Migrations.ALL)
                 .addCallback(ComfortPile.callback)
+                .addCallback(Diaries.callback)
                 .build()
     }
 }

@@ -61,6 +61,7 @@ class RoomDraftRepository @Inject constructor(
             unfinished = marks.unfinished,
             linkToEntryId = linkTo,
             inComfortPile = relations?.inComfortPile == true,
+            diaryId = marks.diaryId?.takeIf { db.diaryDao().exists(it) },
         )
         drafts.upsert(entity)
         indexing.replaceDraftRefs(entity.id, indexing.owned(content.body))

@@ -2,11 +2,13 @@ package io.github.akileshd.communis.domain.details
 
 /**
  * The Details row's one-line summary (DECISIONS.md #172): what is set, in the row's order:
- * stamps · first time / again · unfinished · favourite moment · linked · Comfort pile. Empty when
+ * diary (#234) · stamps · first time / again · unfinished · favourite moment · linked · Comfort pile. Empty when
  * nothing is set. The UI turns each part into words ([text] with the app's strings).
  */
 object DetailsSummary {
     sealed interface Part {
+        /** The diary's name, first (#234). */
+        data class Diary(val name: String) : Part
         data class Stamps(val count: Int) : Part
         data class Seen(val experience: Experience) : Part
         data object Unfinished : Part
@@ -15,7 +17,8 @@ object DetailsSummary {
         data object ComfortPile : Part
     }
 
-    fun parts(details: EntryDetails, linked: Boolean, inComfortPile: Boolean): List<Part> = buildList {
+    fun parts(details: EntryDetails, linked: Boolean, inComfortPile: Boolean, diaryName: String? = null): List<Part> = buildList {
+        diaryName?.takeIf { it.isNotBlank() }?.let { add(Part.Diary(it)) }
         if (details.stamps.isNotEmpty()) add(Part.Stamps(details.stamps.size))
         details.experience?.let { add(Part.Seen(it)) }
         if (details.unfinished) add(Part.Unfinished)
@@ -36,6 +39,7 @@ object DetailsSummary {
 
     fun text(parts: List<Part>, words: Words): String = parts.joinToString(words.separator) { part ->
         when (part) {
+            is Part.Diary -> part.name
             is Part.Stamps -> words.stamps(part.count)
             is Part.Seen -> words.experience(part.experience)
             Part.Unfinished -> words.unfinished

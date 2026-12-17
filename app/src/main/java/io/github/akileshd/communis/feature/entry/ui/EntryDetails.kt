@@ -41,7 +41,7 @@ import io.github.akileshd.communis.domain.details.MomentTime
  */
 @Composable
 internal fun DetailsMeta(details: EntryDetails, modifier: Modifier = Modifier) {
-    if (details.isEmpty) return
+    if (!details.hasMarks) return
     val spacing = CommunisTheme.spacing
     val line = detailsLine(details)
     Column(modifier) {

@@ -39,7 +39,7 @@ internal fun EntryEntity.toDomain() = Entry(
     pinnedAt = pinnedAt,
     opensOn = opensOn,
     letterReadAt = letterReadAt,
-    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote),
+    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote, diaryId),
     threadId = threadId,
 )
 
@@ -47,15 +47,23 @@ internal fun EntryEntity.toDomain() = Entry(
  * The marks from their columns (#173). Lenient: an unknown experience reads as not set, a moment
  * out of range is dropped, the stamp codec never throws.
  */
-internal fun detailsOf(stamps: String?, experience: String?, unfinished: Boolean, momentSec: Int?, momentNote: String?) = EntryDetails(
+internal fun detailsOf(stamps: String?, experience: String?, unfinished: Boolean, momentSec: Int?, momentNote: String?, diaryId: String? = null) = EntryDetails(
     stamps = StampCodec.decode(stamps),
     experience = Experience.entries.firstOrNull { it.name == experience },
     unfinished = unfinished,
     moment = momentSec?.takeIf { it in 0..MomentTime.MAX_SECONDS }?.let { FavouriteMoment(it, MomentTime.cleanNote(momentNote)) },
+    diaryId = diaryId,
 )
 
 /** The marks as their columns (#173). */
-internal data class DetailsColumns(val stamps: String?, val experience: String?, val unfinished: Boolean, val momentSec: Int?, val momentNote: String?)
+internal data class DetailsColumns(
+    val stamps: String?,
+    val experience: String?,
+    val unfinished: Boolean,
+    val momentSec: Int?,
+    val momentNote: String?,
+    val diaryId: String?,
+)
 
 internal fun EntryDetails.columns() = DetailsColumns(
     stamps = StampCodec.encode(stamps),
@@ -63,6 +71,7 @@ internal fun EntryDetails.columns() = DetailsColumns(
     unfinished = unfinished,
     momentSec = moment?.seconds?.coerceIn(0, MomentTime.MAX_SECONDS),
     momentNote = moment?.let { MomentTime.cleanNote(it.note) },
+    diaryId = diaryId,
 )
 
 internal fun io.github.akileshd.communis.core.database.dao.ThreadRow.toDomain() = io.github.akileshd.communis.domain.model.ThreadEntry(
@@ -97,7 +106,7 @@ internal fun DraftEntity.toDomain() = Draft(
     updatedAt = updatedAt,
     cover = coverImageId?.let { DraftCover(it, coverAccentColor) },
     opensOn = opensOn,
-    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote),
+    details = detailsOf(stamps, experience, unfinished, favouriteMomentSec, favouriteMomentNote, diaryId),
     relations = NewEntryRelations(linkToEntryId, inComfortPile),
 )
 
@@ -126,3 +135,12 @@ internal fun AudioRefEntity.toDomain() = AudioRef(
 )
 
 internal fun VoiceMarkerEntity.toDomain() = VoiceMarker(id = id, audioId = audioId, positionMs = positionMs, label = label, createdAt = createdAt)
+
+internal fun io.github.akileshd.communis.core.database.entity.DiaryEntity.toDomain() = io.github.akileshd.communis.domain.model.Diary(
+    id = id,
+    name = name,
+    sortOrder = sortOrder,
+    createdAt = createdAt,
+    builtIn = io.github.akileshd.communis.domain.model.BuiltInDiary.ofKey(builtIn),
+    hidden = hidden,
+)

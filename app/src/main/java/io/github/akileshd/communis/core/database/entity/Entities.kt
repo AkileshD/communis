@@ -34,6 +34,12 @@ data class ImageRefEntity(
             childColumns = ["coverImageId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = DiaryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["diaryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index("coverImageId"),
@@ -41,6 +47,7 @@ data class ImageRefEntity(
         Index("createdAt"),
         Index("pinned", "pinnedAt"),
         Index("threadId"),
+        Index("diaryId"),
     ],
 )
 data class EntryEntity(
@@ -74,6 +81,8 @@ data class EntryEntity(
     @ColumnInfo(defaultValue = "0") val unfinished: Boolean = false,
     /** v7 (#174): stamp words + moment note, for FTS only; never counted as words. */
     val detailsPlain: String? = null,
+    /** v8 (#233): the diary it is in; SET NULL when that diary is deleted. Never indexed. */
+    val diaryId: String? = null,
 )
 
 /** External-content FTS4 index over entries (DECISIONS.md #30); Room keeps it in sync with triggers. */
@@ -99,6 +108,23 @@ data class FolderEntity(
     val sortOrder: Int,
     /** v7 (#171): `COMFORT` for the Comfort pile; null for the user's own folders. Unique. */
     val builtIn: String? = null,
+)
+
+/** A diary (schema v8, #233). [builtIn]: ANIME_MANGA, MOVIES, TV or BOOKS for the four the app keeps. */
+@Entity(
+    tableName = "diaries",
+    indices = [Index("nameKey", unique = true), Index("builtIn", unique = true), Index("sortOrder")],
+)
+data class DiaryEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    /** NFC-normalised, lower-cased [name]; unique among diaries. */
+    val nameKey: String,
+    val builtIn: String?,
+    /** Only built-ins can be hidden; their entries keep [EntryEntity.diaryId]. */
+    @ColumnInfo(defaultValue = "0") val hidden: Boolean,
+    val sortOrder: Int,
+    val createdAt: Instant,
 )
 
 /**
@@ -127,8 +153,14 @@ data class FolderEntity(
             childColumns = ["linkToEntryId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = DiaryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["diaryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("entryId", unique = true), Index("updatedAt"), Index("coverImageId"), Index("linkToEntryId")],
+    indices = [Index("entryId", unique = true), Index("updatedAt"), Index("coverImageId"), Index("linkToEntryId"), Index("diaryId")],
 )
 data class DraftEntity(
     @PrimaryKey val id: String,
@@ -154,6 +186,8 @@ data class DraftEntity(
     val linkToEntryId: String? = null,
     /** v7 (#175): a new entry's In Comfort pile switch, applied on save. */
     @ColumnInfo(defaultValue = "0") val inComfortPile: Boolean = false,
+    /** v8 (#233): the diary being chosen, applied on save; SET NULL if that diary goes. */
+    val diaryId: String? = null,
 )
 
 /** Many-to-many entry <-> folder (DECISIONS.md #28). */

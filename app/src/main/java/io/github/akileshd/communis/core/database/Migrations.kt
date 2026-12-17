@@ -193,5 +193,35 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    /**
+     * v8 adds diaries (DECISIONS.md #233), the first migration that runs on released installs
+     * (1.0.0 shipped v7, #212). It only adds: the `diaries` table, then `entries.diaryId` and
+     * `drafts.diaryId` with `ALTER TABLE … ADD COLUMN … REFERENCES` (allowed because the default is
+     * NULL), so no table is rebuilt and no existing row is rewritten; every entry and draft starts
+     * in no diary. The four built-ins go into the new, empty table, so no `nameKey` can clash.
+     * SQL copied from the exported 8.json.
+     */
+    val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `diaries` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `nameKey` TEXT NOT NULL, " +
+                    "`builtIn` TEXT, `hidden` INTEGER NOT NULL DEFAULT 0, `sortOrder` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_diaries_nameKey` ON `diaries` (`nameKey`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_diaries_builtIn` ON `diaries` (`builtIn`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diaries_sortOrder` ON `diaries` (`sortOrder`)")
+            listOf("entries", "drafts").forEach { table ->
+                db.execSQL(
+                    "ALTER TABLE `$table` ADD COLUMN `diaryId` TEXT REFERENCES `diaries`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_${table}_diaryId` ON `$table` (`diaryId`)")
+            }
+            Diaries.ensure(db)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(
+        MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+    )
 }

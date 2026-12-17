@@ -158,7 +158,7 @@ interface EntryDao {
         """
         UPDATE entries SET stamps = :stamps, experience = :experience, unfinished = :unfinished,
             favouriteMomentSec = :momentSec, favouriteMomentNote = :momentNote, detailsPlain = :detailsPlain,
-            updatedAt = :updatedAt
+            diaryId = :diaryId, updatedAt = :updatedAt
         WHERE id = :id
         """,
     )
@@ -170,6 +170,7 @@ interface EntryDao {
         momentSec: Int?,
         momentNote: String?,
         detailsPlain: String?,
+        diaryId: String?,
         updatedAt: Instant,
     ): Int
 

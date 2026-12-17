@@ -17,8 +17,17 @@ data class EntryDetails(
     val experience: Experience? = null,
     val unfinished: Boolean = false,
     val moment: FavouriteMoment? = null,
+    /**
+     * The diary this entry is in (#233), or null. Carried with the marks so drafts, autosave and
+     * save hold it like the others (#240 b); never indexed for search.
+     */
+    val diaryId: String? = null,
 ) {
-    val isEmpty: Boolean get() = stamps.isEmpty() && experience == null && !unfinished && moment == null
+    /** Nothing set, the diary included (a draft with only a diary is kept). */
+    val isEmpty: Boolean get() = !hasMarks && diaryId == null
+
+    /** Whether any mark is set, not counting the diary. */
+    val hasMarks: Boolean get() = stamps.isNotEmpty() || experience != null || unfinished || moment != null
 
     /**
      * What search indexes for these marks (#174): the stamp words, then the moment's note, one per

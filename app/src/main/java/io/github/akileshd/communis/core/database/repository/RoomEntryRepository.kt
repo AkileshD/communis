@@ -51,6 +51,7 @@ class RoomEntryRepository @Inject constructor(
     private val images = db.imageRefDao()
     private val drafts = db.draftDao()
     private val folders = db.folderDao()
+    private val diaries = db.diaryDao()
     private val indexing = BodyIndexing(db)
 
     private fun today(): LocalDate = now().atZone(zone).toLocalDate()
@@ -178,7 +179,10 @@ class RoomEntryRepository @Inject constructor(
 
     override suspend fun setDetails(id: String, details: EntryDetails): Boolean {
         val c = details.columns()
-        return entries.setDetails(id, c.stamps, c.experience, c.unfinished, c.momentSec, c.momentNote, indexing.detailsPlain(details), now()) > 0
+        return db.withTransaction {
+            val diaryId = c.diaryId?.takeIf { diaries.exists(it) }
+            entries.setDetails(id, c.stamps, c.experience, c.unfinished, c.momentSec, c.momentNote, indexing.detailsPlain(details), diaryId, now()) > 0
+        }
     }
 
     override fun observeOwnStampWords(): Flow<List<String>> = entries.observeOwnStampLists().map { lists ->
@@ -231,7 +235,7 @@ class RoomEntryRepository @Inject constructor(
             .map { list -> today().let { today -> list.map { it.toDomain(today) } } }
     }
 
-    private fun EntryEntity.withDetails(details: EntryDetails): EntryEntity {
+    private suspend fun EntryEntity.withDetails(details: EntryDetails): EntryEntity {
         val c = details.columns()
         return copy(
             stamps = c.stamps,
@@ -240,6 +244,8 @@ class RoomEntryRepository @Inject constructor(
             favouriteMomentSec = c.momentSec,
             favouriteMomentNote = c.momentNote,
             detailsPlain = indexing.detailsPlain(details),
+            // A diary that is gone (deleted meanwhile) is dropped rather than failing the save (#233).
+            diaryId = c.diaryId?.takeIf { diaries.exists(it) },
         )
     }
 

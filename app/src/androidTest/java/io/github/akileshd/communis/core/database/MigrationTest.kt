@@ -54,11 +54,11 @@ class MigrationTest {
     }
 
     /**
-     * 1 -> 7 the way the app does it: Room opens a version 1 file with every migration and its open
-     * callback. The entry survives, the Comfort pile exists, and search follows stamp words and the
-     * moment note through the triggers Room makes after migrating.
+     * 1 -> 8 the way the app does it: Room opens a version 1 file with every migration and its open
+     * callbacks. The entry survives, the Comfort pile and the four built-in diaries exist, and search
+     * follows stamp words and the moment note through the triggers Room makes after migrating.
      */
-    @Test fun version1To7OpensThroughRoom() = runTest {
+    @Test fun version1To8OpensThroughRoom() = runTest {
         appContext.deleteDatabase(name)
         helper.createDatabase(name, 1).apply {
             execSQL(
@@ -84,6 +84,10 @@ class MigrationTest {
             assertEquals("Comfort pile", c.getString(0))
             assertEquals("COMFORT", c.getString(1))
         }
+        sql.query("SELECT builtIn FROM diaries ORDER BY sortOrder").use { c ->
+            assertEquals(listOf("ANIME_MANGA", "MOVIES", "TV", "BOOKS"), generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList())
+        }
+        sql.query("SELECT diaryId FROM entries").use { c -> c.moveToFirst(); assertTrue(c.isNull(0)) }
         db.close()
         appContext.deleteDatabase(name)
     }
@@ -444,6 +448,94 @@ class MigrationTest {
         // Running it again (every open does) changes nothing.
         ComfortPile.ensure(db)
         db.query("SELECT COUNT(*) FROM folders").use { c -> c.moveToFirst(); assertEquals(2, c.getInt(0)) }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /**
+     * 7 -> 8, the first migration on released installs (1.0.0, #212): it only adds. Every column of
+     * every existing entry, draft, folder and cross-ref is byte-for-byte what it was, nothing is in
+     * a diary, the four built-ins exist once, and deleting a diary clears its entries' `diaryId`.
+     */
+    @Test fun migrate7To8OnlyAddsDiaries() {
+        appContext.deleteDatabase(name)
+        val tables = listOf("entries", "drafts", "folders", "entry_folder_cross_ref", "entry_audio_cross_ref", "image_refs", "audio_refs")
+        fun dump(db: androidx.sqlite.db.SupportSQLiteDatabase, table: String, skip: Set<String> = emptySet()): List<List<String?>> =
+            db.query("SELECT * FROM $table ORDER BY rowid").use { c ->
+                val cols = c.columnNames.indices.filter { c.getColumnName(it) !in skip }
+                buildList { while (c.moveToNext()) add(cols.map { i -> c.getColumnName(i) + "=" + (if (c.getType(i) == android.database.Cursor.FIELD_TYPE_BLOB) c.getBlob(i).toList().toString() else c.getString(i)) }) }
+            }
+
+        lateinit var old: Map<String, List<List<String?>>>
+        helper.createDatabase(name, 7).apply {
+            execSQL("INSERT INTO image_refs (id, source, width, height, mimeType, byteSize, createdAt) VALUES ('i1', 'DEVICE', 10, 20, 'image/jpeg', 5, 1000)")
+            execSQL("INSERT INTO audio_refs (id, mimeType, byteSize, durationMs, waveform, source, createdAt) VALUES ('a1', 'audio/mp4', 10, 5000, X'00FF', 'RECORDED', 3000)")
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, experiencedOn, createdAt, updatedAt, " +
+                    "pinned, pinnedAt, opensOn, letterReadAt, stamps, threadId, favouriteMomentSec, favouriteMomentNote, experience, unfinished, detailsPlain) " +
+                    "VALUES ('e1', 'Lighthouse', 'b\n[[voice:a1]]', 'tower', 'i1', 'dusk', 7, 20000, 1000, 1001, 1, 1002, NULL, NULL, 's1:f:CRIED', 't1', 4360, 'the bell', 'AGAIN', 1, 'Cried\nthe bell'), " +
+                    "('e2', 'Other', 'c', 'c', NULL, 'moss', NULL, 20001, 1000, 1001, 0, NULL, 30000, 2000, NULL, 't1', NULL, NULL, 'FIRST', 0, NULL)",
+            )
+            execSQL("INSERT INTO entries_fts(entries_fts) VALUES ('rebuild')")
+            execSQL("INSERT INTO entry_audio_cross_ref (entryId, audioId) VALUES ('e1', 'a1')")
+            execSQL(
+                "INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, coverImageId, coverAccentColor, opensOn, stamps, " +
+                    "favouriteMomentSec, favouriteMomentNote, experience, unfinished, linkToEntryId, inComfortPile) " +
+                    "VALUES ('d1', 'e1', 'Draft', 'draft', 20002, 2000, 2001, 'i1', 3, NULL, 's1:c:harbour', 60, 'n', 'AGAIN', 1, NULL, 0), " +
+                    "('d2', NULL, NULL, 'new', 20003, 2000, 2001, NULL, NULL, 40000, NULL, NULL, NULL, NULL, 0, 'e2', 1)",
+            )
+            execSQL("INSERT INTO folders (id, name, nameKey, createdAt, sortOrder, builtIn) VALUES ('f0', 'Comfort pile', 'comfort pile', 1, -1, 'COMFORT'), ('f1', 'Movies', 'movies', 1000, 0, NULL)")
+            execSQL("INSERT INTO entry_folder_cross_ref (entryId, folderId) VALUES ('e1', 'f1'), ('e2', 'f0')")
+            old = tables.associateWith { dump(this, it) }
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 8, true, Migrations.MIGRATION_7_8)
+        tables.forEach { t -> assertEquals("table $t unchanged", old.getValue(t), dump(db, t, skip = setOf("diaryId"))) }
+        db.query("SELECT COUNT(*) FROM entries WHERE diaryId IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        db.query("SELECT COUNT(*) FROM drafts WHERE diaryId IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        fun builtIns() = db.query("SELECT builtIn, name, nameKey, hidden, sortOrder FROM diaries ORDER BY sortOrder").use { c ->
+            buildList { while (c.moveToNext()) add("${c.getString(0)}|${c.getString(1)}|${c.getString(2)}|${c.getInt(3)}|${c.getInt(4)}") }
+        }
+        val expected = listOf("ANIME_MANGA|Anime & Manga|anime & manga|0|0", "MOVIES|Movies|movies|0|1", "TV|TV|tv|0|2", "BOOKS|Books|books|0|3")
+        assertEquals(expected, builtIns())
+        // Every open runs it again: nothing changes.
+        Diaries.ensure(db)
+        assertEquals(expected, builtIns())
+        fun matches(q: String) = db.query("SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH '$q'").use { c -> c.moveToFirst(); c.getInt(0) }
+        assertEquals(1, matches("tower"))
+        assertEquals(1, matches("bell"))
+        // A user diary deleted: its entry and draft leave it, nothing else happens.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO diaries (id, name, nameKey, builtIn, hidden, sortOrder, createdAt) VALUES ('x', 'Games', 'games', NULL, 0, 4, 1)")
+        db.execSQL("UPDATE entries SET diaryId = 'x' WHERE id = 'e1'")
+        db.execSQL("UPDATE drafts SET diaryId = 'x' WHERE id = 'd1'")
+        db.execSQL("DELETE FROM diaries WHERE id = 'x'")
+        db.query("SELECT (SELECT COUNT(*) FROM entries), (SELECT COUNT(*) FROM drafts), (SELECT COUNT(*) FROM entries WHERE diaryId IS NOT NULL), (SELECT COUNT(*) FROM drafts WHERE diaryId IS NOT NULL)").use { c ->
+            c.moveToFirst()
+            assertEquals(listOf(2, 2, 0, 0), (0..3).map { c.getInt(it) })
+        }
+        db.close()
+        appContext.deleteDatabase(name)
+    }
+
+    /** 7 -> 8 through Room, as the update from 1.0.0 does it: entries, search and the draft survive. */
+    @Test fun version7To8OpensThroughRoom() = runTest {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 7).apply {
+            execSQL(
+                "INSERT INTO entries (id, title, body, bodyPlain, coverImageId, defaultCoverKey, accentColor, experiencedOn, createdAt, updatedAt, pinned, pinnedAt, unfinished) " +
+                    "VALUES ('e1', 'Frieren', 'b', 'the bell tower', NULL, 'dusk', NULL, 20000, 1000, 1000, 0, NULL, 0)",
+            )
+            execSQL("INSERT INTO entries_fts(entries_fts) VALUES ('rebuild')")
+            execSQL("INSERT INTO drafts (id, entryId, title, body, experiencedOn, createdAt, updatedAt, unfinished, inComfortPile) VALUES ('d1', NULL, NULL, 'half', 20003, 1, 2, 0, 0)")
+            close()
+        }
+        val db = CommunisDatabase.build(appContext, encryptedFactory(), name)
+        assertEquals(listOf("e1"), db.entryDao().observeAllByCreatedAt(java.time.LocalDate.of(2026, 12, 12)).first().map { it.id })
+        assertEquals("half", db.draftDao().getById("d1")?.body)
+        val sql = db.openHelper.writableDatabase
+        sql.query("SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH 'tower'").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        sql.query("SELECT COUNT(*) FROM diaries").use { c -> c.moveToFirst(); assertEquals(4, c.getInt(0)) }
         db.close()
         appContext.deleteDatabase(name)
     }
