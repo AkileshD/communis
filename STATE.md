@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-17 · **Phase:** **1.1 in progress** on top of v1.0.0 (#222): Part A **Diary** done (#223–#241, schema v8); Part B **automatic backups** next. Owner's earlier hands-on checks below are still open.
+**Last updated:** 2026-12-17 · **Phase:** **1.1 in progress** on top of v1.0.0 (#222): Part A **Diary** done and checked (#223–#241, schema v8); Part B **automatic backups** coded and unit-tested, device checks and Section C left (In progress). Owner's earlier hands-on checks below are still open.
 
 ## Done
 - **1.1 Part A: Diary** (2026-12-17, `DECISIONS.md` #223–#234, #240, #241), emulator only (the S25 wasn't connected).
@@ -130,6 +130,9 @@ _Update at the end of every session. Newest information at the top of each secti
 - Planning docs drafted and revised with the owner's first answers (see `DECISIONS.md` #16–31).
 
 ## In progress
+- **1.1 Part B: automatic backups** (2026-12-17, `DECISIONS.md` #235–#239, #242, open #61). Code done and unit-tested; **not yet checked on a device: don't release until the B10 checks pass.** Stopped near the weekly usage limit.
+  - **Done:** keyed streams on `BackupCipher` (Phase 5 format and tests unchanged); `keyring.cmk`, HKDF, snapshot/blob headers and names (`feature/backup/auto/domain/AutoFormat.kt`); SAF folder layer through `DocumentsContract` only (`BackupFolder.kt`); Keystore slot `communis_backup_kek` → `noBackupFilesDir/communis_backup.key`; the engine (blobs named by HMAC, photos downscaled by `BackupDownscale`, 1 GB ceiling, snapshot, read-back verify, rotation to three, pruning); the runner (`ON_STOP` and Back up now behind the one backup mutex, setup, Start over, Check my password, going on after key loss, pick the folder again, turn off keep/delete, replace-restore with the safety copy and the phone's own media kept); the pre-update copy (`PreUpdateCopy`, an `OpenHooks` run inside `DatabaseOpener`); Settings rows, the setup/check/start-over/go-on page and the restore page (also from the key-loss screen). Unit tests 578 → 599 (`AutoFormatTest`, `AutoBackupEngineTest`), lint clean, debug build compiles.
+  - **Left, in this order:** instrumented tests (replace-restore exactness: deleted entry back, new entry gone, edited entry old text, nothing doubled, the phone's original photo kept; an entry deleted before the snapshot stays gone; restore through the password on a fresh database with the Keystore key deleted; failure mid-commit; Phase 5 export → import round trip with diaries, still owed from Part A); unit tests for `DiaryName` and `PreUpdateCopy`; `connectedDebugAndroidTest`; B10 device checks on `Medium_Phone_API_37.0` and `communis_api26` (screenshots to `~/communis-shots/backups/`); B7 numbers with `seed=large`; Section C (`clean check assembleDebug assembleRelease assembleDebugAndroidTest`, the manifest-hardening proof with planted `READ_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE`, `communis.versionName=1.1.0`, CHANGELOG `## [1.1.0] - 2026-12-17`, the `scripts/release.sh` dry run, the owner's checklist). `assembleRelease` has not been run since the Part B code.
 - **Phase 6 owner checks** (new): TalkBack on the update question, update prompt, What's new, Settings → Updates and About; the app lock's cold start with the lock on (not measured: needs the PIN typed into Android's own prompt); on an API 26–29 device or the `communis_api26` AVD: unlock with the PIN and record a voice note; the real-key in-place update below (release checklist step 2) with the lock on.
 - **Phase 5 on the S25 (owner):** turn the lock on with your fingerprint; leave and return (Immediately, 1 min); share a picture in while locked (the lock comes first); make a backup to Downloads or a USB stick and restore it on the phone; TalkBack on the Back up and Restore screens (fields labelled, errors and progress read out). Not run by the agent: no phone this session, and fingerprint enrolment wasn't tried on the emulator.
 - **Round 4 on the S25** (run by the agent on 2026-12-13, debug build over the Round 3 build): items 1–5 and 7 pass: upgrade with a user "comfort Pile" folder and a draft (adopted, first, no menu; draft kept); 6th stamp refused and wrapping at 200% font in light and dark; moment error on a letter, note after a valid time; three entries linked out of date order shown in date order, cover tap opens on top, merge to 5, unlink, delete + undo, committed delete shrinks the thread; search by own stamp word, moment note, "Unfinished" meta, Comfort pile first in the folder filter. No crashes. Screenshots in `~/communis-shots/round4/s25/`; test entries and draft removed.
@@ -138,6 +141,8 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
+**Continue 1.1 Part B** from In progress → Left. Then the owner's steps below.
+
 **Owner release checklist for v1.0.0** (in this order; commands in `RELEASING.md`):
 1. **Keystore:** ~~make the key~~ done 2026-12-15 (by the agent at the owner's request, #211): `~/.communis-release/communis-release.p12`, alias `communis`, certificate SHA-256 `1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66` (in `release.sh`, README, DECISIONS); `keystore.properties` filled; password and restore notes in the git-ignored, owner-only `info/SIGNING.md`. **Still to do:** copy the `.p12` and `info/SIGNING.md` to the encrypted USB drive and the password manager, and check each copy's SHA-256 with `keytool -list -v`; then `info/SIGNING.md` may be deleted from the Mac.
 2. **Move your own journal:** on the S25, back up the old install (Profile → Back up now), uninstall the debug-signed release build left from #97 if it's still there, build the signed 1.0.0 with `scripts/release.sh` (dry run) and install `dist/communis-1.0.0.apk`, restore the backup, check entries, pictures, voice notes, lock; then remove the old install.
@@ -174,6 +179,9 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+### Session 2026-12-17 (1.1: Diary, automatic backups part 1) — stopped near the weekly usage limit
+Part A (Diary, schema v8) built, tested and checked on the emulator, including the real 1.0.0 → new update. Part B (automatic backups) coded with unit tests; instrumented tests, device checks and Section C are next (In progress). The S25 wasn't connected; the emulator was used.
+
 
 ### Session 2026-12-15 (Phase 6 Polish + release prep)
 Then, at the owner's request: commit emails rewritten to the GitHub noreply address (backup `~/communis-backup-2026-12-15`, force-pushed), CHANGELOG dated, dry run with the real key, **v1.0.0 published**; the published APK re-downloaded and checked (checksum, certificate) and the update endpoint returns v1.0.0.
