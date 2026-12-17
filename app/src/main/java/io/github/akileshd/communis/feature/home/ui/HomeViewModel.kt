@@ -17,6 +17,7 @@ import io.github.akileshd.communis.domain.text.PlainText
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
 import io.github.akileshd.communis.domain.model.Memories
 import io.github.akileshd.communis.feature.home.domain.MemoryShuffle
+import io.github.akileshd.communis.domain.repository.DiaryRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -47,6 +48,8 @@ sealed interface HomeUiState {
         val draft: DraftUi?,
         /** Open a memory (#182) is shown: some entry is at least 30 days old. */
         val canOpenMemory: Boolean = false,
+        /** The Diary row (#234): some entry is in a visible diary (a count query, #215). */
+        val hasDiary: Boolean = false,
     ) : HomeUiState {
         val isEmpty: Boolean get() = count == 0
     }
@@ -65,6 +68,7 @@ class HomeViewModel @Inject constructor(
     images: ImageStore,
     deletion: EntryDeletion,
     private val memories: MemoryShuffle,
+    diaries: DiaryRepository,
     clock: Clock,
     zone: ZoneId,
     @IoDispatcher io: CoroutineDispatcher,
@@ -79,7 +83,8 @@ class HomeViewModel @Inject constructor(
         entries.observePinned(),
         drafts.observeLatest(),
         deletion.hidden,
-    ) { all, pinned, draft, hidden ->
+        diaries.observeVisibleDiaryEntryCount(),
+    ) { all, pinned, draft, hidden, inDiaries ->
         val visible = all.filterNot { it.id in hidden }
         memoryPool = Memories.pool(visible, today).map { it.id }
         HomeUiState.Ready(
@@ -88,6 +93,7 @@ class HomeViewModel @Inject constructor(
             count = visible.size,
             draft = draft?.toUi(),
             canOpenMemory = memoryPool.isNotEmpty(),
+            hasDiary = inDiaries > 0,
         ) as HomeUiState
     }
         // Filtering and the memory pool walk the whole journal: keep that off the main thread (Phase 6, A5).

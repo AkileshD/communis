@@ -12,6 +12,10 @@ import io.github.akileshd.communis.domain.details.Stamps
 import io.github.akileshd.communis.domain.model.NewEntryRelations
 import java.time.LocalDate
 
+/** A diary the Details row offers (#233): visible ones, plus the entry's own if it is hidden. */
+@Immutable
+data class DiaryChoiceUi(val id: String, val name: String, val hidden: Boolean = false)
+
 /** The entry the Details row shows as linked (#167), with the size of the thread it is in. */
 @Immutable
 data class LinkedEntryUi(val id: String, val title: String?, val cover: CoverUi, val threadSize: Int)
@@ -54,7 +58,15 @@ data class DetailsUi(
     val linkSheet: LinkSheetUi? = null,
     /** Editing a saved entry: links act at once, and one already in a thread can link again to merge (#167, #177 g). */
     val savedEntry: Boolean = false,
+    /** Every diary, hidden ones included (#233); [diaryChoices] picks what is offered. */
+    val diaries: List<DiaryChoiceUi> = emptyList(),
 ) {
+    /** Visible diaries, and the entry's own if it is hidden ("Books (hidden)"). */
+    val diaryChoices: List<DiaryChoiceUi> get() = diaries.filter { !it.hidden || it.id == details.diaryId }
+
+    /** The name the summary starts with; null when the entry is in no diary (or its diary is gone). */
+    val diaryName: String? get() = diaries.firstOrNull { it.id == details.diaryId }?.name
+
     /** "Link to an entry" shows when nothing is linked, or always for a saved entry (to merge threads). */
     val canLink: Boolean get() = linked == null || savedEntry
 
@@ -70,7 +82,10 @@ data class DetailsUi(
     /** The note is kept only with a time. */
     val canNote: Boolean get() = details.moment != null
 
-    val summary: List<DetailsSummary.Part> get() = DetailsSummary.parts(details, linked != null, inComfortPile)
+    val summary: List<DetailsSummary.Part> get() = DetailsSummary.parts(details, linked != null, inComfortPile, diaryName)
+
+    /** Diary (#233): one at most; null is None. */
+    fun withDiary(id: String?): DetailsUi = copy(details = details.copy(diaryId = id), stampsFull = false)
 
     // --- Pure edits (the ViewModel autosaves when [details] or [relations] changes) ---
 

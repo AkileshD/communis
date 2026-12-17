@@ -65,6 +65,7 @@ import coil3.compose.AsyncImage
 import io.github.akileshd.communis.R
 import io.github.akileshd.communis.core.designsystem.CommunisColors
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
+import io.github.akileshd.communis.core.designsystem.component.TextAction
 import io.github.akileshd.communis.core.designsystem.component.MarkdownBody
 import io.github.akileshd.communis.core.designsystem.component.BodyImages
 import io.github.akileshd.communis.core.designsystem.component.editedText
@@ -108,6 +109,7 @@ fun EntryRoute(
     onEdit: (String) -> Unit,
     onQuoteCard: (String) -> Unit,
     onOpenEntry: (String) -> Unit = {},
+    onOpenDiary: (String) -> Unit = {},
     viewModel: EntryViewModel = hiltViewModel(),
     voice: VoiceViewModel = hiltViewModel(),
     export: ExportViewModel = hiltViewModel(),
@@ -135,6 +137,7 @@ fun EntryRoute(
         voice = voiceState,
         voiceActions = VoiceActions.of(voice),
         onOpenEntry = onOpenEntry,
+        onOpenDiary = onOpenDiary,
     )
     if (ready != null) ExportPdf(ready.id, ready.title, ready.experiencedOn, export)
 }
@@ -158,6 +161,7 @@ fun EntryScreen(
     voice: VoiceUiState = VoiceUiState(),
     voiceActions: VoiceActions = VoiceActions(),
     onOpenEntry: (String) -> Unit = {},
+    onOpenDiary: (String) -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     val scroll = rememberScrollState()
@@ -186,7 +190,7 @@ fun EntryScreen(
                         .verticalScroll(scroll),
                 ) {
                     Hero(state, scroll, Modifier.onSizeChanged { heroPx = it.height })
-                    Body(state, voice, voiceActions, onOpenEntry)
+                    Body(state, voice, voiceActions, onOpenEntry, onOpenDiary)
                 }
             }
         }
@@ -286,7 +290,7 @@ private fun HeroImage(state: EntryUiState.Ready, maxWidth: Dp, modifier: Modifie
 
 /** Below the field, on the page background with 24 dp sides: date, title, meta, hairline, body. */
 @Composable
-private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceActions, onOpenEntry: (String) -> Unit) {
+private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceActions, onOpenEntry: (String) -> Unit, onOpenDiary: (String) -> Unit) {
     val spacing = CommunisTheme.spacing
     val palette = CommunisTheme.palette
     Column(
@@ -333,6 +337,10 @@ private fun Body(state: EntryUiState.Ready, voice: VoiceUiState, actions: VoiceA
                     color = palette.accentText,
                     modifier = Modifier.padding(top = spacing.xxs),
                 )
+            }
+            // The diary (#234): one quiet link line; tap opens that tab.
+            state.diary?.let { d ->
+                TextAction(stringResource(R.string.diary_in, d.name), { onOpenDiary(d.id) })
             }
             // Details (#166–#170): only when something is set.
             DetailsMeta(state.details)
@@ -498,6 +506,7 @@ private val frieren = previewState(
     412, pinned = false,
 ).copy(
     details = EntryDetails(stamps = listOf(Stamp.Fixed(FixedStamp.STAYED)), experience = Experience.AGAIN, moment = FavouriteMoment(4360, "Himmel's statue")),
+    diary = EntryDiaryUi("m", "Movies"),
     thread = threadOfThree(),
 )
 

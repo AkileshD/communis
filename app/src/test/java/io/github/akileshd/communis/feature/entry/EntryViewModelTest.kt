@@ -44,7 +44,7 @@ class EntryViewModelTest {
 
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(id: String) = EntryViewModel(SavedStateHandle(mapOf(EntryViewModel.ARG_ENTRY_ID to id)), entries, refs, FakeImageStore(refs), java.time.Clock.fixed(T0, java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC)
+    private fun vm(id: String) = EntryViewModel(SavedStateHandle(mapOf(EntryViewModel.ARG_ENTRY_ID to id)), entries, refs, FakeImageStore(refs), io.github.akileshd.communis.testing.FakeDiaryRepository(entries), java.time.Clock.fixed(T0, java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC)
 
     @Test fun imageEntryGetsRatioHighlightWordsAndADarkField() = runTest(dispatcher) {
         val imageId = "00000000-0000-4000-8000-000000000001"

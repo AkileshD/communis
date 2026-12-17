@@ -70,6 +70,7 @@ class EditorVoiceTest {
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
     private val drawings = FakeDrawingRepository(refs)
+    private val diaries = io.github.akileshd.communis.testing.FakeDiaryRepository(entries)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val shares = PendingShareHolder(appScope)
     private val tmp: File = Files.createTempDirectory("voice").toFile()
@@ -85,7 +86,7 @@ class EditorVoiceTest {
 
     private fun TestScope.vm(shareKey: String? = null) = EditorViewModel(
         SavedStateHandle(mapOf(EditorViewModel.ARG_SHARE_KEY to shareKey)), entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore),
-        images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "key-${ids++}" }, Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
+        images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, diaries, { "key-${ids++}" }, Clock.fixed(T0, ZoneOffset.UTC), ZoneId.of("UTC"), appScope,
     ).also { advanceUntilIdle() }
 
     private suspend fun newAudio(): String = audioRepo.add(NewAudioRef("audio/mp4", 1, 20_000, listOf(1), AudioSource.RECORDED), emptyList()).id

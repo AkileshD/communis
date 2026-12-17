@@ -20,6 +20,7 @@ import io.github.akileshd.communis.feature.archive.ui.LookingBack
 import io.github.akileshd.communis.feature.archive.ui.MemoryRoute as MemoryDestination
 import io.github.akileshd.communis.feature.archive.ui.ThenAndNowRoute as ThenAndNowDestination
 import io.github.akileshd.communis.feature.archive.ui.YearInCoversRoute as YearInCoversDestination
+import io.github.akileshd.communis.feature.diary.ui.DiaryRoute as DiaryDestination
 import io.github.akileshd.communis.feature.editor.ui.EditorRoute as EditorDestination
 import io.github.akileshd.communis.feature.entry.ui.EntryRoute as EntryDestination
 import io.github.akileshd.communis.feature.folders.ui.FolderRoute as FolderDestination
@@ -65,6 +66,7 @@ fun CommunisNavHost(
                         onSeeAll = { navController.navigate(AllEntriesRoute) },
                         onResumeDraft = { draft -> navController.navigate(EditorRoute(entryId = draft.entryId, draftId = draft.id)) },
                         onWrite = { navController.navigate(EditorRoute()) },
+                        onOpenDiary = { navController.navigate(DiaryRoute()) },
                     )
                 }
             }
@@ -91,6 +93,7 @@ fun CommunisNavHost(
                         onOpenEntry = openEntry,
                         onOpenFolder = { id -> navController.navigate(FolderRoute(id)) },
                         onWriteLetter = { navController.navigate(EditorRoute(letter = true)) },
+                        onOpenDiary = { navController.navigate(DiaryRoute()) },
                         onLookBack = { kind ->
                             navController.navigate(
                                 when (kind) {
@@ -109,6 +112,14 @@ fun CommunisNavHost(
             ) {
                 ProvideDestinationScope {
                     FolderDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
+                }
+            }
+            composable<DiaryRoute>(
+                exitTransition = { if (targetState.destination.hasRoute<EntryRoute>()) fadeOut(entryFade) else fadeOut(fade) },
+                popEnterTransition = { if (initialState.destination.hasRoute<EntryRoute>()) fadeIn(entryFade) else fadeIn(fade) },
+            ) {
+                ProvideDestinationScope {
+                    DiaryDestination(onBack = { navController.popBackStack() }, onOpenEntry = openEntry)
                 }
             }
             composable<YearInCoversRoute>(
@@ -180,6 +191,7 @@ fun CommunisNavHost(
                         onEdit = { id -> navController.navigate(EditorRoute(entryId = id)) },
                         onQuoteCard = { id -> navController.navigate(QuoteCardRoute(id)) },
                         onOpenEntry = openEntry,
+                        onOpenDiary = { id -> navController.navigate(DiaryRoute(id)) },
                     )
                 }
             }

@@ -9,6 +9,7 @@ import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.FolderRepository
 import io.github.akileshd.communis.domain.text.EntryText
 import io.github.akileshd.communis.domain.usecase.EntryDeletion
+import io.github.akileshd.communis.domain.repository.DiaryRepository
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +23,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Which sheet is open for the target entry. */
-enum class OrganiseSheet { None, Actions, Folders }
+enum class OrganiseSheet { None, Actions, Folders, Diaries }
+
+/** A diary the long-press sheet offers (#233): visible ones, and the entry's own if hidden. */
+@Immutable
+data class DiaryPick(val id: String, val name: String, val hidden: Boolean = false)
 
 @Immutable
 data class FolderChoice(val id: String, val name: String, val checked: Boolean, val builtIn: Boolean = false)
@@ -38,6 +43,9 @@ data class OrganiseUiState(
     val contextFolderId: String? = null,
     val contextFolderName: String? = null,
     val folders: List<FolderChoice> = emptyList(),
+    /** The entry's diary (#233) and the ones it can move to. */
+    val diaryId: String? = null,
+    val diaries: List<DiaryPick> = emptyList(),
 )
 
 /** Errors for the folder name dialog. */
@@ -54,6 +62,7 @@ class OrganiseViewModel @Inject constructor(
     private val entries: EntryRepository,
     private val folders: FolderRepository,
     private val deletion: EntryDeletion,
+    private val diaries: DiaryRepository,
 ) : ViewModel() {
     private data class Target(val sheet: OrganiseSheet, val entryId: String, val folderId: String?)
 
@@ -67,7 +76,8 @@ class OrganiseViewModel @Inject constructor(
                 entries.observeEntry(t.entryId),
                 folders.observeFolders(),
                 folders.observeFolderIdsForEntry(t.entryId),
-            ) { entry, all, memberOf ->
+                diaries.diaries(),
+            ) { entry, all, memberOf, diaryList ->
                 if (entry == null) {
                     OrganiseUiState()
                 } else {
@@ -79,6 +89,8 @@ class OrganiseViewModel @Inject constructor(
                         contextFolderId = t.folderId?.takeIf { it in memberOf },
                         contextFolderName = all.firstOrNull { it.id == t.folderId }?.name,
                         folders = all.map { FolderChoice(it.id, it.name, it.id in memberOf, builtIn = it.builtIn != null) },
+                        diaryId = entry.details.diaryId,
+                        diaries = diaryList.filter { !it.hidden || it.id == entry.details.diaryId }.map { DiaryPick(it.id, it.name, it.hidden) },
                     )
                 }
             }
@@ -99,6 +111,17 @@ class OrganiseViewModel @Inject constructor(
 
     fun showFolders() {
         target.update { it?.copy(sheet = OrganiseSheet.Folders) }
+    }
+
+    fun showDiaries() {
+        target.update { it?.copy(sheet = OrganiseSheet.Diaries) }
+    }
+
+    /** Add to / change / take out of a diary (#233, #240 e): one entry, then the sheet closes. */
+    fun setDiary(diaryId: String?) {
+        val id = uiState.value.entryId ?: return
+        viewModelScope.launch { diaries.setDiary(id, diaryId) }
+        close()
     }
 
     fun close() {

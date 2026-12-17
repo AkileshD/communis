@@ -50,7 +50,7 @@ class HomeViewModelTest {
     private fun vm(scope: CoroutineScope, random: Random = Random(1)) = HomeViewModel(
         entries, drafts, FakeImageStore(),
         EntryDeletion(entries, FakeImageStore(), FakeAudioStore(), FakeDrawingStore(), { it }, scope),
-        MemoryShuffle(random), clock, ZoneOffset.UTC, dispatcher,
+        MemoryShuffle(random), io.github.akileshd.communis.testing.FakeDiaryRepository(entries), clock, ZoneOffset.UTC, dispatcher,
     )
 
     private suspend fun ready(vm: HomeViewModel, scope: CoroutineScope, idle: () -> Unit): HomeUiState.Ready {

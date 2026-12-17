@@ -298,6 +298,7 @@ fun EditorRoute(
         detailsActions = remember(viewModel) {
             DetailsActions(
                 toggleExpanded = viewModel::onToggleDetails,
+                diaryChange = viewModel::onDiaryChange,
                 toggleStamp = viewModel::onToggleStamp,
                 ownWordChange = viewModel::onOwnWordChange,
                 addOwnWord = viewModel::onAddOwnWord,

@@ -68,6 +68,7 @@ import io.github.akileshd.communis.domain.details.Stamps
 /** What the Details row can ask the editor to do. */
 data class DetailsActions(
     val toggleExpanded: () -> Unit = {},
+    val diaryChange: (String?) -> Unit = {},
     val toggleStamp: (Stamp) -> Unit = {},
     val ownWordChange: (String) -> Unit = {},
     val addOwnWord: () -> Unit = {},
@@ -151,6 +152,7 @@ fun DetailsRow(state: DetailsUi, actions: DetailsActions, modifier: Modifier = M
                 verticalArrangement = Arrangement.spacedBy(spacing.md),
                 modifier = Modifier.padding(top = spacing.xs, bottom = spacing.xs),
             ) {
+                DiarySection(state, actions.diaryChange)
                 StampsSection(state, actions)
                 SeenSection(state.details.experience, actions.experienceChange)
                 SwitchRow(stringResource(R.string.details_unfinished), stringResource(R.string.details_unfinished_hint), null, state.details.unfinished, actions.unfinishedChange)
@@ -225,6 +227,25 @@ private fun StampsSection(state: DetailsUi, actions: DetailsActions) {
                 state.suggestions.forEach { word ->
                     StampChip(Stamp.Custom(word), state = notSelectedText) { actions.addSuggestion(word) }
                 }
+            }
+        }
+    }
+}
+
+/** Diary (#233): None · each visible diary, single choice, in the chip style; first in Details. */
+@Composable
+private fun DiarySection(state: DetailsUi, onChange: (String?) -> Unit) {
+    val spacing = CommunisTheme.spacing
+    Column {
+        SectionLabel(stringResource(R.string.diary_section))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+        ) {
+            SegmentChip(stringResource(R.string.diary_none), state.details.diaryId == null) { onChange(null) }
+            state.diaryChoices.forEach { d ->
+                val label = if (d.hidden) stringResource(R.string.diary_hidden_name, d.name) else d.name
+                SegmentChip(label, state.details.diaryId == d.id) { onChange(d.id) }
             }
         }
     }
@@ -457,7 +478,9 @@ internal fun previewFrieren(expanded: Boolean = true) = DetailsUi(
         stamps = listOf(Stamp.Fixed(FixedStamp.STAYED), Stamp.Custom("the bell")),
         experience = Experience.AGAIN,
         moment = FavouriteMoment(4360, "Himmel's statue"),
+        diaryId = "a",
     ),
+    diaries = listOf(DiaryChoiceUi("a", "Anime & Manga"), DiaryChoiceUi("m", "Movies"), DiaryChoiceUi("t", "TV"), DiaryChoiceUi("b", "Books", hidden = true)),
     momentText = "1:12:40",
     momentNote = "Himmel's statue",
     suggestions = listOf("cozy", "rain on glass"),

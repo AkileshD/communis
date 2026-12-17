@@ -1,6 +1,8 @@
 package io.github.akileshd.communis.feature.folders.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,7 +90,9 @@ fun OrganiseHost(
             onAddToFolder = viewModel::showFolders,
             onRemoveFromFolder = viewModel::removeFromContextFolder,
             onDelete = viewModel::delete,
+            onDiary = viewModel::showDiaries,
         )
+        OrganiseSheet.Diaries -> CommunisSheet(viewModel::close) { DiariesContent(state, viewModel::setDiary) }
         OrganiseSheet.Folders -> FoldersSheet(
             state = state,
             onDismiss = viewModel::close,
@@ -175,8 +179,9 @@ private fun ActionsSheet(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: () -> Unit,
     onDelete: () -> Unit,
+    onDiary: () -> Unit,
 ) {
-    CommunisSheet(onDismiss) { ActionsContent(state, onTogglePin, onAddToFolder, onRemoveFromFolder, onDelete) }
+    CommunisSheet(onDismiss) { ActionsContent(state, onTogglePin, onAddToFolder, onRemoveFromFolder, onDelete, onDiary) }
 }
 
 @Composable
@@ -186,6 +191,7 @@ private fun ActionsContent(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: () -> Unit,
     onDelete: () -> Unit,
+    onDiary: () -> Unit = {},
 ) {
     val palette = CommunisTheme.palette
     SheetTitle(state.title ?: stringResource(R.string.entry_untitled))
@@ -199,6 +205,7 @@ private fun ActionsContent(
     if (state.contextFolderId != null && state.contextFolderName != null) {
         SheetRow(CommunisIcons.Close, stringResource(R.string.action_remove_from_folder, state.contextFolderName), onClick = onRemoveFromFolder)
     }
+    SheetRow(CommunisIcons.Diary, stringResource(if (state.diaryId == null) R.string.diary_add_to else R.string.diary_change), onClick = onDiary)
     HorizontalDivider(
         thickness = CommunisTheme.sizes.hairline,
         color = palette.hairline,
@@ -267,6 +274,36 @@ private fun FoldersContent(state: OrganiseUiState, onToggle: (String) -> Unit, o
         }
     }
     SheetRow(CommunisIcons.Plus, stringResource(R.string.folders_new), iconTint = palette.accentText, textColor = palette.accentText, onClick = onNew)
+}
+
+/** "Add to diary…" (#233): None and each diary, one choice; a tap moves the entry and closes. */
+@Composable
+private fun DiariesContent(state: OrganiseUiState, onPick: (String?) -> Unit) {
+    val palette = CommunisTheme.palette
+    SheetTitle(stringResource(R.string.diary_section))
+    Column(Modifier.selectableGroup()) {
+        (listOf<DiaryPick?>(null) + state.diaries).forEach { d ->
+            val selected = d?.id == state.diaryId
+            val label = when {
+                d == null -> stringResource(R.string.diary_none)
+                d.hidden -> stringResource(R.string.diary_hidden_name, d.name)
+                else -> d.name
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = CommunisTheme.sizes.touchTarget + CommunisTheme.spacing.xs)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onPick(d?.id) })
+                    .padding(horizontal = CommunisTheme.spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(CommunisIcons.Diary, contentDescription = null, tint = palette.muted, modifier = Modifier.size(CommunisTheme.sizes.icon))
+                Spacer(Modifier.width(CommunisTheme.spacing.md))
+                Text(label, style = CommunisTheme.typography.bodyLarge, color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (selected) Icon(CommunisIcons.Check, contentDescription = null, tint = palette.accentText, modifier = Modifier.size(CommunisTheme.sizes.icon))
+            }
+        }
+    }
 }
 
 @Composable

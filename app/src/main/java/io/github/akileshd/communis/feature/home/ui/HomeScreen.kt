@@ -86,6 +86,7 @@ import io.github.akileshd.communis.feature.updates.ui.openInBrowser
 import io.github.akileshd.communis.feature.updates.ui.UpdateSheetsViewModel
 import io.github.akileshd.communis.feature.updates.ui.UpdateSheet
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 fun HomeRoute(
@@ -93,12 +94,13 @@ fun HomeRoute(
     onSeeAll: () -> Unit,
     onResumeDraft: (DraftUi) -> Unit,
     onWrite: () -> Unit,
+    onOpenDiary: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     updateSheets: UpdateSheetsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) }, onWrite = onWrite)
+    HomeScreen(state, onOpenEntry, onSeeAll, onResumeDraft, modifier, onOpenMemory = { viewModel.pickMemory()?.let(onOpenEntry) }, onWrite = onWrite, onOpenDiary = onOpenDiary)
     // At most one update sheet a session, on Home only, over an unchanged layout (#207, #208).
     val ready = state as? HomeUiState.Ready
     LaunchedEffect(ready?.isEmpty) { ready?.let { updateSheets.onHomeContent(hasAnyEntry = !it.isEmpty) } }
@@ -132,6 +134,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenMemory: () -> Unit = {},
     onWrite: () -> Unit = {},
+    onOpenDiary: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     val ready = state as? HomeUiState.Ready
@@ -139,7 +142,7 @@ fun HomeScreen(
         val (coverWidth, coverHeight) = recentCoverSize(
             viewport = maxHeight,
             width = maxWidth,
-            memoryRow = ready?.canOpenMemory == true,
+            actionRows = listOf(ready?.canOpenMemory == true, ready?.hasDiary == true).count { it },
             keepWriting = ready?.draft != null,
         )
         Column(
@@ -185,7 +188,10 @@ fun HomeScreen(
                     }
                     RecentCarousel(ready, recentState, coverWidth, coverHeight, onOpenEntry, onSeeAll)
                     if (ready.canOpenMemory) {
-                        OpenMemoryRow(onOpenMemory, Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = spacing.md))
+                        HomeActionRow(CommunisIcons.Shuffle, stringResource(R.string.home_open_memory), onOpenMemory, Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = spacing.md))
+                    }
+                    if (ready.hasDiary) {
+                        HomeActionRow(CommunisIcons.Diary, stringResource(R.string.diary_open), onOpenDiary, Modifier.padding(start = spacing.gutter, end = spacing.gutter, top = spacing.md))
                     }
                     if (ready.pinned.isNotEmpty()) {
                         SectionRow(stringResource(R.string.home_pinned))
@@ -267,7 +273,7 @@ private fun RecentCarousel(
  * the bottom bar of the [viewport].
  */
 @Composable
-private fun recentCoverSize(viewport: Dp, width: Dp, memoryRow: Boolean, keepWriting: Boolean): Pair<Dp, Dp> {
+private fun recentCoverSize(viewport: Dp, width: Dp, actionRows: Int, keepWriting: Boolean): Pair<Dp, Dp> {
     val sizes = CommunisTheme.sizes
     val type = CommunisTheme.type
     val spacing = CommunisTheme.spacing
@@ -277,11 +283,11 @@ private fun recentCoverSize(viewport: Dp, width: Dp, memoryRow: Boolean, keepWri
     val text = with(density) { type.cardTitle.lineHeight.toDp() + type.meta.lineHeight.toDp() } + spacing.xs
     val byFraction = windowHeight * sizes.recentCardHeightFraction - text
     val byPeek = (width - (spacing.md + sizes.recentMinPeek) * 2) / ratio
-    val byFit = if (memoryRow) {
+    val byFit = if (actionRows > 0) {
         val statusBar = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
         val sectionRow = spacing.lg + maxOf(sizes.touchTarget, with(density) { type.link.lineHeight.toDp() }) + spacing.xs
         val above = statusBar + sizes.headerHeight + sectionRow
-        val below = spacing.md + sizes.memoryButtonHeight + spacing.md + if (keepWriting) sizes.keepWritingHeight + spacing.md else 0.dp
+        val below = (spacing.md + sizes.memoryButtonHeight) * actionRows + spacing.md + if (keepWriting) sizes.keepWritingHeight + spacing.md else 0.dp
         viewport - above - text - below
     } else {
         byFraction
@@ -291,12 +297,12 @@ private fun recentCoverSize(viewport: Dp, width: Dp, memoryRow: Boolean, keepWri
 }
 
 /**
- * Open a memory (#182): one full-width row in an existing pattern (the voice block's Raised surface
- * and Chip stroke, the Looking back row's icon + Arrow). Opens with the normal transition: no cover
- * morphs, since no cover was tapped.
+ * Open a memory (#182) and Diary (#234): one full-width row in an existing pattern (the voice block's
+ * Raised surface and Chip stroke, the Looking back row's icon + Arrow). Opens with the normal
+ * transition: no cover morphs, since no cover was tapped.
  */
 @Composable
-private fun OpenMemoryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeActionRow(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = CommunisTheme.palette
     val sizes = CommunisTheme.sizes
     val origin = LocalCoverOrigin.current
@@ -322,9 +328,9 @@ private fun OpenMemoryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(horizontal = CommunisTheme.spacing.md, vertical = CommunisTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(CommunisIcons.Shuffle, contentDescription = null, tint = palette.muted, modifier = Modifier.size(sizes.icon))
+            Icon(icon, contentDescription = null, tint = palette.muted, modifier = Modifier.size(sizes.icon))
             Spacer(Modifier.width(CommunisTheme.spacing.sm))
-            Text(stringResource(R.string.home_open_memory), style = CommunisTheme.type.rowAction, color = palette.ink, modifier = Modifier.weight(1f))
+            Text(text, style = CommunisTheme.type.rowAction, color = palette.ink, modifier = Modifier.weight(1f))
             Icon(CommunisIcons.Arrow, contentDescription = null, tint = palette.faint, modifier = Modifier.size(sizes.icon))
         }
     }
@@ -433,6 +439,7 @@ private fun previewState(cards: List<EntryCardUi> = previewCards()) = HomeUiStat
     count = cards.size * 2,
     draft = DraftUi("d", null, "Severance, S2 finale", Instant.now().minusSeconds(2 * 3600)),
     canOpenMemory = true,
+    hasDiary = true,
 )
 
 @Preview(showBackground = true, heightDp = 812, widthDp = 375)

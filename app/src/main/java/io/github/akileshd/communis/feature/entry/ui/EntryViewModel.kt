@@ -15,6 +15,7 @@ import io.github.akileshd.communis.core.storage.coverFor
 import io.github.akileshd.communis.domain.model.Entry
 import io.github.akileshd.communis.domain.model.ThreadEntry
 import io.github.akileshd.communis.domain.details.EntryDetails
+import io.github.akileshd.communis.domain.repository.DiaryRepository
 import kotlinx.coroutines.flow.combine
 import io.github.akileshd.communis.domain.repository.EntryRepository
 import io.github.akileshd.communis.domain.repository.ImageRefRepository
@@ -68,8 +69,14 @@ sealed interface EntryUiState {
         val details: EntryDetails = EntryDetails.EMPTY,
         /** The thread this entry is in (#167), oldest first; empty when it is in none. */
         val thread: List<ThreadItemUi> = emptyList(),
+        /** "In your Movies diary" (#234): only while that diary is shown. */
+        val diary: EntryDiaryUi? = null,
     ) : EntryUiState
 }
+
+/** The diary an entry is in (#234). */
+@Immutable
+data class EntryDiaryUi(val id: String, val name: String)
 
 /** One cover in the entry view's thread strip (#167). */
 @Immutable
@@ -100,6 +107,7 @@ class EntryViewModel @Inject constructor(
     private val entries: EntryRepository,
     private val imageRefs: ImageRefRepository,
     private val images: ImageStore,
+    private val diaries: DiaryRepository,
     private val clock: Clock,
     private val zone: ZoneId,
 ) : ViewModel() {
@@ -116,8 +124,9 @@ class EntryViewModel @Inject constructor(
             if (entry == null) {
                 flowOf(EntryUiState.Missing)
             } else {
-                combine(imageRefs.observeInline(BodyTokens.imageIds(entry.body)), entries.observeThread(entry.id)) { inline, thread ->
-                    toUi(entry, inline, thread)
+                combine(imageRefs.observeInline(BodyTokens.imageIds(entry.body)), entries.observeThread(entry.id), diaries.diaries()) { inline, thread, list ->
+                    val diary = list.firstOrNull { it.id == entry.details.diaryId && !it.hidden }?.let { EntryDiaryUi(it.id, it.name) }
+                    toUi(entry, inline, thread).copy(diary = diary)
                 }
             }
         }

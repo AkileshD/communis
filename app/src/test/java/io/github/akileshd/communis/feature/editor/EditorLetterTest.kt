@@ -59,6 +59,7 @@ class EditorLetterTest {
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
     private val drawings = FakeDrawingRepository(refs)
+    private val diaries = io.github.akileshd.communis.testing.FakeDiaryRepository(entries)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val clock = Clock.fixed(T0, ZoneOffset.UTC)
     // 10:00 UTC on 8 Dec is already 9 Dec in Kiritimati (UTC+14): the default date is local.
@@ -79,7 +80,7 @@ class EditorLetterTest {
 
     private fun TestScope.vm(vararg args: Pair<String, Any?>) = EditorViewModel(
         SavedStateHandle(mapOf(*args)),
-        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings,
+        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, diaries,
         { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 

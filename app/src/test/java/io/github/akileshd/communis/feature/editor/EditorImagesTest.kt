@@ -67,6 +67,7 @@ class EditorImagesTest {
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
     private val drawings = FakeDrawingRepository(refs)
+    private val diaries = io.github.akileshd.communis.testing.FakeDiaryRepository(entries)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val clock = Clock.fixed(T0, ZoneOffset.UTC)
     // 10:00 UTC on 8 Dec is already 9 Dec in Kiritimati (UTC+14): the default date is local.
@@ -89,7 +90,7 @@ class EditorImagesTest {
         SavedStateHandle(
             mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId, EditorViewModel.ARG_SHARE_KEY to shareKey),
         ),
-        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "editor-${ids++}" }, clock, zone, appScope,
+        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, diaries, { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 
     private fun uris(n: Int) = List(n) { "content://media/picker/0/$it" }

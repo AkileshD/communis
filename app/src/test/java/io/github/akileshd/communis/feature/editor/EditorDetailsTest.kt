@@ -66,6 +66,7 @@ class EditorDetailsTest {
     private val audioStore = FakeAudioStore(audioRepo)
     private val drawingStore = FakeDrawingStore()
     private val drawings = FakeDrawingRepository(refs)
+    private val diaries = io.github.akileshd.communis.testing.FakeDiaryRepository(entries)
     private val camera = FakeCameraFiles(java.nio.file.Files.createTempDirectory("camera").toFile().apply { deleteOnExit() })
     private val clock = Clock.fixed(T0, ZoneOffset.UTC)
     // 10:00 UTC on 8 Dec is already 9 Dec in Kiritimati (UTC+14): the default date is local.
@@ -88,7 +89,7 @@ class EditorDetailsTest {
         SavedStateHandle(
             mapOf(EditorViewModel.ARG_ENTRY_ID to entryId, EditorViewModel.ARG_DRAFT_ID to draftId, EditorViewModel.ARG_SHARE_KEY to shareKey),
         ),
-        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, { "editor-${ids++}" }, clock, zone, appScope,
+        entries, drafts, folders, SaveEntry(entries, refs, images, audioStore, drawingStore), images, refs, shares, audioRepo, audioStore, drawingStore, camera, drawings, diaries, { "editor-${ids++}" }, clock, zone, appScope,
     ).also { advanceUntilIdle() }
 
     private fun body(text: String) = TextFieldValue(text, TextRange(text.length))
@@ -111,6 +112,34 @@ class EditorDetailsTest {
         assertEquals("", vm.uiState.value.details.ownWord)
         // Marks alone don't make it saveable (#176 a).
         assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test fun theDiaryAutosavesLeadsTheSummaryAndSaves() = runTest(dispatcher) {
+        val vm = vm()
+        val movies = "diary-MOVIES"
+        assertEquals(listOf("Anime & Manga", "Movies", "TV", "Books"), vm.uiState.value.details.diaryChoices.map { it.name })
+        vm.onDiaryChange(movies)
+        advanceTimeBy(EditorViewModel.AUTOSAVE_DELAY_MS + 1)
+        advanceUntilIdle()
+        assertEquals("a diary alone keeps the draft", movies, draft().details.diaryId)
+        assertFalse(vm.uiState.value.canSave)
+        assertEquals(io.github.akileshd.communis.domain.details.DetailsSummary.Part.Diary("Movies"), vm.uiState.value.details.summary.first())
+        vm.onTitleChange("Perfect Days")
+        vm.onBodyChange(body("Toilets of Tokyo."))
+        vm.onSaveClick()
+        vm.onCoverChosen(io.github.akileshd.communis.feature.editor.domain.CoverChoice.Default)
+        advanceUntilIdle()
+        assertEquals(movies, entries.entries.value.values.single().details.diaryId)
+    }
+
+    @Test fun aHiddenDiaryIsOfferedOnlyToItsOwnEntries() = runTest(dispatcher) {
+        diaries.setHidden("diary-BOOKS", true)
+        val e = entries.create(EntryContent("Dune", "b", LocalDate.of(2026, 1, 1), details = EntryDetails(diaryId = "diary-BOOKS")))
+        assertEquals(3, vm().uiState.value.details.diaryChoices.size)
+        val own = vm(entryId = e.id).uiState.value.details
+        assertEquals(listOf(false, false, false, true), own.diaryChoices.map { it.hidden })
+        assertEquals("Books", own.diaryName)
+        own.withDiary(null).let { assertNull(it.details.diaryId) }
     }
 
     @Test fun aSixthStampIsRefusedAndNothingChanges() = runTest(dispatcher) {

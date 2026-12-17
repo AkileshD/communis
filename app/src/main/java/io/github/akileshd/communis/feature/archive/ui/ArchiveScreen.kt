@@ -171,11 +171,12 @@ fun ArchiveRoute(
     onOpenFolder: (String) -> Unit,
     onLookBack: (LookingBack) -> Unit,
     onWriteLetter: () -> Unit,
+    onOpenDiary: () -> Unit,
     viewModel: ArchiveViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
-    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true }, onLookBack = onLookBack, onWriteLetter = onWriteLetter)
+    ArchiveScreen(state, onOpenEntry, onOpenFolder, onNewFolder = { naming = true }, onLookBack = onLookBack, onWriteLetter = onWriteLetter, onOpenDiary = onOpenDiary)
     if (naming) {
         FolderNameDialog(
             title = stringResource(R.string.folder_name_title_new),
@@ -196,6 +197,7 @@ fun ArchiveScreen(
     modifier: Modifier = Modifier,
     onLookBack: (LookingBack) -> Unit = {},
     onWriteLetter: () -> Unit = {},
+    onOpenDiary: () -> Unit = {},
 ) {
     val spacing = CommunisTheme.spacing
     Column(
@@ -216,6 +218,9 @@ fun ArchiveScreen(
             ArchiveUiState.Loading -> Unit
             ArchiveUiState.Error -> Note(stringResource(R.string.dbfail_body))
             is ArchiveUiState.Ready -> {
+                // The Diary is always here, at the very top (#233, #234).
+                Spacer(Modifier.height(spacing.sm))
+                LookingBackRow(CommunisIcons.Diary, stringResource(R.string.diary_open), onOpenDiary)
                 if (state.arrived.isNotEmpty()) {
                     SectionRow(stringResource(R.string.letter_arrived))
                     state.arrived.forEach { letter ->

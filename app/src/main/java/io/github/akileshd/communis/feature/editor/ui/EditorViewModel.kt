@@ -38,6 +38,8 @@ import io.github.akileshd.communis.domain.details.Stamp
 import io.github.akileshd.communis.domain.model.EntrySort
 import io.github.akileshd.communis.domain.model.ThreadEntry
 import io.github.akileshd.communis.domain.text.EntryText
+import io.github.akileshd.communis.feature.editor.details.DiaryChoiceUi
+import io.github.akileshd.communis.domain.repository.DiaryRepository
 import io.github.akileshd.communis.feature.editor.details.DetailsUi
 import io.github.akileshd.communis.feature.editor.details.LinkRowUi
 import io.github.akileshd.communis.feature.editor.details.LinkSheetUi
@@ -194,6 +196,7 @@ class EditorViewModel @Inject constructor(
     private val drawingFiles: DrawingStore,
     private val camera: CameraFiles,
     private val drawings: DrawingRepository,
+    private val diaries: DiaryRepository,
     private val ids: IdGenerator,
     clock: Clock,
     zone: ZoneId,
@@ -892,6 +895,12 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch {
             entries.observeOwnStampWords().collect { words -> _uiState.update { it.copy(details = it.details.withOwnWords(words)) } }
         }
+        viewModelScope.launch {
+            diaries.diaries().collect { list ->
+                val choices = list.map { DiaryChoiceUi(it.id, it.name, it.hidden) }
+                _uiState.update { it.copy(details = it.details.copy(diaries = choices)) }
+            }
+        }
         if (savedId != null) {
             viewModelScope.launch {
                 entries.observeThread(savedId).collect { thread ->
@@ -956,6 +965,8 @@ class EditorViewModel @Inject constructor(
     fun onExperienceChange(experience: Experience?) = editDetails { it.withExperience(experience) }
 
     fun onUnfinishedChange(on: Boolean) = editDetails { it.withUnfinished(on) }
+
+    fun onDiaryChange(id: String?) = editDetails { it.withDiary(id) }
 
     fun onMomentTimeChange(text: String) = editDetails { it.withMomentText(text) }
 
