@@ -52,7 +52,7 @@ data class MergeSummary(
     /** Added entries whose diary couldn't come in (past 12 diaries, #233): they come in without one. */
     val entriesOutOfDiary: Int = 0,
 ) {
-    val nothingToAdd: Boolean get() = entries == 0 && drafts == 0 && folders == 0
+    val nothingToAdd: Boolean get() = entries == 0 && drafts == 0 && folders == 0 && diaries == 0
 }
 
 /** Rows to insert, in the backup's own ids; folder ids already mapped to the phone's where merged. */
