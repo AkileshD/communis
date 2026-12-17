@@ -79,7 +79,7 @@ class InlineImageImportTest {
             initializer {
                 EditorViewModel(
                     SavedStateHandle(), entries, drafts, RoomFolderRepository(db, clock, ids), SaveEntry(entries, refs, images, audio, drawings), images, refs,
-                    PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), RoomDrawingRepository(db, clock), ids, clock, ZoneId.of("UTC"), appScope,
+                    PendingShareHolder(appScope), audioRefs, audio, drawings, AppCameraFiles(sandbox, ids, Dispatchers.IO), RoomDrawingRepository(db, clock), io.github.akileshd.communis.core.database.repository.RoomDiaryRepository(db, clock, ids), ids, clock, ZoneId.of("UTC"), appScope,
                 )
             }
         }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -277,6 +278,8 @@ internal fun DiaryRowItem(row: DiaryRowUi, onClick: () -> Unit, modifier: Modifi
                 .padding(spacing.xxs),
             contentAlignment = Alignment.Center,
         ) {
+            // Every box is as wide as two digits, so covers line up at any font size.
+            Text(TWO_DIGITS, style = CommunisTheme.type.diaryDay, color = palette.ink, modifier = Modifier.alpha(0f))
             Text(row.date.dayOfMonth.toString(), style = CommunisTheme.type.diaryDay, color = palette.ink)
         }
         Spacer(Modifier.width(spacing.sm))
@@ -329,6 +332,8 @@ private fun MarksLine(marks: List<DiaryMark>) {
         }
     }
 }
+
+private const val TWO_DIGITS = "28"
 
 private fun DiaryMark.icon(): ImageVector = when (this) {
     DiaryMark.Pinned -> CommunisIcons.Pin
