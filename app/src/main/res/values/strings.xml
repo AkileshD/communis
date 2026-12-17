@@ -564,7 +564,6 @@
     <string name="diary_manage">Manage diaries</string>
     <string name="diary_empty">Nothing in your %1$s diary yet. Choose it under Details when you write.</string>
     <string name="diary_all_hidden">Every diary is hidden. Show one under Manage diaries.</string>
-    <string name="diary_tabs">Diaries</string>
     <string name="diary_manage_title">Your diaries</string>
     <string name="diary_add">Add a diary</string>
     <string name="diary_full">You have 12 diaries, the most there can be.</string>
@@ -595,7 +594,6 @@
         <item quantity="other">%,d entries</item>
     </plurals>
     <string name="diary_more_marks">+%1$d</string>
-    <string name="diary_more_marks_spoken">and %1$d more</string>
     <string name="diary_mark_pinned">pinned</string>
     <string name="diary_mark_first">first time</string>
     <string name="diary_mark_again">again</string>

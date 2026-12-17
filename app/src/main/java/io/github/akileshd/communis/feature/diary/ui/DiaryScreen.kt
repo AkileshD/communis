@@ -46,7 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -344,13 +344,13 @@ private fun DiaryMark.icon(): ImageVector = when (this) {
 
 @Composable
 private fun rowSpeech(row: DiaryRowUi, title: String): String {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val date = rememberDayLongMonthFormatter().format(row.date)
     val words = MarkWords(
         pinned = stringResource(R.string.diary_mark_pinned),
         first = stringResource(R.string.diary_mark_first),
         again = stringResource(R.string.diary_mark_again),
-        stamps = { context.getString(R.string.diary_mark_stamps, it) },
+        stamps = { resources.getString(R.string.diary_mark_stamps, it) },
         and = stringResource(R.string.diary_mark_and),
         unfinished = stringResource(R.string.diary_mark_unfinished),
         moment = stringResource(R.string.diary_mark_moment),
@@ -360,7 +360,7 @@ private fun rowSpeech(row: DiaryRowUi, title: String): String {
     )
     return DiarySpeech.describe(date, title, row.marks, words) { s ->
         when (s) {
-            is Stamp.Fixed -> context.getString(s.stamp.labelRes())
+            is Stamp.Fixed -> resources.getString(s.stamp.labelRes())
             is Stamp.Custom -> s.word
         }
     }
