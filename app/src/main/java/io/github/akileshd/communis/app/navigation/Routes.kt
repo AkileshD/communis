@@ -50,6 +50,10 @@ data object AllEntriesRoute
 @Serializable
 data class FolderRoute(val folderId: String)
 
+/** Archive, Home or an entry → the Diary (#234); [diaryId] opens that tab. Matches DiaryViewModel.ARG_DIARY_ID. */
+@Serializable
+data class DiaryRoute(val diaryId: String? = null)
+
 /** Settings → Back up now (#192). */
 @Serializable
 data object BackupRoute

@@ -91,6 +91,13 @@ data class Sizes(
     /** Minimum card width in the "See all" grid. */
     val gridCardMinWidth: Dp = 156.dp,
     val hairline: Dp = 1.dp,
+    /** Diary (#234): row height, the day box, the 2:3 cover, the month band and its tab underline. */
+    val diaryRowHeight: Dp = 72.dp,
+    val diaryDayBox: Dp = 48.dp,
+    val diaryCoverWidth: Dp = 40.dp,
+    val diaryCoverHeight: Dp = 60.dp,
+    val diaryMonthBand: Dp = 32.dp,
+    val diaryTabUnderline: Dp = 2.dp,
     /** Voice block (Round 1): play button, waveform height, bar width/gap, marker tick. */
     val voicePlay: Dp = 40.dp,
     val waveformHeight: Dp = 40.dp,

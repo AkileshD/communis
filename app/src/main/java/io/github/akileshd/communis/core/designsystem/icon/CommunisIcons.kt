@@ -104,8 +104,17 @@ object CommunisIcons {
     /** Again (#169): a circular arrow. */
     val Again: ImageVector = lineIcon("Again", "M19.25 12a7.25 7.25 0 1 1-2.1-5.1M17.5 3.75v3.5H14")
 
+    /** Diary (#234): a bound book with a ribbon. */
+    val Diary: ImageVector = lineIcon("Diary", "M5.25 3.75h13.5v16.5H5.25zM8.25 3.75v16.5M12 3.75v6l1.75-1.5 1.75 1.5v-6")
+
+    /** First time (#234): a small flag. */
+    val First: ImageVector = lineIcon("First", "M6 20.25V4M6 4.75h11.5l-2.5 3.75 2.5 3.75H6")
+
+    /** Unfinished (#234): a broken ring, a gap left open. */
+    val Unfinished: ImageVector = lineIcon("Unfinished", "M12 3.75a8.25 8.25 0 1 1-7.15 4.13M12 9v6")
+
     internal val all: List<ImageVector>
-        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter, Page, Details, Stamp, Link, Moment, Comfort, Again)
+        get() = listOf(Home, Search, Archive, Profile, Plus, Back, Pin, More, Pencil, Calendar, Close, Arrow, Check, Folder, Trash, Sun, Moon, Mic, Play, Pause, Marker, Image, Camera, Brush, Eraser, Undo, Redo, Quote, Grid, Shuffle, ThenNow, Letter, Page, Details, Stamp, Link, Moment, Comfort, Again, Diary, First, Unfinished)
 
     private fun lineIcon(name: String, path: String, stroke: Float = STROKE): ImageVector =
         ImageVector.Builder(name, SIZE.dp, SIZE.dp, SIZE, SIZE).apply {

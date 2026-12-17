@@ -43,6 +43,14 @@ fun rememberShortDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter(
 @Composable
 fun rememberDayMonthFormatter(): DateTimeFormatter = rememberSkeletonFormatter("dMMM")
 
+/** "17 December": a diary row read aloud (#234). */
+@Composable
+fun rememberDayLongMonthFormatter(): DateTimeFormatter = rememberSkeletonFormatter("dMMMM")
+
+/** "December 2026": a diary month band (shown in caps, #234). */
+@Composable
+fun rememberMonthYearFormatter(): DateTimeFormatter = rememberSkeletonFormatter("MMMMyyyy")
+
 /** "Sunday 6 December 2026": entry view date (shown in caps). */
 @Composable
 fun rememberLongDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter("EEEEdMMMMyyyy")

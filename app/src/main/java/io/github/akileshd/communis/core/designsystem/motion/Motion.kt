@@ -51,6 +51,7 @@ object CoverSection {
     const val YEAR = "year"
     const val MEMORY = "memory"
     const val THEN_NOW = "then-now"
+    const val DIARY = "diary"
 }
 
 private val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }

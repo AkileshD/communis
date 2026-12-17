@@ -43,6 +43,14 @@ fun ImageStore.coverFor(entry: ThreadEntry): CoverUi {
     return CoverUi.Image(fileFor(imageId), entry.accentColor?.let(::Color), palette, title)
 }
 
+/** Cover for a diary row (#234): a light projection like a search row. */
+fun ImageStore.coverFor(row: io.github.akileshd.communis.domain.model.DiaryRow): CoverUi {
+    val palette = CoverPalettes.forEntry(row.defaultCoverKey, row.id)
+    val title = EntryText.displayTitle(row.title, row.bodyPrefix)
+    val imageId = row.coverImageId ?: return CoverUi.Default(palette, title)
+    return CoverUi.Image(fileFor(imageId), row.accentColor?.let(::Color), palette, title)
+}
+
 /** Inline token ids → what the image components draw (#136). Captions come from the tokens. */
 fun Map<String, InlineImage>.toUi(store: ImageStore): Map<String, InlineImageUi> = mapNotNull { (id, img) ->
     val aspect = img.aspect ?: return@mapNotNull null

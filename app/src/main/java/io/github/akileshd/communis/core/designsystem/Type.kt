@@ -65,6 +65,10 @@ data class CommunisType(
     val voiceTime: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"),
     /** Marker rows under a voice block. */
     val markerRow: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
+    /** Diary (#234): the day in its box, the entry title, the month band. */
+    val diaryDay: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 26.sp, fontFeatureSettings = "tnum"),
+    val diaryTitle: TextStyle = TextStyle(fontFamily = Literata, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
+    val diaryMonth: TextStyle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.12.em),
 )
 
 internal val LocalCommunisType = staticCompositionLocalOf { CommunisType() }

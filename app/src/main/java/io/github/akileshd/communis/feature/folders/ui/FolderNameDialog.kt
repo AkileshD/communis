@@ -34,9 +34,23 @@ fun FolderNameDialog(
     initial: String,
     onSubmit: suspend (String) -> FolderNameError?,
     onDismiss: () -> Unit,
+) = NameDialog(title, confirmLabel, initial, stringResource(R.string.folder_name_hint), { onSubmit(it)?.message() }, onDismiss)
+
+/**
+ * The one naming dialog (folders, diaries #233). [onSubmit] returns the string resource of an error
+ * to show, or null when done.
+ */
+@Composable
+fun NameDialog(
+    title: String,
+    confirmLabel: String,
+    initial: String,
+    hint: String,
+    onSubmit: suspend (String) -> Int?,
+    onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initial) }
-    var error by remember { mutableStateOf<FolderNameError?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
@@ -67,9 +81,9 @@ fun FolderNameDialog(
                     error = null
                 },
                 singleLine = true,
-                label = { Text(stringResource(R.string.folder_name_hint)) },
+                label = { Text(hint) },
                 isError = error != null,
-                supportingText = error?.let { e -> { Text(stringResource(e.message())) } },
+                supportingText = error?.let { e -> { Text(stringResource(e)) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
                 textStyle = CommunisTheme.typography.bodyLarge,

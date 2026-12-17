@@ -558,4 +558,58 @@
     <string name="about_privacy">Privacy</string>
     <string name="about_note">communis keeps everything on this phone. The only thing it can ask the internet is whether a new version is out, and only if you say yes.</string>
     <string name="licences_title">Open-source licences</string>
+
+    <!-- Diary (#233, #234) -->
+    <string name="diary_title">Diary</string>
+    <string name="diary_manage">Manage diaries</string>
+    <string name="diary_empty">Nothing in your %1$s diary yet. Choose it under Details when you write.</string>
+    <string name="diary_all_hidden">Every diary is hidden. Show one under Manage diaries.</string>
+    <string name="diary_tabs">Diaries</string>
+    <string name="diary_manage_title">Your diaries</string>
+    <string name="diary_add">Add a diary</string>
+    <string name="diary_full">You have 12 diaries, the most there can be.</string>
+    <string name="diary_new_title">New diary</string>
+    <string name="diary_rename_title">Rename diary</string>
+    <string name="diary_rename">Rename</string>
+    <string name="diary_delete">Delete diary</string>
+    <string name="diary_delete_title">Delete %1$s?</string>
+    <plurals name="diary_delete_body">
+        <item quantity="one">%,d entry will leave this diary. It stays in your journal.</item>
+        <item quantity="other">%,d entries will leave this diary. They stay in your journal.</item>
+    </plurals>
+    <string name="diary_hide">Hide</string>
+    <string name="diary_show">Show</string>
+    <string name="diary_hidden">Hidden</string>
+    <string name="diary_hidden_name">%1$s (hidden)</string>
+    <string name="diary_name_too_long">Keep it to 30 characters.</string>
+    <string name="diary_name_duplicate">You already have a diary with that name.</string>
+    <string name="diary_built_in">This diary can be hidden, not renamed or deleted.</string>
+    <string name="diary_gone">That diary is gone.</string>
+    <string name="diary_move_up">Move up</string>
+    <string name="diary_move_down">Move down</string>
+    <string name="diary_reorder_hint">Hold and drag to reorder</string>
+    <string name="diary_hide_named">Hide %1$s</string>
+    <string name="diary_show_named">Show %1$s</string>
+    <plurals name="diary_entry_count">
+        <item quantity="one">%,d entry</item>
+        <item quantity="other">%,d entries</item>
+    </plurals>
+    <string name="diary_more_marks">+%1$d</string>
+    <string name="diary_more_marks_spoken">and %1$d more</string>
+    <string name="diary_mark_pinned">pinned</string>
+    <string name="diary_mark_first">first time</string>
+    <string name="diary_mark_again">again</string>
+    <string name="diary_mark_stamps">stamps %1$s</string>
+    <string name="diary_mark_and">and</string>
+    <string name="diary_mark_unfinished">unfinished</string>
+    <string name="diary_mark_moment">favourite moment</string>
+    <string name="diary_mark_voice">voice note</string>
+    <string name="diary_mark_thread">in a thread</string>
+    <string name="diary_mark_comfort">in Comfort pile</string>
+    <string name="diary_open">Diary</string>
+    <string name="diary_in">In your %1$s diary</string>
+    <string name="diary_none">None</string>
+    <string name="diary_section">Diary</string>
+    <string name="diary_add_to">Add to diary…</string>
+    <string name="diary_change">Change diary…</string>
 </resources>
