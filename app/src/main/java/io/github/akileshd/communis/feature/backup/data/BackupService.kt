@@ -9,6 +9,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.akileshd.communis.core.common.IoDispatcher
 import io.github.akileshd.communis.core.crypto.BackupCipher
 import io.github.akileshd.communis.core.database.ComfortPile
+import io.github.akileshd.communis.domain.model.BuiltInDiary
+import io.github.akileshd.communis.domain.model.DiaryName
+import io.github.akileshd.communis.feature.backup.domain.PhoneDiary
 import io.github.akileshd.communis.domain.model.BuiltInFolder
 import io.github.akileshd.communis.core.database.UnreadableJournal
 import io.github.akileshd.communis.core.datastore.AppPreferencesRepository
@@ -119,7 +122,7 @@ class BackupService @Inject constructor(
                     createdAt = clock.millis(),
                     counts = CountsDto(
                         journal.entries.size, journal.drafts.size, journal.folders.size, journal.images.size,
-                        journal.audio.size, journal.markers.size, journal.drawings.size,
+                        journal.audio.size, journal.markers.size, journal.drawings.size, journal.diaries.size,
                     ),
                     files = listOf(FileDto(BackupPaths.JOURNAL, journalBytes.size.toLong(), BackupArchive.sha256(journalBytes))) +
                         withFacts.map { (s, f) -> FileDto(s.path, f.size, f.sha256) },
@@ -197,7 +200,7 @@ class BackupService @Inject constructor(
                     )
                 }
                 val m = manifest ?: return@withLock OpenResult.Refused(ImportProblem.Damaged)
-                val journal = BackupValidation.journal(read.journal)
+                val journal = BackupValidation.journal(read.journal, m.schemaVersion)
                 val mediaPaths = read.files.keys
                 BackupValidation.check(m, journal, mediaPaths)
                 val facts = checkMedia(journal, read.files) ?: return@withLock OpenResult.Refused(ImportProblem.Damaged)
@@ -334,6 +337,9 @@ class BackupService @Inject constructor(
             folders = listOf(PhoneFolder(COMFORT_PLACEHOLDER, ComfortPile.NAME_KEY, BuiltInFolder.COMFORT.key)), maxSortOrder = 0,
             imageIds = emptySet(), audioIds = emptySet(), markerIds = emptySet(), drawingIds = emptySet(),
             strokesFiles = emptySet(), threadSizes = emptyMap(),
+            // …and the four built-in diaries (Diaries.callback, #233).
+            diaries = BuiltInDiary.entries.map { PhoneDiary("diary-${it.key}", DiaryName.keyOf(it.defaultName), it.key) },
+            maxDiarySortOrder = BuiltInDiary.entries.size - 1,
         )
         private const val COMFORT_PLACEHOLDER = "comfort"
 

@@ -2,6 +2,7 @@ package io.github.akileshd.communis.feature.backup
 
 import io.github.akileshd.communis.feature.backup.data.AudioDto
 import io.github.akileshd.communis.feature.backup.data.CountsDto
+import io.github.akileshd.communis.feature.backup.data.DiaryDto
 import io.github.akileshd.communis.feature.backup.data.DraftDto
 import io.github.akileshd.communis.feature.backup.data.DrawingDto
 import io.github.akileshd.communis.feature.backup.data.EntryDto
@@ -11,6 +12,7 @@ import io.github.akileshd.communis.feature.backup.data.JournalDto
 import io.github.akileshd.communis.feature.backup.data.ManifestDto
 import io.github.akileshd.communis.feature.backup.data.MarkerDto
 import io.github.akileshd.communis.feature.backup.data.MembershipDto
+import io.github.akileshd.communis.feature.backup.domain.PhoneDiary
 import io.github.akileshd.communis.feature.backup.domain.PhoneFolder
 import io.github.akileshd.communis.feature.backup.domain.PhoneState
 
@@ -54,11 +56,14 @@ fun journal(
     audio: List<AudioDto> = emptyList(),
     markers: List<MarkerDto> = emptyList(),
     drawings: List<DrawingDto> = emptyList(),
-) = JournalDto(entries, drafts, folders, memberships, images, audio, markers, drawings)
+    diaries: List<DiaryDto> = emptyList(),
+) = JournalDto(entries, drafts, folders, memberships, images, audio, markers, drawings, diaries)
 
-fun manifestFor(j: JournalDto, formatVersion: Int = 1, schemaVersion: Int = 7) = ManifestDto(
+fun diary(n: Int, name: String, builtIn: String? = null, sort: Int = n, hidden: Boolean = false) = DiaryDto(id(n), name, 5L, sort, builtIn, hidden)
+
+fun manifestFor(j: JournalDto, formatVersion: Int = 1, schemaVersion: Int = 8) = ManifestDto(
     formatVersion, "1.0", schemaVersion, 9L,
-    CountsDto(j.entries.size, j.drafts.size, j.folders.size, j.images.size, j.audio.size, j.markers.size, j.drawings.size),
+    CountsDto(j.entries.size, j.drafts.size, j.folders.size, j.images.size, j.audio.size, j.markers.size, j.drawings.size, j.diaries.size),
     emptyList(),
 )
 
@@ -77,4 +82,5 @@ fun phone(
     drawings: Set<String> = emptySet(),
     strokes: Set<String> = emptySet(),
     threads: Map<String, Int> = emptyMap(),
-) = PhoneState(entries, drafts, editDrafted, folders, maxSort, images, audio, markers, drawings, strokes, threads)
+    diaries: List<PhoneDiary> = emptyList(),
+) = PhoneState(entries, drafts, editDrafted, folders, maxSort, images, audio, markers, drawings, strokes, threads, diaries, diaries.size - 1)

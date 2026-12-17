@@ -6,7 +6,9 @@ import kotlinx.serialization.json.Json
 /**
  * The backup's JSON, v1 (DECISIONS.md #192, #193). Explicit DTOs, never the Room entities, so the
  * file format can't drift with the schema. Every field is required (no defaults), unknown keys are
- * refused. Instants are epoch millis, dates ISO-8601 (`2026-12-15`). Derived data (bodyPlain,
+ * refused, except the diary fields schema 8 added (#233): they default to empty so a schema 7 file
+ * still reads, and [io.github.akileshd.communis.feature.backup.domain.BackupValidation] checks
+ * that a schema 8 file has them and a schema 7 file doesn't. Instants are epoch millis, dates ISO-8601 (`2026-12-15`). Derived data (bodyPlain,
  * detailsPlain, cross-refs, image sizes, audio sizes and durations, stroke counts) is not here.
  */
 object BackupJson {
@@ -39,6 +41,8 @@ data class CountsDto(
     val audio: Int,
     val markers: Int,
     val drawings: Int,
+    /** Schema 8 (#233). */
+    val diaries: Int = 0,
 )
 
 /** Every file in the zip but `manifest.json` itself: `journal.json`, `images/…`, `audio/…`, `drawings/…`. */
@@ -55,6 +59,8 @@ data class JournalDto(
     val audio: List<AudioDto>,
     val markers: List<MarkerDto>,
     val drawings: List<DrawingDto>,
+    /** Schema 8 (#233). */
+    val diaries: List<DiaryDto> = emptyList(),
 )
 
 @Serializable
@@ -78,6 +84,8 @@ data class EntryDto(
     val favouriteMomentNote: String?,
     val experience: String?,
     val unfinished: Boolean,
+    /** Schema 8 (#233). */
+    val diaryId: String? = null,
 )
 
 @Serializable
@@ -99,7 +107,13 @@ data class DraftDto(
     val unfinished: Boolean,
     val linkToEntryId: String?,
     val inComfortPile: Boolean,
+    /** Schema 8 (#233). */
+    val diaryId: String? = null,
 )
+
+/** Schema 8 (#233). [builtIn]: ANIME_MANGA, MOVIES, TV, BOOKS or null. */
+@Serializable
+data class DiaryDto(val id: String, val name: String, val createdAt: Long, val sortOrder: Int, val builtIn: String?, val hidden: Boolean)
 
 @Serializable
 data class FolderDto(val id: String, val name: String, val createdAt: Long, val sortOrder: Int, val builtIn: String?)

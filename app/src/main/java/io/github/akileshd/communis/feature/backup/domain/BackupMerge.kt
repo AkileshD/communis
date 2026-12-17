@@ -3,6 +3,8 @@ package io.github.akileshd.communis.feature.backup.domain
 import io.github.akileshd.communis.domain.model.FolderName
 import io.github.akileshd.communis.domain.text.BodyTokens
 import io.github.akileshd.communis.feature.backup.data.AudioDto
+import io.github.akileshd.communis.domain.model.DiaryName
+import io.github.akileshd.communis.feature.backup.data.DiaryDto
 import io.github.akileshd.communis.feature.backup.data.DraftDto
 import io.github.akileshd.communis.feature.backup.data.DrawingDto
 import io.github.akileshd.communis.feature.backup.data.EntryDto
@@ -27,9 +29,14 @@ data class PhoneState(
     val strokesFiles: Set<String>,
     /** Thread id → how many of the phone's entries share it. */
     val threadSizes: Map<String, Int>,
+    /** Schema 8 (#233): the phone's diaries, hidden ones included. */
+    val diaries: List<PhoneDiary> = emptyList(),
+    val maxDiarySortOrder: Int = -1,
 )
 
 data class PhoneFolder(val id: String, val nameKey: String, val builtIn: String?)
+
+data class PhoneDiary(val id: String, val nameKey: String, val builtIn: String?)
 
 /** What the summary screen shows, and exactly what the commit adds (#194, #198 e). */
 data class MergeSummary(
@@ -40,6 +47,10 @@ data class MergeSummary(
     val audio: Int,
     val drawings: Int,
     val entriesAlreadyHere: Int,
+    /** New diaries added (#233). */
+    val diaries: Int = 0,
+    /** Added entries whose diary couldn't come in (past 12 diaries, #233): they come in without one. */
+    val entriesOutOfDiary: Int = 0,
 ) {
     val nothingToAdd: Boolean get() = entries == 0 && drafts == 0 && folders == 0
 }
@@ -55,6 +66,8 @@ data class MergePlan(
     val markers: List<MarkerDto>,
     val drawings: List<DrawingDto>,
     val summary: MergeSummary,
+    /** New diaries to insert (#233); entries' and drafts' `diaryId`s are already mapped. */
+    val diaries: List<DiaryDto> = emptyList(),
 )
 
 /**
@@ -66,7 +79,34 @@ data class MergePlan(
  */
 object BackupMerge {
     fun plan(phone: PhoneState, backup: JournalDto): MergePlan {
-        val newEntries = backup.entries.filter { it.id !in phone.entryIds }
+        // Diaries (#233): built-in first, then name key; a match keeps the phone's diary; new ones go
+        // after the phone's while 12 diaries hold; past that their entries come in without a diary.
+        val diaryMap = HashMap<String, String>()
+        val newDiaries = ArrayList<DiaryDto>()
+        val phoneByBuiltIn = phone.diaries.filter { it.builtIn != null }.associateBy { it.builtIn }
+        val phoneByKey = phone.diaries.associateBy { it.nameKey }
+        var diaryCount = phone.diaries.size
+        var diarySort = phone.maxDiarySortOrder
+        backup.diaries.sortedWith(compareBy({ it.sortOrder }, { it.id })).forEach { d ->
+            val key = (DiaryName.validate(d.name) as? DiaryName.Validation.Valid)?.key ?: return@forEach
+            val target = d.builtIn?.let { phoneByBuiltIn[it] } ?: phoneByKey[key]
+            when {
+                target != null -> diaryMap[d.id] = target.id
+                d.builtIn == null && diaryCount < DiaryName.MAX_DIARIES -> {
+                    diaryCount++
+                    diarySort++
+                    newDiaries += d.copy(sortOrder = diarySort, hidden = false)
+                    diaryMap[d.id] = d.id
+                }
+            }
+        }
+        var outOfDiary = 0
+
+        val newEntries = backup.entries.filter { it.id !in phone.entryIds }.map { e ->
+            val mapped = e.diaryId?.let { diaryMap[it] }
+            if (e.diaryId != null && mapped == null) outOfDiary++
+            e.copy(diaryId = mapped)
+        }
         val allEntryIds = phone.entryIds + newEntries.map { it.id }
         val editDrafted = phone.editDraftEntryIds.toMutableSet()
         val newDrafts = backup.drafts.filter { d ->
@@ -74,7 +114,7 @@ object BackupMerge {
         }.map { d ->
             // A link to an entry that is in neither place is dropped quietly (#167).
             if (d.linkToEntryId != null && d.linkToEntryId !in allEntryIds) d.copy(linkToEntryId = null) else d
-        }
+        }.map { d -> d.copy(diaryId = d.diaryId?.let { diaryMap[it] }) }
 
         // Threads: same id = same thread; a thread left with one entry is cleared.
         val imported = newEntries.mapNotNull { it.threadId }.groupingBy { it }.eachCount()
@@ -143,7 +183,9 @@ object BackupMerge {
             audio = audio.size,
             drawings = drawings.size,
             entriesAlreadyHere = backup.entries.size - entries.size,
+            diaries = newDiaries.size,
+            entriesOutOfDiary = outOfDiary,
         )
-        return MergePlan(entries, newDrafts, newFolders, memberships, images, audio, markers, drawings, summary)
+        return MergePlan(entries, newDrafts, newFolders, memberships, images, audio, markers, drawings, summary, newDiaries)
     }
 }

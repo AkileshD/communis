@@ -126,6 +126,9 @@ fun RestoreScreen(
                     if (s.entriesAlreadyHere > 0) {
                         QuietLine(pluralStringResource(R.plurals.restore_already_here, s.entriesAlreadyHere, s.entriesAlreadyHere))
                     }
+                    if (s.entriesOutOfDiary > 0) {
+                        QuietLine(pluralStringResource(R.plurals.restore_out_of_diary, s.entriesOutOfDiary, s.entriesOutOfDiary))
+                    }
                     Spacer(Modifier.height(spacing.lg))
                     PrimaryButton(stringResource(R.string.restore_add), onAdd)
                     QuietButton(stringResource(R.string.backup_cancel), onCancelSummary)
@@ -165,6 +168,7 @@ private fun summaryLine(s: MergeSummary): String = listOf(
     R.plurals.summary_entries to s.entries,
     R.plurals.summary_drafts to s.drafts,
     R.plurals.summary_folders to s.folders,
+    R.plurals.summary_diaries to s.diaries,
     R.plurals.summary_pictures to s.images,
     R.plurals.summary_voice_notes to s.audio,
     R.plurals.summary_drawings to s.drawings,

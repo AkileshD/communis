@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import io.github.akileshd.communis.core.database.CommunisDatabase
 import io.github.akileshd.communis.core.database.detailsOf
 import io.github.akileshd.communis.core.database.entity.AudioRefEntity
+import io.github.akileshd.communis.core.database.entity.DiaryEntity
 import io.github.akileshd.communis.core.database.entity.DraftEntity
 import io.github.akileshd.communis.core.database.entity.DrawingEntity
 import io.github.akileshd.communis.core.database.entity.EntryEntity
@@ -14,7 +15,9 @@ import io.github.akileshd.communis.core.database.entity.VoiceMarkerEntity
 import io.github.akileshd.communis.core.database.repository.BodyIndexing
 import io.github.akileshd.communis.core.storage.audio.AudioSpec
 import io.github.akileshd.communis.domain.model.AudioSource
+import io.github.akileshd.communis.domain.model.DiaryName
 import io.github.akileshd.communis.domain.model.FolderName
+import io.github.akileshd.communis.feature.backup.domain.PhoneDiary
 import io.github.akileshd.communis.domain.model.ImageSource
 import io.github.akileshd.communis.feature.backup.domain.BackupMerge
 import io.github.akileshd.communis.feature.backup.domain.MergePlan
@@ -64,6 +67,7 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
             drawings = dao.drawings().map {
                 DrawingDto(it.id, it.baseImageId, it.renderImageId, it.aspectRatio, it.strokesFile, it.createdAt.toEpochMilli(), it.updatedAt.toEpochMilli())
             },
+            diaries = db.diaryDao().all().map { DiaryDto(it.id, it.name, it.createdAt.toEpochMilli(), it.sortOrder, it.builtIn, it.hidden) },
         )
     }
 
@@ -81,6 +85,8 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
         drawingIds = dao.drawingIds().toSet(),
         strokesFiles = dao.strokesFiles().toSet(),
         threadSizes = dao.threadSizes().associate { it.threadId to it.size },
+        diaries = db.diaryDao().all().map { PhoneDiary(it.id, it.nameKey, it.builtIn) },
+        maxDiarySortOrder = db.diaryDao().maxSortOrder(),
     )
 
     override suspend fun commit(backup: JournalDto, facts: MediaFacts, place: suspend (MergePlan) -> Unit): MergePlan = db.withTransaction {
@@ -111,6 +117,10 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
                 )
             },
         )
+        plan.diaries.forEach { d ->
+            val v = DiaryName.validate(d.name) as DiaryName.Validation.Valid
+            db.diaryDao().insert(DiaryEntity(d.id, v.name, v.key, builtIn = null, hidden = false, sortOrder = d.sortOrder, createdAt = Instant.ofEpochMilli(d.createdAt)))
+        }
         dao.insertFolders(
             plan.folders.map { f ->
                 val v = FolderName.validate(f.name) as FolderName.Validation.Valid
@@ -120,7 +130,7 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
         // Derived data is recomputed, never read (#193).
         plan.entries.forEach { e ->
             val owned = indexing.owned(e.body)
-            val details = detailsOf(e.stamps, e.experience, e.unfinished, e.favouriteMomentSec, e.favouriteMomentNote)
+            val details = detailsOf(e.stamps, e.experience, e.unfinished, e.favouriteMomentSec, e.favouriteMomentNote, e.diaryId)
             dao.insertEntry(
                 EntryEntity(
                     id = e.id, title = e.title, body = e.body, bodyPlain = indexing.bodyPlain(e.body, owned),
@@ -130,7 +140,7 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
                     opensOn = e.opensOn?.let(LocalDate::parse), letterReadAt = e.letterReadAt?.let(Instant::ofEpochMilli),
                     stamps = e.stamps, threadId = e.threadId, favouriteMomentSec = e.favouriteMomentSec,
                     favouriteMomentNote = e.favouriteMomentNote, experience = e.experience, unfinished = e.unfinished,
-                    detailsPlain = indexing.detailsPlain(details),
+                    detailsPlain = indexing.detailsPlain(details), diaryId = e.diaryId,
                 ),
             )
             indexing.replaceEntryRefs(e.id, owned)
@@ -144,6 +154,7 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
                     coverImageId = d.coverImageId, coverAccentColor = d.coverAccentColor, opensOn = d.opensOn?.let(LocalDate::parse),
                     stamps = d.stamps, favouriteMomentSec = d.favouriteMomentSec, favouriteMomentNote = d.favouriteMomentNote,
                     experience = d.experience, unfinished = d.unfinished, linkToEntryId = d.linkToEntryId, inComfortPile = d.inComfortPile,
+                    diaryId = d.diaryId,
                 ),
             )
             indexing.replaceDraftRefs(d.id, indexing.owned(d.body))
@@ -154,13 +165,13 @@ class RoomBackupRepository @Inject constructor(private val db: CommunisDatabase)
     private fun EntryEntity.toDto() = EntryDto(
         id, title, body, coverImageId, defaultCoverKey, accentColor, experiencedOn.toString(), createdAt.toEpochMilli(),
         updatedAt.toEpochMilli(), pinned, pinnedAt?.toEpochMilli(), opensOn?.toString(), letterReadAt?.toEpochMilli(), stamps, threadId,
-        favouriteMomentSec, favouriteMomentNote, experience, unfinished,
+        favouriteMomentSec, favouriteMomentNote, experience, unfinished, diaryId,
     )
 
     private fun DraftEntity.toDto() = DraftDto(
         id, entryId, title, body, experiencedOn.toString(), createdAt.toEpochMilli(), updatedAt.toEpochMilli(), coverImageId,
         coverAccentColor, opensOn?.toString(), stamps, favouriteMomentSec, favouriteMomentNote, experience, unfinished, linkToEntryId,
-        inComfortPile,
+        inComfortPile, diaryId,
     )
 
     private companion object {

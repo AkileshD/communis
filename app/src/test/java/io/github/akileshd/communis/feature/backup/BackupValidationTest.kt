@@ -109,7 +109,7 @@ class BackupValidationTest {
     @Test fun aNewerVersionSaysSo() {
         val newer = manifestFor(good, formatVersion = 2).copy(files = listOf(FileDto("journal.json", 1, sha)))
         assertThrows(ArchiveException.Newer::class.java) { BackupValidation.manifest(manifestBytes(newer)) }
-        val newerSchema = manifestFor(good, schemaVersion = 8).copy(files = listOf(FileDto("journal.json", 1, sha)))
+        val newerSchema = manifestFor(good, schemaVersion = 9).copy(files = listOf(FileDto("journal.json", 1, sha)))
         assertThrows(ArchiveException.Newer::class.java) { BackupValidation.manifest(manifestBytes(newerSchema)) }
         val older = manifestFor(good, schemaVersion = 6).copy(files = listOf(FileDto("journal.json", 1, sha)))
         assertThrows(ArchiveException.Damaged::class.java) { BackupValidation.manifest(manifestBytes(older)) }

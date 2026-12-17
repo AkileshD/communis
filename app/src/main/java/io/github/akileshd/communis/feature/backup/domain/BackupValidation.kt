@@ -13,7 +13,13 @@ import io.github.akileshd.communis.feature.backup.data.ManifestDto
 import io.github.akileshd.communis.feature.backup.data.MediaKind
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import io.github.akileshd.communis.domain.model.BuiltInDiary
+import io.github.akileshd.communis.domain.model.DiaryName
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * Strict checks of a backup's JSON (DECISIONS.md #192, #196, CLAUDE.md §5): versions, every id a
@@ -22,7 +28,10 @@ import kotlinx.serialization.SerializationException
  */
 object BackupValidation {
     const val FORMAT_VERSION = 1
-    const val SCHEMA_VERSION = 7
+    const val SCHEMA_VERSION = 8
+
+    /** Oldest schema still read: 7 has no diaries (#233). */
+    const val MIN_SCHEMA_VERSION = 7
     private const val SHA_HEX = 64
     private const val MAX_WAVEFORM = 128
     private const val MAX_BYTE = 255
@@ -36,9 +45,12 @@ object BackupValidation {
 
     /** Parses the manifest; returns path → (size, sha256) for every other file. */
     fun manifest(bytes: ByteArray): Pair<ManifestDto, Map<String, Pair<Long, String>>> {
-        val dto = decode<ManifestDto>(bytes)
+        val tree = parse(bytes)
+        val dto = decode<ManifestDto>(tree)
         if (dto.formatVersion > FORMAT_VERSION || dto.schemaVersion > SCHEMA_VERSION) throw ArchiveException.Newer()
-        if (dto.formatVersion != FORMAT_VERSION || dto.schemaVersion != SCHEMA_VERSION) damaged("version")
+        if (dto.formatVersion != FORMAT_VERSION || dto.schemaVersion < MIN_SCHEMA_VERSION) damaged("version")
+        val counts = (tree as? JsonObject)?.get("counts") as? JsonObject ?: damaged("counts")
+        ok(("diaries" in counts) == (dto.schemaVersion >= DIARY_SCHEMA), "counts for this schema")
         if (dto.files.size > BackupLimits.MAX_ZIP_ENTRIES) throw ArchiveException.TooLarge("too many files")
         val files = LinkedHashMap<String, Pair<Long, String>>()
         dto.files.forEach { f ->
@@ -50,7 +62,19 @@ object BackupValidation {
         return dto to files
     }
 
-    fun journal(bytes: ByteArray): JournalDto = decode(bytes)
+    /**
+     * Parses `journal.json` for [schemaVersion]: a schema 8 file must name every diary field, a
+     * schema 7 file none of them (#233), so the defaults never hide a missing field.
+     */
+    fun journal(bytes: ByteArray, schemaVersion: Int = SCHEMA_VERSION): JournalDto {
+        val tree = parse(bytes) as? JsonObject ?: damaged("journal")
+        val v8 = schemaVersion >= DIARY_SCHEMA
+        ok(("diaries" in tree) == v8, "diaries for this schema")
+        listOf("entries", "drafts").forEach { list ->
+            (tree[list] as? JsonArray)?.forEach { row -> ok(((row as? JsonObject)?.containsKey("diaryId") ?: false) == v8, "diaryId for this schema") }
+        }
+        return decode(tree)
+    }
 
     /** Everything about the journal and how it matches [paths] (the media paths in the zip). */
     fun check(manifest: ManifestDto, j: JournalDto, paths: Set<String>) {
@@ -58,7 +82,9 @@ object BackupValidation {
             j.folders.size <= BackupLimits.MAX_FOLDERS && j.images.size <= BackupLimits.MAX_IMAGES &&
             j.audio.size <= BackupLimits.MAX_AUDIO && j.markers.size <= BackupLimits.MAX_MARKERS &&
             j.drawings.size <= BackupLimits.MAX_DRAWINGS)
+        limit(j.diaries.size <= DiaryName.MAX_DIARIES)
         val c = manifest.counts
+        ok(c.diaries == j.diaries.size, "diary count")
         ok(c.entries == j.entries.size && c.drafts == j.drafts.size && c.folders == j.folders.size && c.images == j.images.size &&
             c.audio == j.audio.size && c.markers == j.markers.size && c.drawings == j.drawings.size, "counts")
 
@@ -67,6 +93,15 @@ object BackupValidation {
         val drawings = unique(j.drawings.map { it.id })
         val entries = unique(j.entries.map { it.id })
         val folders = unique(j.folders.map { it.id })
+        val diaries = unique(j.diaries.map { it.id })
+        val diaryKeys = HashSet<String>()
+        val diaryBuiltIns = HashSet<String>()
+        j.diaries.forEach { d ->
+            val v = DiaryName.validate(d.name) as? DiaryName.Validation.Valid ?: damaged("diary name")
+            ok(diaryKeys.add(v.key), "diary name twice")
+            if (d.builtIn != null) ok(BuiltInDiary.ofKey(d.builtIn) != null && diaryBuiltIns.add(d.builtIn), "built-in diary")
+            ok(!d.hidden || d.builtIn != null, "hidden user diary")
+        }
         unique(j.drafts.map { it.id })
         unique(j.markers.map { it.id })
         val strokes = unique(j.drawings.map { it.strokesFile })
@@ -93,6 +128,7 @@ object BackupValidation {
             ok(e.threadId == null || BackupPaths.isId(e.threadId), "thread id")
             marks(e.stamps, e.favouriteMomentSec, e.favouriteMomentNote, e.experience)
             ok((e.defaultCoverKey?.length ?: 0) <= MAX_COVER_KEY, "cover key")
+            ok(e.diaryId == null || e.diaryId in diaries, "entry diary")
         }
         val editDrafts = HashSet<String>()
         j.drafts.forEach { d ->
@@ -103,6 +139,7 @@ object BackupValidation {
             ok(d.coverImageId == null || d.coverImageId in images, "draft cover")
             ok(d.linkToEntryId == null || BackupPaths.isId(d.linkToEntryId), "draft link")
             marks(d.stamps, d.favouriteMomentSec, d.favouriteMomentNote, d.experience)
+            ok(d.diaryId == null || d.diaryId in diaries, "draft diary")
         }
         val keys = HashSet<String>()
         var builtIns = 0
@@ -149,13 +186,24 @@ object BackupValidation {
         return set
     }
 
-    private inline fun <reified T> decode(bytes: ByteArray): T = try {
-        BackupJson.json.decodeFromString<T>(bytes.toString(Charsets.UTF_8))
+    private fun parse(bytes: ByteArray): JsonElement = try {
+        BackupJson.json.parseToJsonElement(bytes.toString(Charsets.UTF_8))
     } catch (e: SerializationException) {
         damaged("json")
     } catch (e: IllegalArgumentException) {
         damaged("json")
     }
+
+    private inline fun <reified T> decode(tree: JsonElement): T = try {
+        BackupJson.json.decodeFromJsonElement<T>(tree)
+    } catch (e: SerializationException) {
+        damaged("json")
+    } catch (e: IllegalArgumentException) {
+        damaged("json")
+    }
+
+    /** The schema that added diaries (#233). */
+    private const val DIARY_SCHEMA = 8
 
     private fun ok(condition: Boolean, why: String) {
         if (!condition) damaged(why)
