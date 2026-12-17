@@ -94,6 +94,7 @@ class BackupRoundTripTest {
         val audio = AppAudioStore(sandbox, audioRefs, ids, Dispatchers.IO)
         val drawingFiles = AppDrawingStore(sandbox, Dispatchers.IO)
         val repository = RoomBackupRepository(db)
+        val diaries = io.github.akileshd.communis.core.database.repository.RoomDiaryRepository(db, clock, ids)
         val prefs = AppPreferencesRepository(PreferenceDataStoreFactory.create(scope = scope) { File(sandbox.root, "prefs.preferences_pb") })
         val service = BackupService(
             sandbox, repository, images, audio, drawingFiles, BackupMediaCheck(images), UnreadableJournal(sandbox, db, clock),
@@ -170,7 +171,7 @@ class BackupRoundTripTest {
         return file
     }
 
-    /** Journal rows, sorted, without the folder ids that merging maps to the phone's own. */
+    /** Journal rows, sorted, without the folder and diary ids that merging maps to the phone's own. */
     private fun JournalDto.comparable() = copy(
         entries = entries.sortedBy { it.id },
         drafts = drafts.sortedBy { it.id },
@@ -180,6 +181,8 @@ class BackupRoundTripTest {
         audio = audio.sortedBy { it.id },
         markers = markers.sortedBy { it.id },
         drawings = drawings.sortedBy { it.id },
+        // Each phone makes its own built-in diaries; a backup's meet them by kind (#233).
+        diaries = diaries.map { it.copy(id = "", createdAt = 0) }.sortedBy { it.name },
     )
 
     @Test fun aWholeJournalComesBackIntoAnEmptyOne() = runBlocking {
@@ -238,4 +241,27 @@ class BackupRoundTripTest {
         val result = a.service.export(Uri.fromFile(file).toString(), password, { true }) { _, _ -> }
         assertTrue("cancelled: $result", result is ExportResult.Cancelled)
     }
+
+    /** Part A (#233): diaries travel; a built-in meets the phone's own, a new one comes in, the phone's hidden choice stays. */
+    @Test fun diariesComeBackAndMeetThePhonesOwn() = runBlocking {
+        val all = a.diaries.diaries().first()
+        val movies = all.first { it.builtIn != null }
+        val other = all.first { it.builtIn != null && it.id != movies.id }
+        val games = (a.diaries.create("Games") as io.github.akileshd.communis.domain.model.DiaryResult.Success).diary
+        a.diaries.setHidden(other.id, true)
+        val film = a.entries.create(EntryContent(title = "Film", body = "words", experiencedOn = LocalDate.of(2026, 3, 4), details = EntryDetails(diaryId = movies.id)))
+        val play = a.entries.create(EntryContent(title = "Play", body = "words", experiencedOn = LocalDate.of(2026, 3, 5), details = EntryDetails(diaryId = games.id)))
+        val file = exportFromA()
+        val prepared = (b.service.open(Uri.fromFile(file).toString(), password, keyLoss = false) { _, _ -> } as OpenResult.Ready).prepared
+        assertEquals(1, prepared.summary.diaries)
+        assertTrue(b.service.commit(prepared) is CommitResult.Added)
+        val mine = b.diaries.diaries().first()
+        val bMovies = mine.first { it.builtIn == movies.builtIn }
+        val bGames = mine.single { it.name == "Games" }
+        assertFalse(mine.first { it.builtIn == other.builtIn }.hidden)
+        val rows = b.repository.snapshot().entries
+        assertEquals(bMovies.id, rows.single { it.id == film.id }.diaryId)
+        assertEquals(bGames.id, rows.single { it.id == play.id }.diaryId)
+    }
+
 }
