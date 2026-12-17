@@ -31,6 +31,8 @@ io.github.akileshd.communis     // applicationId + root package
 │  ├─ folders/       folder list/detail, add-to-folder sheet
 │  ├─ profile/       profile + settings (Settings lives inside Profile)
 │  ├─ backup/        export/import UI and use cases
+│  │  └─ auto/        automatic backups (#235–#240): data/ (folder via DocumentsContract, keyring, blobs, snapshot writer/reader, scheduler, pre-update copy), domain/ (pure rules: downscale, ceiling, rotation, schedule, fingerprint), ui/
+│  ├─ diary/         Diary screen, manage sheet, diary rows, Add to diary sheet (#233, #234)
 │  ├─ lock/          app lock (the phone's own screen lock, #183)
 │  ├─ keyloss/       shown when the DB key can't be recovered (#55)
 │  ├─ updates/       the update question, update prompt, What's new sheet, Settings → Updates (#207, #208)
@@ -67,6 +69,7 @@ Entry
   experience: FIRST | AGAIN | null  // v7, stored by name (#169)
   unfinished: Boolean               // v7, not null, default false (#170)
   detailsPlain: String?             // v7: stamp words + moment note, one per line, for FTS only (#174)
+  diaryId: String?                  // v8 (#233): FK diaries SET NULL, indexed; at most one diary; never indexed for FTS
 
 Draft                               // schema v2 (migration 1→2, tested); v3 adds the cover (migration 2→3, tested)
   id: String (UUID)
@@ -80,11 +83,17 @@ Draft                               // schema v2 (migration 1→2, tested); v3 a
   stamps, favouriteMomentSec, favouriteMomentNote, experience, unfinished   // v7: the marks, as on Entry
   linkToEntryId: String?            // v7: a new entry's chosen link, made on save (FK entries SET NULL, #167, #175)
   inComfortPile: Boolean            // v7: a new entry's Comfort pile switch, applied on save (#175)
+  diaryId: String?                  // v8: the diary being chosen, FK diaries SET NULL; save applies it in the entry's transaction
   createdAt, updatedAt: Instant
 
 Folder
   id: String (UUID), name (trimmed, 1–50 characters), nameKey (NFC + lower-case name, unique: names can't repeat ignoring case), createdAt, sortOrder
   builtIn: String?                  // v7, unique: "COMFORT" marks the Comfort pile (#171); null for user folders
+
+Diary                               // schema v8 (migration 7→8, tested; #233)
+  id: String (UUID), name (trimmed, 1–30 characters), nameKey (NFC + lower-case, unique), createdAt, sortOrder
+  builtIn: String?                  // unique: ANIME_MANGA | MOVIES | TV | BOOKS; null for the user's own
+  hidden: Boolean                   // not null, default false; only built-ins can be hidden; entries keep diaryId
 
 EntryFolderCrossRef (entryId, folderId)   // many-to-many (decided); composite PK, FKs with CASCADE delete, index on folderId
 
@@ -137,6 +146,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 - **FTS text (#174) = `title` + `bodyPlain` + `detailsPlain`.** `bodyPlain` is the plain body + marker labels + captions (above); `detailsPlain` is the entry's stamp words (fixed stamps by their English word) and its favourite moment note, one per line, NULL when there are none. Both are computed by `BodyIndexing` on every entry save. **The word count counts `bodyPlain` only**, so stamps and the note never change it (marker labels and captions still count, #133).
 - **Threads (#167, #175, #176):** a thread is the set of entries sharing `threadId`. One pure function, `ThreadRules`, takes the current thread ids of the entries involved and returns the new ones; the repository applies them in one transaction. **Link** A→B: refused for A = B; already together → nothing; else every entry of A's and B's threads (and A, B) gets B's thread id, or A's, or a new UUID, in that order (two threads merge). **Unlink** A: A's id is cleared; if one entry is left, its id is cleared too. **Delete** A (the commit after the #100 undo window): same as unlink, in the delete's transaction. **Draft link:** a new entry's draft keeps `linkToEntryId`; `create` makes the link in the same transaction and drops it quietly if the target is gone (the FK has already set it NULL if it was deleted). A saved entry links and unlinks at once. `observeThread(entryId)` follows the entry's `threadId` and emits light projections ordered `experiencedOn`, `createdAt`, `id` ascending; waiting letters other than the entry itself are left out.
 - **Comfort pile (#171, #176):** `ComfortPile.ensure(db)` (plain SQL) runs in `MIGRATION_6_7` and on every database open: if no folder has `builtIn = 'COMFORT'`, it marks the folder whose `nameKey` is `comfort pile`, or inserts one (name "Comfort pile", first in `sortOrder`). Folder queries order `builtIn IS NULL`, then `sortOrder`, so it is first everywhere. `FolderRepository.rename`/`delete` refuse it with a typed `BuiltIn` result.
+- **Diaries (#233):** `Diaries.ensure(db)` (plain SQL) runs in `MIGRATION_7_8` and on every open, inserting any missing built-in (Anime & Manga, Movies, TV, Books). At most 12 diaries counting hidden ones; built-ins refuse rename/delete (`BuiltIn`); deleting a user diary sets its entries' and drafts' `diaryId` NULL by the FK. The diary travels inside `EntryDetails` (`diaryId`) with the other marks (#240 b). `diaryRows(diaryId)` emits light projections (id, title or first line, dates, cover fields, mark fields, has voice, in thread, in Comfort pile) sorted `experiencedOn` desc, `createdAt` desc, without waiting letters.
 - "Experienced on" (`experiencedOn`) is what the user sees and sorts by; `createdAt` is audit-only. **Home sort: `experiencedOn` desc, then `createdAt` desc** (decided).
 - **Drafts** live in their own table, not as a flag on `Entry`, so lists, FTS and search never see them. The editor autosaves (debounced, and when leaving or backgrounding); a blank draft is not stored. Saving writes the entry and deletes its draft in one transaction; "Discard" deletes the draft. Home's "Keep writing" resumes the most recently updated draft. ~~Drafts in backups: open (Phase 5).~~ → Drafts are in backups (#188).
 - **Waiting letters (#160):** every list query takes today's local date and leaves out `opensOn > today`; the repository reads the date each time a list starts being observed. Only `search`, `getEntry`/`observeEntry` and the letters queries see them.
@@ -153,6 +163,7 @@ DrawingRef                          // schema v5, table `drawings` (#142)
 ## Storage
 - **DB:** Room over SQLCipher (`net.zetetic:sqlcipher-android` + its `SupportOpenHelperFactory`). Phase 1 includes a test proving FTS4 queries work on the encrypted DB.
 - **Preferences:** DataStore (Preferences). Nothing sensitive in plain DataStore. ~~PIN material stored only as a salted slow hash~~ → there is no app PIN (#183); DataStore holds only the lock switch, Lock after and the last-backup time.
+- **Everything is app-private except automatic backups** (#226, #235): encrypted snapshots and blobs written only into the folder the user picked with `ACTION_OPEN_DOCUMENT_TREE`, through `DocumentsContract`; never in plain, never to the network.
 - **Images:** on pick, decoded with bounds (`ImageDecoder` on 28+, `BitmapFactory` with `inSampleSize` on 26–27), **downscaled to at most 2560 px on the long edge**, EXIF orientation applied, then **re-encoded** (JPEG, quality 90; alpha flattened) into `filesDir/images/<uuid>`. Re-encoding drops all metadata (EXIF, GPS, XMP). Inputs over a byte/pixel limit are rejected. Written to a temp file, then renamed.
 - **Image loading:** Coil 3 (`coil-compose`) only, **no Coil network module**. Thumbnails are decoded on the fly at the requested size (Coil memory cache only; nothing written to `cacheDir`).
 - Whether image files are encrypted at rest (beyond Android's file-based encryption) is an open question; DB is encrypted either way.
@@ -207,6 +218,17 @@ DrawingRef                          // schema v5, table `drawings` (#142)
   - Files go to `filesDir/backup-import/` (emptied before every import, deleted at every start), then rename into place inside the commit; one DB transaction; on failure everything rolls back and the temp folder is deleted.
 - **Merge (#187, #194):** import always merges; nothing on the phone is overwritten or deleted. `BackupMerge` (pure) turns phone + backup into the rows to insert and the summary the screen shows. Entry ids already on the phone are skipped; folders match by name key (the Comfort pile maps to the phone's); imported entries keep their thread ids and join a thread with the same id, then threads of one are cleared; drafts are added when their id is new and, for edit drafts, their entry exists and has no draft; media and markers come only when something added uses them.
 - **Key-loss restore (#195):** from the key-loss screen, the same pick → password → checks → summary. On Add the unreadable DB (+ `-wal`, `-shm`) and old key file move to `noBackupFilesDir/unreadable-<timestamp>/` (failure stops before anything is created), the open helper is closed (dropping the cached passphrase) and reopened, which makes a new key, then the commit runs into the empty journal. Then the normal gate.
+
+## Automatic backups (#226–#240)
+A second backup path beside the Phase 5 file (which stays exactly as it is). **Shared with Phase 5:** `BackupCipher` (chunked AES-GCM with the header as AAD; a new entry point takes a supplied key, AAD, chunk size and nonce prefix, leaving the `.communis` format untouched), `BackupArchive` (zip writer/reader, names, limits #196), the DTOs and `journal.json`, `BackupValidation`, `BackupMediaCheck` (JPEG/metadata #198 c, #199 c, audio, CMDR), `BodyIndexing` for derived data (#193), `SweepGate` (#198 a) and the backup mutex.
+- **Folder (#235):** the user's tree (`ACTION_OPEN_DOCUMENT_TREE`, persisted read + write grant) → `communis-backups/` → `keyring.cmk`, `snap-<yyyyMMdd-HHmmss>.cms` (≤ 3, plus one `-before-restore`), `blobs/<64 hex>.cmb`. Only `DocumentsContract`; no storage permission, no `androidx.documentfile`. Writes go to a temp name, then rename; temp leftovers are deleted on the next run.
+- **Snapshot:** header `COMMSNAP` · v1 · keyring length · keyring · chunkSize · noncePrefix (AAD) → chunked AES-GCM → zip of `manifest.json` (versionCode, schemaVersion, createdAt, counts, fingerprint, journal sha256, per media id: blob, size, sha256, kind; left-out ids with reasons) + `journal.json`.
+- **Blob:** header `COMMBLOB` · v1 · chunkSize · noncePrefix → chunked AES-GCM of one media file; name = HMAC-SHA256(name key, original bytes) in hex, so a file is stored and downscaled once.
+- **Keys (#236):** random data key + key id; wrap (a) Keystore `communis_backup_kek` in `noBackupFilesDir/communis_backup.key` (`CMK` v1); wrap (b) PBKDF2 password in `keyring.cmk` (`CMKR` v1) and every snapshot header. HKDF-SHA256 → snapshot key + name key. Writing uses (a); restore uses (a) when its key id matches, else the password. Start over with a new password replaces the keyring only after the first new snapshot verifies.
+- **Triggers (#237):** `ON_STOP` and Back up now; on, grant held, due by How often (or first start of a new version), and the fingerprint changed. One run at a time behind the backup mutex, holding `SweepGate`: read transaction → missing blobs (downscaled) → snapshot → verify by reading back → rotate (3) → prune unreferenced blobs.
+- **Pre-update copy (#237):** before the database opens, installed `versionCode` > `lastSeenVersionCode` → `communis.db`, `-wal`, `-shm` copied to `noBackupFilesDir/pre-update/<old>/` (latest only; deleted after 7 clean days on the new version).
+- **Size (#238):** photos (`DEVICE`, `CAMERA`, `DRAWING`) → `BackupDownscale` (1600 px q82 → q70 → 1280 px), small JPEGs as they are; strokes and voice as they are; `SEARCH`/`IN_APP` skipped; 1 GB ceiling (warning at 800 MB): voice left out first, then oldest photos; text never.
+- **Restore (#239):** choose (authenticated manifests) → confirm → validate everything into `filesDir/backup-import/` → safety snapshot → commit: media moved in (phone's file wins on the same id) → one transaction deletes all journal rows, inserts the snapshot, recomputes derived data, runs the invariants (Comfort pile, built-in diaries, threads of one). Failure rolls back and removes every moved file. From key loss: #195's move-aside path, no safety snapshot.
 
 ## Network
 **`INTERNET` is declared for the opt-in update check only** (DECISIONS.md #202, #206). The only code allowed to open a connection is `core/network/update/UpdateChecker`; see Updates below for what it sends. Every other part of the app works fully offline.
@@ -264,3 +286,4 @@ One entry → `PdfDocument` (A4, bundled fonts) → the file the user picked wit
 - ~~Keystore key bound to user authentication when lock is on?~~ → no (#185).
 - ~~Backup import replace vs merge; minimum backup password rules.~~ → merge (#187); ≥ 10 characters (#186).
 - Soft delete / trash.
+- ~~Categories or tags~~ → kinds answered by the Diary (#223); free tags still open.

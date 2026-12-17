@@ -20,6 +20,7 @@ day, give it a cover, and find it again years later. Everything stays on your ph
 - Pictures, drawings and voice notes inside your notes.
 - Pinned entries, folders, full-text search, On this day, Year in covers, a random memory, Then and now, and
   letters to later.
+- A Diary with a tab for each kind of thing (anime and manga, films, TV, books, your own), listed month by month.
 - An optional app lock (fingerprint, face or the phone's PIN) and encrypted backups.
 
 ## What it isn't
@@ -106,6 +107,10 @@ Android will refuse to install it over communis.
   AES-256-GCM, key from PBKDF2-HMAC-SHA256).
 - **A lost password can't be recovered**, by anyone.
 - Profile → Restore from a backup adds what isn't already on the phone; it never overwrites or deletes anything.
+- Automatic backups (optional): encrypted snapshots in a folder you pick on the phone, the last three kept, made
+  when you leave the app and something changed. They need a backup password, set once.
+- **Restoring an automatic backup replaces the journal** with that snapshot; restoring a backup file adds what
+  isn't on the phone.
 - Keep a recent backup somewhere other than the phone before changing phones or resetting.
 
 ## Build from source
