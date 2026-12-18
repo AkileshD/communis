@@ -279,7 +279,7 @@ class AutoRestoreViewModel @Inject constructor(
         _state.value = AutoRestoreStep.Working(null)
         job = viewModelScope.launch {
             val p = prepared?.takeIf { it.name == row.name } ?: try {
-                runner.prepare(f, k, row.name).also { prepared = it }
+                runner.prepare(f, k, row.name, keyLoss).also { prepared = it }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

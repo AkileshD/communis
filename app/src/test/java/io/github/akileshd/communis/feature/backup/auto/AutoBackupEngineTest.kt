@@ -109,7 +109,7 @@ class AutoBackupEngineTest {
     }
 
     @Test fun voiceOffLeavesVoiceOutAndRestoreDropsItsLine() = runTest {
-        seed("before")
+        val seeded = seed("before")
         val w = write(voice = false) as WriteOutcome.Written
         assertEquals(1, w.voiceOff)
         assertEquals(1, folder.names(Area.Blobs).size)
@@ -119,6 +119,15 @@ class AutoBackupEngineTest {
         assertEquals("before", prepared.journal.entries.single().body)
         assertTrue(prepared.journal.audio.isEmpty())
         assertEquals(1, prepared.leftOut)
+        // On the phone that still has the voice note, nothing is taken out: the phone's file wins (#239).
+        val onPhone: (String) -> File? = { p ->
+            io.github.akileshd.communis.feature.backup.data.BackupPaths.parse(p)
+                ?.let { (kind, id) -> if (kind == io.github.akileshd.communis.feature.backup.data.MediaKind.Audio) audioStore.fileFor(id) else null }
+        }
+        val kept = engine.prepareRestore(folder, keys, w.name, tmp.newFolder("restore-kept"), onPhone = onPhone)
+        assertEquals(seeded, kept.journal)
+        assertEquals(0, kept.leftOut)
+        assertEquals(audioStore.fileFor(id(20)), kept.files.getValue(io.github.akileshd.communis.feature.backup.data.BackupPaths.of(io.github.akileshd.communis.feature.backup.data.MediaKind.Audio, id(20))))
     }
 
     @Test fun aSnapshotRestoresExactly() = runTest {

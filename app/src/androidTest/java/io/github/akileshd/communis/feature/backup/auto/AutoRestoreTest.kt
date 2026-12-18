@@ -217,6 +217,22 @@ class AutoRestoreTest {
         assertTrue(b.images.fileFor(photo).exists())
     }
 
+    @Test fun aSnapshotWithoutVoiceNotesKeepsTheOnesThePhoneHas() = runBlocking {
+        val a = Phone("voice")
+        val voice = a.voice()
+        a.entries.create(EntryContent("Night walk", "words\n${BodyTokens.voiceToken(voice)}", day))
+        val w = a.engine.write(folder, keys, keyring, false, null, force = true) as WriteOutcome.Written
+        assertEquals(1, w.voiceOff)
+        val then = a.repository.snapshot().sorted()
+        clock.advance(60)
+        a.entries.create(EntryContent("Later", "written after the snapshot", day))
+        val runner = a.runner()
+        val r = runner.commit(runner.prepare(folder, keys, w.name), keyLoss = false)
+        assertEquals(0, (r as RestoreCommit.Restored).leftOut)
+        assertEquals(then, a.repository.snapshot().sorted())
+        assertTrue(a.audio.fileFor(voice).exists())
+    }
+
     private fun JournalDto.sorted() = copy(
         entries = entries.sortedBy { it.id },
         drafts = drafts.sortedBy { it.id },

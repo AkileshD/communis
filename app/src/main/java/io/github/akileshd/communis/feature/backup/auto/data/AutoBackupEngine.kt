@@ -286,7 +286,18 @@ class AutoBackupEngine internal constructor(
      * the journal with the app's rules, every blob's tag, size and hash. Any failure throws; nothing on
      * the phone changes here.
      */
-    suspend fun prepareRestore(folder: BackupFolder, keys: AutoKeys, name: String, dir: File, progress: (AutoProgress) -> Unit = {}): PreparedRestore {
+    /**
+     * Decrypts and checks snapshot [name] into [dir]. A file the snapshot left out stays in the journal when
+     * [onPhone] finds it on this phone (the phone's file wins, #239); only files neither has are taken out.
+     */
+    suspend fun prepareRestore(
+        folder: BackupFolder,
+        keys: AutoKeys,
+        name: String,
+        dir: File,
+        onPhone: (path: String) -> File? = { null },
+        progress: (AutoProgress) -> Unit = {},
+    ): PreparedRestore {
         progress(AutoProgress.Checking)
         dir.deleteRecursively()
         dir.mkdirs()
@@ -299,11 +310,14 @@ class AutoBackupEngine internal constructor(
             )
         }
         val m = manifest ?: throw AutoFormatException.Damaged("no manifest")
-        val journal = LeftOutStrip.strip(BackupValidation.journal(read.journal, m.schemaVersion), m.leftOut.map { it.path }.toSet())
+        val onThisPhone = m.leftOut.mapNotNull { left -> onPhone(left.path)?.takeIf { it.isFile }?.let { left.path to it } }.toMap()
+        val removed = m.leftOut.map { it.path }.toSet() - onThisPhone.keys
+        val journal = LeftOutStrip.strip(BackupValidation.journal(read.journal, m.schemaVersion), removed)
         val needed = (journal.images.map { BackupPaths.of(MediaKind.Image, it.id) } + journal.audio.map { BackupPaths.of(MediaKind.Audio, it.id) } +
             journal.drawings.map { BackupPaths.of(MediaKind.Strokes, it.strokesFile) }).toSet()
         val files = LinkedHashMap<String, File>()
-        val wanted = m.media.filter { it.path in needed }
+        onThisPhone.forEach { (path, file) -> if (path in needed) files[path] = file }
+        val wanted = m.media.filter { it.path in needed && it.path !in files }
         wanted.forEachIndexed { i, media ->
             coroutineContext.ensureActive()
             progress(AutoProgress.SavingPhotos(i, wanted.size))
@@ -313,7 +327,7 @@ class AutoBackupEngine internal constructor(
             files[media.path] = target
         }
         BackupValidation.check(ManifestDto(1, "", m.schemaVersion, m.createdAt, countsOf(journal), emptyList()), journal, files.keys)
-        return PreparedRestore(name, m.createdAt, journal, files, m.leftOut.size)
+        return PreparedRestore(name, m.createdAt, journal, files, removed.size)
     }
 
     private fun readBlob(folder: BackupFolder, keys: AutoKeys, media: SnapshotMediaDto, max: Long, target: File) {

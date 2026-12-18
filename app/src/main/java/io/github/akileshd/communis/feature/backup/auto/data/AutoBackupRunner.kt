@@ -390,10 +390,14 @@ class AutoBackupRunner @Inject constructor(
     private val restoreDir: File get() = File(context.filesDir, BackupService.TEMP_DIR)
 
     /** Checks a snapshot from end to end; nothing on the phone changes. Throws on any problem. */
-    suspend fun prepare(folder: BackupFolder, keys: AutoKeys, name: String): PreparedRestore = withContext(io) {
+    /**
+     * Checks snapshot [name] into `backup-import/`. Files it left out stay when this phone has them, except
+     * after key loss, when the phone's media move aside with the journal (#195).
+     */
+    suspend fun prepare(folder: BackupFolder, keys: AutoKeys, name: String, keyLoss: Boolean = false): PreparedRestore = withContext(io) {
         gate.mutex.withLock {
             try {
-                engine.prepareRestore(folder, keys, name, restoreDir) { _progress.value = it }
+                engine.prepareRestore(folder, keys, name, restoreDir, onPhone = { path -> if (keyLoss) null else targetOf(path) }) { _progress.value = it }
             } catch (e: Exception) {
                 restoreDir.deleteRecursively()
                 throw e
