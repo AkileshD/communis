@@ -679,7 +679,7 @@
     <string name="auto_resume_body">This phone lost the key it used for your automatic backups. Enter your backup password to go on.</string>
     <string name="auto_resume_go">Go on</string>
     <string name="auto_resume_done">Automatic backups go on</string>
-    <string name="auto_restore_pick_body">Choose the folder that holds communis-backups.</string>
+    <string name="auto_restore_pick_body">Choose the communis-backups folder, or the folder that holds it.</string>
     <string name="auto_restore_pick">Choose the folder</string>
     <string name="auto_restore_empty">There are no automatic backups in that folder.</string>
     <string name="auto_restore_password_body">Enter the password you chose for automatic backups.</string>
@@ -688,6 +688,7 @@
     <string name="auto_restore_before">Before restore</string>
     <string name="auto_restore_unopenable">Can\'t be opened</string>
     <string name="auto_restore_row">Backup from %1$s, %2$s</string>
+    <string name="auto_restore_row_before">Copy from before a restore, %1$s, %2$s</string>
     <plurals name="auto_entries">
         <item quantity="one">%1$s entry</item>
         <item quantity="other">%1$s entries</item>

@@ -35,6 +35,11 @@ fun rememberDateFormatter(): DateTimeFormatter {
     return remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
 }
 
+/** "17 Dec 2026, 09:00": an automatic backup in the restore list, on the phone's 12- or 24-hour clock. */
+@Composable
+fun rememberDateTimeFormatter(): DateTimeFormatter =
+    rememberSkeletonFormatter(if (DateFormat.is24HourFormat(LocalContext.current)) "yMMMdHHmm" else "yMMMdhmma")
+
 /** "Tue 8 Dec": card meta. */
 @Composable
 fun rememberShortDateFormatter(): DateTimeFormatter = rememberSkeletonFormatter("EEEdMMM")

@@ -42,6 +42,7 @@ import io.github.akileshd.communis.core.common.rememberOwnScreenLauncher
 import io.github.akileshd.communis.core.designsystem.CommunisTheme
 import io.github.akileshd.communis.core.designsystem.component.PrimaryButton
 import io.github.akileshd.communis.core.designsystem.component.rememberDateFormatter
+import io.github.akileshd.communis.core.designsystem.component.rememberDateTimeFormatter
 import io.github.akileshd.communis.feature.backup.auto.data.AutoFailure
 import io.github.akileshd.communis.feature.backup.auto.data.AutoProgress
 import io.github.akileshd.communis.feature.backup.auto.data.AutoStatus
@@ -82,6 +83,10 @@ fun progressText(p: AutoProgress): String {
 
 @Composable
 private fun dateText(millis: Long): String = rememberDateFormatter().format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+
+/** Date and time: several automatic backups can share a day (a restore's safety copy always does). */
+@Composable
+private fun dateTimeText(millis: Long): String = rememberDateTimeFormatter().format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 @Composable
 private fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
@@ -340,7 +345,7 @@ fun AutoRestoreRoute(
             textContentColor = palette.muted,
             shape = CommunisTheme.shapes.large,
             title = { Text(stringResource(R.string.auto_restore_without_title), style = CommunisTheme.typography.titleLarge) },
-            text = { Text(stringResource(R.string.auto_restore_without_body, dateText(row.createdAt ?: 0)), style = CommunisTheme.typography.bodyMedium) },
+            text = { Text(stringResource(R.string.auto_restore_without_body, dateTimeText(row.createdAt ?: 0)), style = CommunisTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(onClick = {
                     withoutCopy = null
@@ -408,7 +413,7 @@ fun AutoRestoreScreen(
                 }
             }
             is AutoRestoreStep.Confirm -> {
-                val date = dateText(step.row.createdAt ?: 0)
+                val date = dateTimeText(step.row.createdAt ?: 0)
                 Paragraph(stringResource(if (step.safetyCopy) R.string.auto_restore_confirm else R.string.auto_restore_confirm_no_copy, date))
                 Spacer(Modifier.height(spacing.lg))
                 PrimaryButton(stringResource(R.string.auto_restore_go), { onRestore(step.row) })
@@ -430,7 +435,7 @@ fun AutoRestoreScreen(
             }
             is AutoRestoreStep.Done -> {
                 val n = NumberFormat.getIntegerInstance().format(step.entries)
-                StatusLine(pluralStringResource(R.plurals.auto_restore_done, step.entries, n, dateText(step.createdAt)))
+                StatusLine(pluralStringResource(R.plurals.auto_restore_done, step.entries, n, dateTimeText(step.createdAt)))
                 if (step.leftOut > 0) QuietLine(pluralStringResource(R.plurals.auto_restore_left_out, step.leftOut, step.leftOut))
                 Spacer(Modifier.height(spacing.lg))
                 PrimaryButton(stringResource(R.string.backup_done), onDone)
@@ -447,20 +452,24 @@ fun AutoRestoreScreen(
     }
 }
 
-/** "17 December 2026" · "42 entries · 120 photos · 3 voice notes"; TalkBack: "Backup from 17 December 2026, 42 entries, button". */
+/** "17 Dec 2026, 09:00" · "42 entries · 120 photos · 3 voice notes"; TalkBack: "Backup from 17 Dec 2026, 09:00, 42 entries, button". */
 @Composable
 private fun SnapshotRowItem(row: SnapshotRow, onClick: () -> Unit) {
     val palette = CommunisTheme.palette
     val spacing = CommunisTheme.spacing
     val n = remember { NumberFormat.getIntegerInstance() }
-    val date = row.createdAt?.let { dateText(it) } ?: row.name
+    val date = row.createdAt?.let { dateTimeText(it) } ?: row.name
     val entries = pluralStringResource(R.plurals.auto_entries, row.entries, n.format(row.entries))
     val counts = listOf(
         entries,
         pluralStringResource(R.plurals.auto_photos, row.photos, n.format(row.photos)),
         pluralStringResource(R.plurals.auto_voice_notes, row.voiceNotes, n.format(row.voiceNotes)),
     ).joinToString(" · ")
-    val spoken = stringResource(R.string.auto_restore_row, date, if (row.openable) entries else stringResource(R.string.auto_restore_unopenable))
+    val spoken = stringResource(
+        if (row.beforeRestore) R.string.auto_restore_row_before else R.string.auto_restore_row,
+        date,
+        if (row.openable) entries else stringResource(R.string.auto_restore_unopenable),
+    )
     Column(
         Modifier
             .fillMaxWidth()

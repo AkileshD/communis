@@ -159,7 +159,11 @@ private class SafBackupFolder(
 
         fun open(resolver: ContentResolver, tree: Uri, create: Boolean): BackupFolder? = try {
             val top = DocumentsContract.getTreeDocumentId(tree)
-            val root = childDir(resolver, tree, top, AutoNames.FOLDER, create) ?: return null
+            // The folder that holds communis-backups, or communis-backups itself when that is what was picked.
+            val root = childDir(resolver, tree, top, AutoNames.FOLDER, create = false)
+                ?: top.takeIf { nameOf(resolver, tree, top) == AutoNames.FOLDER }
+                ?: childDir(resolver, tree, top, AutoNames.FOLDER, create)
+                ?: return null
             val blobs = childDir(resolver, tree, root, AutoNames.BLOBS, create = true) ?: throw FolderUnreachable("no blobs folder")
             SafBackupFolder(resolver, tree, root, blobs)
         } catch (e: SecurityException) {
@@ -177,6 +181,10 @@ private class SafBackupFolder(
             val made = DocumentsContract.createDocument(resolver, parent, Document.MIME_TYPE_DIR, name) ?: throw FolderUnreachable("cannot create folder")
             return DocumentsContract.getDocumentId(made)
         }
+
+        private fun nameOf(resolver: ContentResolver, tree: Uri, id: String): String? =
+            resolver.query(DocumentsContract.buildDocumentUriUsingTree(tree, id), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
         private data class Child(val id: String, val name: String, val mime: String, val size: Long)
 
