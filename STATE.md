@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-18 · **Phase:** **1.1 ready to release** on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243) done and checked on the emulators; `scripts/release.sh` dry run passed. Owner: Next → 1.1.0. Owner's earlier hands-on checks below are still open.
+**Last updated:** 2026-12-18 · **Phase:** **1.1.0 released** (#244) on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243), checked on the emulators. Owner: Next → update the S25 from the app. Owner's earlier hands-on checks below are still open.
 
 ## Done
 - **1.1 Part A: Diary** (2026-12-17, `DECISIONS.md` #223–#234, #240, #241), emulator only (the S25 wasn't connected).
@@ -142,13 +142,12 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-**Owner: 1.1.0** (all agent work for 1.1 is done):
-1. Open questions #61–#64 are wording and edge cases; none blocks the release.
-2. Install `dist/communis-1.1.0.apk` (from the dry run, signed with the release key) over 1.0.0 on the S25: `adb install -r dist/communis-1.1.0.apk`. Look at the Diary.
-3. Turn on automatic backups into a folder you'd keep; write the password down.
-4. After a few days, check that three snapshots exist (`communis-backups/` in that folder).
-5. Once, restore the oldest, then the copy from before that restore.
-6. Publish: `scripts/release.sh --publish` (RELEASING.md).
+**v1.1.0 is published** (2026-12-18, #244): https://github.com/AkileshD/communis/releases/tag/v1.1.0. Owner:
+1. Update the S25 from the app: Profile → Updates → Check now → Releases page → download `communis-1.1.0.apk` → open it → Update. Never uninstall first: that deletes the journal. Then look at the Diary.
+2. Turn on automatic backups into a folder you'd keep; write the password down.
+3. After a few days, check that three snapshots exist (`communis-backups/` in that folder).
+4. Once, restore the oldest, then the copy from before that restore.
+5. Open questions #61–#64 (wording and edge cases) whenever you like; changes would go in a 1.1.1.
 
 **Owner release checklist for v1.0.0** (in this order; commands in `RELEASING.md`):
 1. **Keystore:** ~~make the key~~ done 2026-12-15 (by the agent at the owner's request, #211): `~/.communis-release/communis-release.p12`, alias `communis`, certificate SHA-256 `1d21bc416fcf5925f310088277840b68b0f79d57792325db408f04aa328b9d66` (in `release.sh`, README, DECISIONS); `keystore.properties` filled; password and restore notes in the git-ignored, owner-only `info/SIGNING.md`. **Still to do:** copy the `.p12` and `info/SIGNING.md` to the encrypted USB drive and the password manager, and check each copy's SHA-256 with `keytool -list -v`; then `info/SIGNING.md` may be deleted from the Mac.
@@ -189,7 +188,8 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 ## Session log
 ### Session 2026-12-18 (1.1: automatic backups finished and checked, release prep)
 Full build, the full instrumented suite, device checks on API 37 and API 26, the B7 numbers, the manifest-hardening proof, version 1.1.0 and its changelog, and the `scripts/release.sh` dry run. The checks found and fixed: a restore dropped left-out voice notes the phone still had (#243 a); same-day backups looked alike in the restore list, and TalkBack read the safety copy like any other (#243 c); picking `communis-backups` itself found no backups (#243 b). Open #62–#64 recorded.
-Release dry run (`scripts/release.sh`, no flags): preconditions ok; `clean check assembleRelease` passed; v2 + v3 signature with the release certificate `1d21bc41…9d66`; permissions exactly the allowlist, not debuggable; `dist/communis-1.1.0.apk` **5,935,614 bytes** (1.0.0: 5,809,138; +126,476, +2.2%), SHA-256 `49ff82ad…1c3b`; R8 mapping kept in `~/.communis-release/mappings/1.1.0/`. Nothing tagged, pushed or published. The exported set and providers match the published 1.0.0 APK; the hardening check failed on planted `READ_EXTERNAL_STORAGE` and `MANAGE_EXTERNAL_STORAGE` (debug and release), then passed after the revert.
+Release dry run (`scripts/release.sh`, no flags): preconditions ok; `clean check assembleRelease` passed; v2 + v3 signature with the release certificate `1d21bc41…9d66`; permissions exactly the allowlist, not debuggable; `dist/communis-1.1.0.apk` **5,935,614 bytes** (1.0.0: 5,809,138; +126,476, +2.2%), SHA-256 `49ff82ad…1c3b`; R8 mapping kept in `~/.communis-release/mappings/1.1.0/`. Nothing tagged, pushed or published by the dry run. The exported set and providers match the published 1.0.0 APK; the hardening check failed on planted `READ_EXTERNAL_STORAGE` and `MANAGE_EXTERNAL_STORAGE` (debug and release), then passed after the revert.
+Published v1.1.0 at the owner's request (#244): `scripts/release.sh --publish` rebuilt and re-verified, tagged `v1.1.0`, pushed the tag and created the release. The downloaded asset matches its `.sha256` (`70f7bf11…3ec0`; a rebuild, so not the dry run's hash) and carries the release certificate; GitHub's latest release is v1.1.0, so the app's Check now finds it.
 
 ### Session 2026-12-17 (1.1: Diary, automatic backups part 1) — stopped near the weekly usage limit
 Part A (Diary, schema v8) built, tested and checked on the emulator, including the real 1.0.0 → new update. Part B (automatic backups) coded with unit tests; instrumented tests, device checks and Section C are next (In progress). The S25 wasn't connected; the emulator was used.
