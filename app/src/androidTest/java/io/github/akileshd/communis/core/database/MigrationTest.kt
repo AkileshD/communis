@@ -539,4 +539,38 @@ class MigrationTest {
         db.close()
         appContext.deleteDatabase(name)
     }
+
+    /** B6 (#237): the opener's hook copies the old file before Room migrates it, so the copy is still version 7. */
+    @Test fun anUpdateCopiesTheOldDatabaseBeforeRoomMigratesIt() = runTest {
+        appContext.deleteDatabase(name)
+        helper.createDatabase(name, 7).close()
+        val root = java.io.File(appContext.cacheDir, "pre-update-test").apply { deleteRecursively() }
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+        val prefs = io.github.akileshd.communis.feature.backup.auto.data.AutoBackupPreferences(
+            androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(scope = scope) { java.io.File(root, "prefs.preferences_pb") },
+        )
+        val hooks = io.github.akileshd.communis.feature.backup.auto.data.PreUpdateCopy(
+            appContext.getDatabasePath(name), java.io.File(root, "pre-update"), { 10000L }, 10100L, prefs,
+            java.time.Clock.systemUTC(), java.time.ZoneOffset.UTC,
+        )
+        val db = CommunisDatabase.build(appContext, encryptedFactory(), name)
+        assertEquals(DatabaseOpenResult.Ready, DatabaseOpener(db, kotlinx.coroutines.Dispatchers.IO, hooks).open())
+        assertEquals(CommunisDatabase.VERSION, db.openHelper.writableDatabase.version)
+        db.close()
+        val copy = java.io.File(root, "pre-update/10000/$name")
+        assertTrue(copy.exists())
+        val old = encryptedFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(appContext).name(copy.absolutePath)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(7) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+                    override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build(),
+        )
+        assertEquals(7, old.readableDatabase.version)
+        old.close()
+        assertTrue("the first clean start makes the next automatic backup due", prefs.current().updateRunPending)
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        root.deleteRecursively()
+        appContext.deleteDatabase(name)
+    }
 }
