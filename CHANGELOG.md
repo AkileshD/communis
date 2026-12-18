@@ -4,6 +4,23 @@ What changed in each version of communis, written for the people who use it. The
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Each section is also the app's own What's new.
 
+## [1.1.0] - 2026-12-17
+
+### Diary
+- A new Diary: your entries by what they are about, with a tab each for Anime & Manga, Movies, TV and Books, and room for diaries of your own (12 in all).
+- Each tab lists your entries by month and day, with the cover and the marks you gave: stamps, first time or again, unfinished, a favourite moment, a voice note, a thread, the Comfort pile.
+- Choose an entry's diary under Details when you write. Open the Diary from Home.
+- Add, rename, hide, delete and reorder diaries under Manage diaries. Deleting a diary never deletes its entries.
+- Backup files now carry your diaries too.
+
+### Automatic backups
+- Off until you turn it on in Settings → Backup. communis then saves an encrypted copy of your journal into a folder on this phone that you choose, every day, every 3 days or every week, and keeps the last three. Nothing leaves the phone.
+- Your backups are locked with a password you set. Write it down: after reinstalling, or on another phone, it is the only way to open them.
+- Photos are saved smaller to keep backups under 1 GB. Voice notes can be left out.
+- **Restoring from automatic backups replaces your journal** with the one from the day you choose. A copy of your journal as it is now is saved first, so you can go back. Restoring from a backup file still adds to your journal, as before.
+- If the phone loses the folder or the backup key, backups pause and Settings tells you what to do.
+- Before an update changes how your journal is stored, communis keeps a copy of it on the phone for a week.
+
 ## [1.0.0] - 2026-12-15
 
 The first public version.
