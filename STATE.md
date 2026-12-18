@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-18 · **Phase:** **1.1 ready to release** on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243) done and checked on the emulators. Owner: Next → 1.1.0. Owner's earlier hands-on checks below are still open.
+**Last updated:** 2026-12-18 · **Phase:** **1.1 ready to release** on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243) done and checked on the emulators; `scripts/release.sh` dry run passed. Owner: Next → 1.1.0. Owner's earlier hands-on checks below are still open.
 
 ## Done
 - **1.1 Part A: Diary** (2026-12-17, `DECISIONS.md` #223–#234, #240, #241), emulator only (the S25 wasn't connected).
@@ -189,6 +189,7 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 ## Session log
 ### Session 2026-12-18 (1.1: automatic backups finished and checked, release prep)
 Full build, the full instrumented suite, device checks on API 37 and API 26, the B7 numbers, the manifest-hardening proof, version 1.1.0 and its changelog, and the `scripts/release.sh` dry run. The checks found and fixed: a restore dropped left-out voice notes the phone still had (#243 a); same-day backups looked alike in the restore list, and TalkBack read the safety copy like any other (#243 c); picking `communis-backups` itself found no backups (#243 b). Open #62–#64 recorded.
+Release dry run (`scripts/release.sh`, no flags): preconditions ok; `clean check assembleRelease` passed; v2 + v3 signature with the release certificate `1d21bc41…9d66`; permissions exactly the allowlist, not debuggable; `dist/communis-1.1.0.apk` **5,935,614 bytes** (1.0.0: 5,809,138; +126,476, +2.2%), SHA-256 `49ff82ad…1c3b`; R8 mapping kept in `~/.communis-release/mappings/1.1.0/`. Nothing tagged, pushed or published. The exported set and providers match the published 1.0.0 APK; the hardening check failed on planted `READ_EXTERNAL_STORAGE` and `MANAGE_EXTERNAL_STORAGE` (debug and release), then passed after the revert.
 
 ### Session 2026-12-17 (1.1: Diary, automatic backups part 1) — stopped near the weekly usage limit
 Part A (Diary, schema v8) built, tested and checked on the emulator, including the real 1.0.0 → new update. Part B (automatic backups) coded with unit tests; instrumented tests, device checks and Section C are next (In progress). The S25 wasn't connected; the emulator was used.
