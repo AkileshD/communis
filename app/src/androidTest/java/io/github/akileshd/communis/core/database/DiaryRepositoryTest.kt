@@ -56,7 +56,9 @@ class DiaryRepositoryTest {
         val sameDayLater = entry("C", LocalDate.of(2026, 12, 1), movies)
         entry("Letter", LocalDate.of(2026, 12, 1), movies, opensOn = LocalDate.of(2027, 12, 1))
         entry("Elsewhere", LocalDate.of(2026, 12, 3), builtIn(BuiltInDiary.TV).id)
-        entry("Nowhere", LocalDate.of(2026, 12, 3), null)
+        val nowhere = entry("Nowhere", LocalDate.of(2026, 12, 3), null)
+        entry("Letter to no diary", LocalDate.of(2026, 12, 1), null, opensOn = LocalDate.of(2027, 12, 1))
+        assertEquals("Others", listOf(nowhere.id), diaries.diaryRows(null).first().map { it.id })
         val rows = diaries.diaryRows(movies).first()
         assertEquals(listOf(sameDayLater.id, b.id, a.id), rows.map { it.id })
         assertEquals(Experience.AGAIN, rows[1].details.experience)
@@ -70,7 +72,8 @@ class DiaryRepositoryTest {
 
         assertTrue(diaries.setDiary(a.id, null))
         assertEquals(listOf(sameDayLater.id, b.id), diaries.diaryRows(movies).first().map { it.id })
-        assertEquals(3, diaries.observeVisibleDiaryEntryCount().first())
+        assertEquals("out of a diary is in Others", listOf(nowhere.id, a.id), diaries.diaryRows(null).first().map { it.id })
+        assertEquals("every entry but the letters", 5, diaries.observeVisibleDiaryEntryCount().first())
     }
 
     @Test fun theRulesHold() = runTest {
@@ -78,6 +81,7 @@ class DiaryRepositoryTest {
         assertEquals(DiaryResult.BuiltIn, diaries.rename(books.id, "Novels"))
         assertEquals(DiaryResult.BuiltIn, diaries.delete(books.id))
         assertEquals(DiaryResult.DuplicateName, diaries.create(" movies "))
+        assertEquals("Others is the app's own", DiaryResult.DuplicateName, diaries.create("OTHERS"))
         assertEquals(DiaryResult.BlankName, diaries.create("  "))
         assertEquals(DiaryResult.TooLong, diaries.create("x".repeat(31)))
         val games = (diaries.create("Games") as DiaryResult.Success).diary
@@ -88,11 +92,14 @@ class DiaryRepositoryTest {
         assertTrue(diaries.rename(games.id, "Video games") is DiaryResult.Success)
         assertEquals(DiaryResult.DuplicateName, diaries.rename(games.id, "TV"))
 
+        assertEquals(DiaryResult.DuplicateName, diaries.rename(games.id, "Others"))
+
         // Hiding keeps the entries in it; they come back when shown.
         val e = entry("Dune", LocalDate.of(2026, 3, 3), books.id)
         assertTrue(diaries.setHidden(books.id, true) is DiaryResult.Success)
         assertEquals(0, diaries.observeVisibleDiaryEntryCount().first())
         assertEquals(books.id, entries.getEntry(e.id)?.details?.diaryId)
+        assertTrue("not in Others", diaries.diaryRows(null).first().isEmpty())
         assertEquals("hidden ones go last", books.id, diaries.diaries().first().last().id)
         diaries.setHidden(books.id, false)
         assertEquals(1, diaries.observeVisibleDiaryEntryCount().first())
@@ -103,6 +110,7 @@ class DiaryRepositoryTest {
         assertTrue(diaries.delete(games.id) is DiaryResult.Success)
         assertNull(entries.getEntry(g.id)?.details?.diaryId)
         assertEquals("Outer Wilds", entries.getEntry(g.id)?.title)
+        assertEquals(listOf(g.id), diaries.diaryRows(null).first().map { it.id })
 
         val order = diaries.diaries().first().map { it.id }.reversed()
         diaries.reorder(order)

@@ -57,16 +57,16 @@ interface DiaryDao {
     )
     fun observeCounts(today: LocalDate): Flow<List<DiaryCountRow>>
 
-    /** Home's Diary row (#240 d): one count, nothing loaded. */
+    /** Home's Diary row (#240 d): one count, nothing loaded. Entries without a diary count: they are in Others (#245). */
     @Query(
         """
-        SELECT COUNT(*) FROM entries JOIN diaries ON diaries.id = entries.diaryId
-        WHERE diaries.hidden = 0 AND (entries.opensOn IS NULL OR entries.opensOn <= :today)
+        SELECT COUNT(*) FROM entries LEFT JOIN diaries ON diaries.id = entries.diaryId
+        WHERE (entries.diaryId IS NULL OR diaries.hidden = 0) AND (entries.opensOn IS NULL OR entries.opensOn <= :today)
         """,
     )
     fun observeVisibleEntryCount(today: LocalDate): Flow<Int>
 
-    /** One diary's rows (#233): light projections, newest experienced first, then newest created. */
+    /** One diary's rows, or with null the entries without one (#233, #245; `IS` matches NULL): light projections, newest experienced first, then newest created. */
     @Query(
         """
         SELECT e.id, e.title, substr(e.bodyPlain, 1, ${EntryDao.BODY_PREFIX_CHARS}) AS bodyPrefix, e.coverImageId,
@@ -77,11 +77,11 @@ interface DiaryDao {
             EXISTS(SELECT 1 FROM entry_folder_cross_ref r JOIN folders f ON f.id = r.folderId
                 WHERE r.entryId = e.id AND f.builtIn = 'COMFORT') AS inComfortPile
         FROM entries e
-        WHERE e.diaryId = :diaryId AND (e.opensOn IS NULL OR e.opensOn <= :today)
+        WHERE e.diaryId IS :diaryId AND (e.opensOn IS NULL OR e.opensOn <= :today)
         ORDER BY e.experiencedOn DESC, e.createdAt DESC, e.id
         """,
     )
-    fun observeRows(diaryId: String, today: LocalDate): Flow<List<DiaryRowEntity>>
+    fun observeRows(diaryId: String?, today: LocalDate): Flow<List<DiaryRowEntity>>
 
     @Query("UPDATE entries SET diaryId = :diaryId, updatedAt = :updatedAt WHERE id = :entryId")
     suspend fun setEntryDiary(entryId: String, diaryId: String?, updatedAt: Instant): Int

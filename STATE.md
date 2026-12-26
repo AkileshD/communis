@@ -2,9 +2,11 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-18 · **Phase:** **1.1.0 released** (#244) on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243), checked on the emulators. Owner: Next → update the S25 from the app. Owner's earlier hands-on checks below are still open.
+**Last updated:** 2026-12-26 · **Phase:** Diary **Others** tab on `main`, not released (#245). **1.1.0 released** (#244) on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243), checked on the emulators. Owner: Next → update the S25 from the app. Owner's earlier hands-on checks below are still open.
 
 ## Done
+- **Diary → Others** (2026-12-26, `DECISIONS.md` #245): an entry saved without a diary shows in **Others**, the Diary's last tab; so do older entries without one. A query on `diaryId IS NULL`: no schema change, no migration, backups unchanged. "None" reads Others in Details and the long-press sheet; Home's Diary row shows with any entry in Others or a visible diary; "Others" is a reserved diary name.
+  - Tests: 607 unit and 168 instrumented (6 skipped: the opt-in tools) green on `Medium_Phone_API_37.0`; `check assembleDebug assembleRelease assembleDebugAndroidTest` green. By hand on the emulator (owner: no S25): new entry with nothing chosen → Others; moved to Movies and back; every diary hidden → Others alone; the reserved name refused; dark at 200% font; no crash. Deleting a user diary (its entries go to Others) is covered by the instrumented test only.
 - **1.1 Part A: Diary** (2026-12-17, `DECISIONS.md` #223–#234, #240, #241), emulator only (the S25 wasn't connected).
   - **Schema v8** (#233): `diaries` table with the four built-ins, `entries.diaryId` / `drafts.diaryId` (FK SET NULL) added by `ALTER TABLE`, no table rebuilt and no row rewritten; `Diaries.ensure` on every open. The first migration that runs on released installs.
   - Diary screen (tabs, sticky month bands, rows with the marks line, manage sheet with hide/show, add, rename, delete, drag or Move up/down), editor Details → Diary, long press → Add to / Change diary, Home row (count query), Archive row at the top, entry view "In your ‹Movies› diary". File backup carries diaries (schema 8), still reads schema 7 files; merge per #233.
@@ -142,6 +144,8 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
+**Others tab (#245)** is on `main`, not released. To ship it: set the next version, write its `CHANGELOG.md` section, then `scripts/release.sh`, when the owner asks.
+
 **v1.1.0 is published** (2026-12-18, #244): https://github.com/AkileshD/communis/releases/tag/v1.1.0. Owner:
 1. Update the S25 from the app: Profile → Updates → Check now → Releases page → download `communis-1.1.0.apk` → open it → Update. Never uninstall first: that deletes the journal. Then look at the Diary.
 2. Turn on automatic backups into a folder you'd keep; write the password down.
@@ -186,6 +190,9 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 - Lint `MissingClass` on the `ProfileInstallReceiver` removal node is a false positive and is suppressed on that element only.
 
 ## Session log
+### Session 2026-12-26 (Diary: Others)
+Owner asked that entries logged without a diary land in an Others section by default; approved the plan and the doc changes in chat. Built, tested and checked on the emulator only. Nothing released.
+
 ### Session 2026-12-18 (1.1: automatic backups finished and checked, release prep)
 Full build, the full instrumented suite, device checks on API 37 and API 26, the B7 numbers, the manifest-hardening proof, version 1.1.0 and its changelog, and the `scripts/release.sh` dry run. The checks found and fixed: a restore dropped left-out voice notes the phone still had (#243 a); same-day backups looked alike in the restore list, and TalkBack read the safety copy like any other (#243 c); picking `communis-backups` itself found no backups (#243 b). Open #62–#64 recorded.
 Release dry run (`scripts/release.sh`, no flags): preconditions ok; `clean check assembleRelease` passed; v2 + v3 signature with the release certificate `1d21bc41…9d66`; permissions exactly the allowlist, not debuggable; `dist/communis-1.1.0.apk` **5,935,614 bytes** (1.0.0: 5,809,138; +126,476, +2.2%), SHA-256 `49ff82ad…1c3b`; R8 mapping kept in `~/.communis-release/mappings/1.1.0/`. Nothing tagged, pushed or published by the dry run. The exported set and providers match the published 1.0.0 APK; the hardening check failed on planted `READ_EXTERNAL_STORAGE` and `MANAGE_EXTERNAL_STORAGE` (debug and release), then passed after the revert.

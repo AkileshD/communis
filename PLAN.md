@@ -26,7 +26,7 @@ A private journal for what you watch, read, hear and experience: movies, episode
 - **Long press on an entry:** delete, pin/unpin, add to folder.
 - **Folders:** user-created; an entry can be in several folders.
 - **Comfort pile** (Round 4, #171): a built-in folder that always exists, always first, can't be renamed or deleted.
-- **Diary** (#223–#225, #233–#234): tabs per kind of thing (Anime & Manga, Movies, TV, Books, your own), each a month-by-month diary; an entry opts in by choosing a diary; marks instead of ratings.
+- **Diary** (#223–#225, #233–#234): tabs per kind of thing (Anime & Manga, Movies, TV, Books, your own), each a month-by-month diary; an entry with no diary chosen is under **Others**, the last tab (#245); marks instead of ratings.
 - **Search:** full-text search with four filters: date range ("experienced on"), folder, pinned only, has photo. No search history.
 - **Backup:** export a password-encrypted backup file to the phone; import it on any device with the password. A lost password means the backup can't be opened (user accepted this). Import adds what isn't on the phone; nothing is overwritten (DECISIONS.md #187, #194). Drafts are included (#188).
   - **Automatic backups** (#226–#232, #235–#239): encrypted snapshots in a folder you pick on the phone; three kept; restore replaces the journal.

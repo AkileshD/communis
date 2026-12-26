@@ -36,6 +36,12 @@ object DiaryName {
     /** Diaries in all, hidden ones included. */
     const val MAX_DIARIES = 12
 
+    /** The app's own tab for entries without a diary (#245): no diary can take its name. */
+    private const val OTHERS_KEY = "others"
+
+    /** [key] is reserved; a diary that already has it ([currentKey]) keeps it. */
+    fun isReserved(key: String, currentKey: String? = null): Boolean = key == OTHERS_KEY && currentKey != OTHERS_KEY
+
     sealed interface Validation {
         data class Valid(val name: String, val key: String) : Validation
         data object Blank : Validation

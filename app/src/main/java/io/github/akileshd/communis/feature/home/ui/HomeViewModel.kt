@@ -48,7 +48,7 @@ sealed interface HomeUiState {
         val draft: DraftUi?,
         /** Open a memory (#182) is shown: some entry is at least 30 days old. */
         val canOpenMemory: Boolean = false,
-        /** The Diary row (#234): some entry is in a visible diary (a count query, #215). */
+        /** The Diary row (#234): some entry is in a visible diary or in Others (#245; a count query, #215). */
         val hasDiary: Boolean = false,
     ) : HomeUiState {
         val isEmpty: Boolean get() = count == 0

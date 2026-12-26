@@ -28,10 +28,10 @@ class FakeDiaryRepository(private val entries: FakeEntryRepository = FakeEntryRe
 
     override fun observeVisibleDiaryEntryCount(): Flow<Int> = combine(list, entries.entries) { l, e ->
         val visible = l.filterNot { it.hidden }.map { it.id }.toSet()
-        e.values.count { it.details.diaryId in visible }
+        e.values.count { it.details.diaryId == null || it.details.diaryId in visible }
     }
 
-    override fun diaryRows(diaryId: String): Flow<List<DiaryRow>> = entries.entries.map { e ->
+    override fun diaryRows(diaryId: String?): Flow<List<DiaryRow>> = entries.entries.map { e ->
         e.values.filter { it.details.diaryId == diaryId }
             .sortedWith(compareByDescending<io.github.akileshd.communis.domain.model.Entry> { it.experiencedOn }.thenByDescending { it.createdAt })
             .map { DiaryRow(it.id, it.title, it.bodyPlain.take(240), it.coverImageId, it.defaultCoverKey, it.accentColor, it.experiencedOn, it.createdAt, it.pinned, it.details, false, it.threadId != null, false) }
@@ -49,7 +49,7 @@ class FakeDiaryRepository(private val entries: FakeEntryRepository = FakeEntryRe
             DiaryName.Validation.Blank -> DiaryResult.BlankName to null
             DiaryName.Validation.TooLong -> DiaryResult.TooLong to null
             is DiaryName.Validation.Valid ->
-                if (list.value.any { it.id != except && DiaryName.keyOf(it.name) == v.key }) DiaryResult.DuplicateName to null else null to v
+                if (DiaryName.isReserved(v.key, list.value.firstOrNull { it.id == except }?.let { DiaryName.keyOf(it.name) }) || list.value.any { it.id != except && DiaryName.keyOf(it.name) == v.key }) DiaryResult.DuplicateName to null else null to v
         }
 
     override suspend fun create(name: String): DiaryResult {

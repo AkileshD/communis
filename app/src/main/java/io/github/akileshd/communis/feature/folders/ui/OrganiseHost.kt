@@ -276,7 +276,7 @@ private fun FoldersContent(state: OrganiseUiState, onToggle: (String) -> Unit, o
     SheetRow(CommunisIcons.Plus, stringResource(R.string.folders_new), iconTint = palette.accentText, textColor = palette.accentText, onClick = onNew)
 }
 
-/** "Add to diary…" (#233): None and each diary, one choice; a tap moves the entry and closes. */
+/** "Add to diary…" (#233): Others (no diary, #245) and each diary, one choice; a tap moves the entry and closes. */
 @Composable
 private fun DiariesContent(state: OrganiseUiState, onPick: (String?) -> Unit) {
     val palette = CommunisTheme.palette
@@ -285,7 +285,7 @@ private fun DiariesContent(state: OrganiseUiState, onPick: (String?) -> Unit) {
         (listOf<DiaryPick?>(null) + state.diaries).forEach { d ->
             val selected = d?.id == state.diaryId
             val label = when {
-                d == null -> stringResource(R.string.diary_none)
+                d == null -> stringResource(R.string.diary_others)
                 d.hidden -> stringResource(R.string.diary_hidden_name, d.name)
                 else -> d.name
             }

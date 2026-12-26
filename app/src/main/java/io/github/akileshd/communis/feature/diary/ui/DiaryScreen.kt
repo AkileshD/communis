@@ -147,17 +147,13 @@ fun DiaryScreen(
             DiaryUiState.Error -> EmptyNote(stringResource(R.string.dbfail_body))
             is DiaryUiState.Ready -> {
                 val selected = state.selected
-                if (selected == null) {
-                    EmptyNote(stringResource(R.string.diary_all_hidden), action = stringResource(R.string.diary_manage), onAction = onManage)
-                } else {
-                    DiaryTabs(state.tabs, selected.id, onSelect)
-                    // One scroll position per tab, kept while the screen is on the back stack.
-                    val listState = rememberSaveable(selected.id, saver = LazyListState.Saver) { LazyListState() }
-                    if (state.months.isEmpty()) {
-                        EmptyNote(stringResource(R.string.diary_empty, selected.name))
-                    } else {
-                        DiaryList(state.months, listState, onOpenEntry)
-                    }
+                DiaryTabs(state.tabs, selected.id, onSelect)
+                // One scroll position per tab, kept while the screen is on the back stack.
+                val listState = rememberSaveable(selected.id, saver = LazyListState.Saver) { LazyListState() }
+                when {
+                    state.months.isNotEmpty() -> DiaryList(state.months, listState, onOpenEntry)
+                    selected.isOthers -> EmptyNote(stringResource(R.string.diary_others_empty))
+                    else -> EmptyNote(stringResource(R.string.diary_empty, selected.name))
                 }
             }
         }
@@ -190,7 +186,7 @@ private fun DiaryTabs(tabs: List<DiaryTab>, selectedId: String, onSelect: (Strin
                 ) {
                     Spacer(Modifier.weight(1f, fill = false))
                     Text(
-                        text = tab.name,
+                        text = if (tab.isOthers) stringResource(R.string.diary_others) else tab.name,
                         style = CommunisTheme.type.rowAction,
                         color = if (on) palette.ink else palette.faint,
                         maxLines = 1,
@@ -400,7 +396,7 @@ internal fun previewDiaryMonths(): List<DiaryMonth<DiaryRowUi>> {
     )
 }
 
-private val previewTabs = listOf(DiaryTab("a", "Anime & Manga"), DiaryTab("m", "Movies"), DiaryTab("t", "TV"), DiaryTab("b", "Books"), DiaryTab("g", "Games"))
+private val previewTabs = listOf(DiaryTab("a", "Anime & Manga"), DiaryTab("m", "Movies"), DiaryTab("t", "TV"), DiaryTab("b", "Books"), DiaryTab("g", "Games"), DiaryTab.Others)
 
 @Composable
 private fun DiaryPreview(dark: Boolean, state: DiaryUiState) {
@@ -430,6 +426,10 @@ private fun DiaryEmptyTabPreview() = DiaryPreview(false, DiaryUiState.Ready(prev
 @Preview(showBackground = true, heightDp = 400, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DiaryEmptyTabDarkPreview() = DiaryPreview(true, DiaryUiState.Ready(previewTabs, previewTabs[3], emptyList()))
+
+@Preview(showBackground = true, heightDp = 400)
+@Composable
+private fun DiaryEmptyOthersPreview() = DiaryPreview(false, DiaryUiState.Ready(previewTabs, DiaryTab.Others, emptyList()))
 
 internal fun previewSummaries(): List<DiarySummary> = listOf(
     DiarySummary(Diary("a", "Anime & Manga", 0, Instant.EPOCH, io.github.akileshd.communis.domain.model.BuiltInDiary.ANIME_MANGA), 12),

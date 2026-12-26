@@ -25,4 +25,10 @@ class DiaryNameTest {
         assertEquals("Café", v.name)
         assertEquals(DiaryName.keyOf("CAFÉ"), v.key)
     }
+
+    @Test fun othersIsTheAppsOwnButAnOlderDiaryKeepsIt() {
+        assertEquals(true, DiaryName.isReserved(DiaryName.keyOf(" OTHERS ")))
+        assertEquals(false, DiaryName.isReserved("other"))
+        assertEquals(false, DiaryName.isReserved("others", currentKey = "others"))
+    }
 }

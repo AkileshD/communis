@@ -14,11 +14,11 @@ interface DiaryRepository {
     /** Every diary in sort order with its entry count (waiting letters not counted). */
     fun summaries(): Flow<List<DiarySummary>>
 
-    /** How many entries are in a visible diary (Home's row, #240 d). Waiting letters not counted. */
+    /** How many entries the Diary shows: in a visible diary or in none (Home's row, #240 d, #245). Waiting letters not counted. */
     fun observeVisibleDiaryEntryCount(): Flow<Int>
 
-    /** The rows of one diary, newest experienced first, then newest created; waiting letters left out. */
-    fun diaryRows(diaryId: String): Flow<List<DiaryRow>>
+    /** The rows of one diary (null = Others, the entries without one, #245), newest experienced first, then newest created; waiting letters left out. */
+    fun diaryRows(diaryId: String?): Flow<List<DiaryRow>>
 
     /** Puts [entryId] in [diaryId] (null = no diary). False when the entry or the diary doesn't exist. */
     suspend fun setDiary(entryId: String, diaryId: String?): Boolean

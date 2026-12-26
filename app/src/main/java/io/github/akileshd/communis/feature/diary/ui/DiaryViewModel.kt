@@ -26,13 +26,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @Immutable
-data class DiaryTab(val id: String, val name: String)
+data class DiaryTab(val id: String, val name: String) {
+    /** Entries without a diary (#245): always the last tab; the screen names it. */
+    val isOthers: Boolean get() = id == OTHERS_ID
+
+    companion object {
+        /** Not a UUID, so it can't be a diary's id. */
+        private const val OTHERS_ID = "others"
+        val Others = DiaryTab(OTHERS_ID, "")
+    }
+}
 
 @Immutable
 data class DiaryRowUi(
@@ -48,12 +56,11 @@ sealed interface DiaryUiState {
     data object Loading : DiaryUiState
     data object Error : DiaryUiState
 
-    /** [selected] is null only when every diary is hidden. */
     @Immutable
-    data class Ready(val tabs: List<DiaryTab>, val selected: DiaryTab?, val months: List<DiaryMonth<DiaryRowUi>>) : DiaryUiState
+    data class Ready(val tabs: List<DiaryTab>, val selected: DiaryTab, val months: List<DiaryMonth<DiaryRowUi>>) : DiaryUiState
 }
 
-/** The Diary (#233, #234): one tab per visible diary, its entries by month, and the manage sheet. */
+/** The Diary (#233, #234): one tab per visible diary and Others last (#245), each with its entries by month, and the manage sheet. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DiaryViewModel @Inject constructor(
@@ -66,18 +73,14 @@ class DiaryViewModel @Inject constructor(
     private val selectedId = savedStateHandle.getStateFlow<String?>(KEY_TAB, savedStateHandle.get<String>(ARG_DIARY_ID))
 
     val uiState: StateFlow<DiaryUiState> = combine(diaries.diaries(), selectedId) { list, id ->
-        val tabs = list.filterNot { it.hidden }.map { DiaryTab(it.id, it.name) }
-        tabs to (tabs.firstOrNull { it.id == id } ?: tabs.firstOrNull())
+        val tabs = list.filterNot { it.hidden }.map { DiaryTab(it.id, it.name) } + DiaryTab.Others
+        tabs to (tabs.firstOrNull { it.id == id } ?: tabs.first())
     }.flatMapLatest { (tabs, tab) ->
-        if (tab == null) {
-            flowOf(DiaryUiState.Ready(tabs, null, emptyList()))
-        } else {
-            combine(diaries.diaryRows(tab.id), deletion.hidden) { rows, hidden ->
-                val months = DiaryLayout.months(rows.filterNot { it.id in hidden }).map { m ->
-                    DiaryMonth(m.month, m.rows.map { r -> DiaryRowUi(r.id, EntryText.displayTitle(r.title, r.bodyPrefix), r.experiencedOn, images.coverFor(r), DiaryLayout.marks(r)) })
-                }
-                DiaryUiState.Ready(tabs, tab, months)
+        combine(diaries.diaryRows(tab.id.takeUnless { tab.isOthers }), deletion.hidden) { rows, hidden ->
+            val months = DiaryLayout.months(rows.filterNot { it.id in hidden }).map { m ->
+                DiaryMonth(m.month, m.rows.map { r -> DiaryRowUi(r.id, EntryText.displayTitle(r.title, r.bodyPrefix), r.experiencedOn, images.coverFor(r), DiaryLayout.marks(r)) })
             }
+            DiaryUiState.Ready(tabs, tab, months)
         }
     }
         .catch<DiaryUiState> { emit(DiaryUiState.Error) }

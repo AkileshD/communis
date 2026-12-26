@@ -232,7 +232,7 @@ private fun StampsSection(state: DetailsUi, actions: DetailsActions) {
     }
 }
 
-/** Diary (#233): None · each visible diary, single choice, in the chip style; first in Details. */
+/** Diary (#233): Others (no diary, #245) · each visible diary, single choice, in the chip style; first in Details. */
 @Composable
 private fun DiarySection(state: DetailsUi, onChange: (String?) -> Unit) {
     val spacing = CommunisTheme.spacing
@@ -242,7 +242,7 @@ private fun DiarySection(state: DetailsUi, onChange: (String?) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             verticalArrangement = Arrangement.spacedBy(spacing.xxs),
         ) {
-            SegmentChip(stringResource(R.string.diary_none), state.details.diaryId == null) { onChange(null) }
+            SegmentChip(stringResource(R.string.diary_others), state.details.diaryId == null) { onChange(null) }
             state.diaryChoices.forEach { d ->
                 val label = if (d.hidden) stringResource(R.string.diary_hidden_name, d.name) else d.name
                 SegmentChip(label, state.details.diaryId == d.id) { onChange(d.id) }

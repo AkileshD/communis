@@ -48,7 +48,7 @@ class RoomDiaryRepository @Inject constructor(
 
     override fun observeVisibleDiaryEntryCount(): Flow<Int> = withToday(diaries::observeVisibleEntryCount)
 
-    override fun diaryRows(diaryId: String): Flow<List<DiaryRow>> =
+    override fun diaryRows(diaryId: String?): Flow<List<DiaryRow>> =
         withToday { today -> diaries.observeRows(diaryId, today) }.map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun setDiary(entryId: String, diaryId: String?): Boolean = db.withTransaction {
@@ -64,7 +64,7 @@ class RoomDiaryRepository @Inject constructor(
         }
         return db.withTransaction {
             if (diaries.count() >= DiaryName.MAX_DIARIES) return@withTransaction DiaryResult.Full
-            if (diaries.getByNameKey(valid.key) != null) return@withTransaction DiaryResult.DuplicateName
+            if (DiaryName.isReserved(valid.key) || diaries.getByNameKey(valid.key) != null) return@withTransaction DiaryResult.DuplicateName
             val entity = DiaryEntity(
                 id = ids.newId(),
                 name = valid.name,
@@ -88,6 +88,7 @@ class RoomDiaryRepository @Inject constructor(
         return db.withTransaction {
             val existing = diaries.getById(id) ?: return@withTransaction DiaryResult.NotFound
             if (existing.builtIn != null) return@withTransaction DiaryResult.BuiltIn
+            if (DiaryName.isReserved(valid.key, existing.nameKey)) return@withTransaction DiaryResult.DuplicateName
             val clash = diaries.getByNameKey(valid.key)
             if (clash != null && clash.id != id) return@withTransaction DiaryResult.DuplicateName
             diaries.rename(id, valid.name, valid.key)

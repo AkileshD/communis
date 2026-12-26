@@ -84,7 +84,7 @@ data class DetailsUi(
 
     val summary: List<DetailsSummary.Part> get() = DetailsSummary.parts(details, linked != null, inComfortPile, diaryName)
 
-    /** Diary (#233): one at most; null is None. */
+    /** Diary (#233): one at most; null is Others (#245). */
     fun withDiary(id: String?): DetailsUi = copy(details = details.copy(diaryId = id), stampsFull = false)
 
     // --- Pure edits (the ViewModel autosaves when [details] or [relations] changes) ---

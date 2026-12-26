@@ -563,7 +563,7 @@
     <string name="diary_title">Diary</string>
     <string name="diary_manage">Manage diaries</string>
     <string name="diary_empty">Nothing in your %1$s diary yet. Choose it under Details when you write.</string>
-    <string name="diary_all_hidden">Every diary is hidden. Show one under Manage diaries.</string>
+    <string name="diary_others_empty">Nothing in Others yet. Entries without a diary show here.</string>
     <string name="diary_manage_title">Your diaries</string>
     <string name="diary_add">Add a diary</string>
     <string name="diary_full">You have 12 diaries, the most there can be.</string>
@@ -573,8 +573,8 @@
     <string name="diary_delete">Delete diary</string>
     <string name="diary_delete_title">Delete %1$s?</string>
     <plurals name="diary_delete_body">
-        <item quantity="one">%,d entry will leave this diary. It stays in your journal.</item>
-        <item quantity="other">%,d entries will leave this diary. They stay in your journal.</item>
+        <item quantity="one">%,d entry will leave this diary. It will be under Others.</item>
+        <item quantity="other">%,d entries will leave this diary. They will be under Others.</item>
     </plurals>
     <string name="diary_hide">Hide</string>
     <string name="diary_show">Show</string>
@@ -606,7 +606,7 @@
     <string name="diary_mark_comfort">in Comfort pile</string>
     <string name="diary_open">Diary</string>
     <string name="diary_in">In your %1$s diary</string>
-    <string name="diary_none">None</string>
+    <string name="diary_others">Others</string>
     <string name="diary_section">Diary</string>
     <string name="diary_add_to">Add to diary…</string>
     <string name="diary_change">Change diary…</string>
