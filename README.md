@@ -20,7 +20,7 @@ day, give it a cover, and find it again years later. Everything stays on your ph
 - Pictures, drawings and voice notes inside your notes.
 - Pinned entries, folders, full-text search, On this day, Year in covers, a random memory, Then and now, and
   letters to later.
-- A Diary with a tab for each kind of thing (anime and manga, films, TV, books, your own), listed month by month.
+- A Diary with a tab for each kind of thing (anime and manga, films, TV, books, your own) and Others for the rest, listed month by month.
 - An optional app lock (fingerprint, face or the phone's PIN) and encrypted backups.
 
 ## What it isn't

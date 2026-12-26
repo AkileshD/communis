@@ -4,6 +4,15 @@ What changed in each version of communis, written for the people who use it. The
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/). Each section is also the app's own What's new.
 
+## [1.2.0] - 2026-12-26
+
+### Diary
+- A new tab, Others, for everything that isn't in one of your diaries. An entry goes there by itself when you don't choose a diary, so there is nothing extra to do.
+- Entries you already wrote without a diary are there too.
+- To move an entry, choose a diary under Details, or hold it in a list and tap Add to diary. Choose Others to take it out again.
+- If you delete a diary of your own, its entries move to Others.
+- Home shows Diary as soon as you have written something.
+
 ## [1.1.0] - 2026-12-17
 
 ### Diary
