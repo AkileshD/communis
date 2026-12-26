@@ -2,7 +2,7 @@
 
 _Update at the end of every session. Newest information at the top of each section._
 
-**Last updated:** 2026-12-26 · **Phase:** Diary **Others** tab on `main`, not released (#245). **1.1.0 released** (#244) on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243), checked on the emulators. Owner: Next → update the S25 from the app. Owner's earlier hands-on checks below are still open.
+**Last updated:** 2026-12-26 · **Phase:** **1.2.0 released** (#246): the Diary's **Others** tab (#245). Before it, **1.1.0** (#244) on top of v1.0.0 (#222): Part A **Diary** (#223–#241, schema v8) and Part B **automatic backups** (#235–#243), checked on the emulators. Owner: Next → update the S25 from the app. Owner's earlier hands-on checks below are still open.
 
 ## Done
 - **Diary → Others** (2026-12-26, `DECISIONS.md` #245): an entry saved without a diary shows in **Others**, the Diary's last tab; so do older entries without one. A query on `diaryId IS NULL`: no schema change, no migration, backups unchanged. "None" reads Others in Details and the long-press sheet; Home's Diary row shows with any entry in Others or a visible diary; "Others" is a reserved diary name.
@@ -144,7 +144,7 @@ _Update at the end of every session. Newest information at the top of each secti
 - **Owner's hands-on share checks on the S25** (debug build `io.github.akileshd.communis.debug` installed with 8 test entries): share from Samsung Gallery, Chrome long-press → Share, and the screenshot Share button — each with the app closed, open on Home, and with the editor open after Find on the web; confirm communis is the only new share-sheet entry; spot-check rotation; Chrome "Copy image" → Paste image; insert an image from Samsung Keyboard / Gboard into the body. Not done by the agent because they use the owner's own photos and apps.
 
 ## Next
-**Others tab (#245)** is on `main`, not released. To ship it: set the next version, write its `CHANGELOG.md` section, then `scripts/release.sh`, when the owner asks.
+**v1.2.0 is published** (2026-12-26, #246): https://github.com/AkileshD/communis/releases/tag/v1.2.0. Owner: update the S25 from the app (step 1 below, with 1.2.0; it can go straight from an older version). Never uninstall first.
 
 **v1.1.0 is published** (2026-12-18, #244): https://github.com/AkileshD/communis/releases/tag/v1.1.0. Owner:
 1. Update the S25 from the app: Profile → Updates → Check now → Releases page → download `communis-1.1.0.apk` → open it → Update. Never uninstall first: that deletes the journal. Then look at the Diary.
@@ -191,7 +191,8 @@ Then: fix whatever the owner's hands-on checks find (Phase 6 above, Phase 5, Rou
 
 ## Session log
 ### Session 2026-12-26 (Diary: Others)
-Owner asked that entries logged without a diary land in an Others section by default; approved the plan and the doc changes in chat. Built, tested and checked on the emulator only. Nothing released.
+Owner asked that entries logged without a diary land in an Others section by default; approved the plan and the doc changes in chat. Built, tested and checked on the emulator only.
+Then released as 1.2.0 at the owner's request (#246). Checked on the emulator with the release-signed builds: 1.0.0 → 1.1.0 → 1.2.0 in place, entries and the draft kept, an entry written in 1.1.0 without a diary in Others, What's new shown, no crash. The published APK was downloaded and its checksum and certificate checked.
 
 ### Session 2026-12-18 (1.1: automatic backups finished and checked, release prep)
 Full build, the full instrumented suite, device checks on API 37 and API 26, the B7 numbers, the manifest-hardening proof, version 1.1.0 and its changelog, and the `scripts/release.sh` dry run. The checks found and fixed: a restore dropped left-out voice notes the phone still had (#243 a); same-day backups looked alike in the restore list, and TalkBack read the safety copy like any other (#243 c); picking `communis-backups` itself found no backups (#243 b). Open #62–#64 recorded.
